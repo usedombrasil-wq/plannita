@@ -11,6 +11,7 @@ function inline(s) {
   return esc(s)
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, t, u) => `<a href="${LINKS[u] || u}">${t}</a>`)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\[((?:CONFIRMAR|DATA DE PUBLICAÇÃO|BASE LEGAL)[^\]]*)\]/g, '<mark class="pendente">[$1]</mark>')
     .replace(/([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g, '<a href="mailto:$1">$1</a>');
 }

@@ -32,7 +32,7 @@ test('envio: flag ligada vai com test_event_code, mesmo event_id, e-mail em hash
 
 test('envio: Purchase leva valor e moeda', async () => {
   const s = simulado();
-  await meta.enviar('Purchase', { eventId: 'pur_abcdef12', custom: meta.valor(3980) }, s);
+  await meta.enviar('Purchase', { eventId: 'pur_abcdef12', email: 'a@b.com', custom: meta.valor(3980) }, s);
   assert.deepEqual(s.chamadas[0].corpo.data[0].custom_data, { currency: 'BRL', value: 39.8 });
 });
 
@@ -40,4 +40,11 @@ test('envio: só a flag liga o Pixel e a API (sem AMBIENTE)', () => {
   assert.equal(meta.ATIVO, true);
   assert.equal(meta.PODE_ENVIAR, true);
   assert.equal(meta.PIXEL_NAVEGADOR, '3619723811522932');
+});
+
+test('envio: sem e-mail, _fbp nem _fbc, não chama a Meta (ela recusaria com 2804050)', async () => {
+  const s = simulado();
+  assert.equal(await meta.enviar('PageView', { eventId: 'pageview_abcdef12', url: 'http://x/' }, s), 'sem_dados');
+  assert.equal(s.chamadas.length, 0);
+  assert.equal(await meta.enviar('PageView', { eventId: 'pageview_abcdef12', fbp: 'fb.1.1700000000000.123456' }, s), 'enviado');
 });

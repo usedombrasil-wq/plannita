@@ -1,21 +1,45 @@
 // Utilidades comuns: id do visitante, utm (primeiro toque), eventos, faixa de teste.
 (function () {
+  // Nomes próprios do Plannita (nunca os do Dom): planner_vid, planner_attr, planner_sessao.
   const ls = window.localStorage;
-  let vid = ls.getItem('pl_vid');
-  if (!vid) { vid = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)); ls.setItem('pl_vid', vid); }
+  let vid = ls.getItem('planner_vid');
+  if (!vid) { vid = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)); ls.setItem('planner_vid', vid); }
 
+  // Origem: primeiro e último clique com utm.
   const q = new URLSearchParams(location.search);
   const utmAgora = {};
   ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach((k) => { if (q.get(k)) utmAgora[k] = q.get(k); });
-  if (Object.keys(utmAgora).length && !ls.getItem('pl_utm')) ls.setItem('pl_utm', JSON.stringify(utmAgora));
-  const utm = JSON.parse(ls.getItem('pl_utm') || '{}');
+  let attr = {};
+  try { attr = JSON.parse(ls.getItem('planner_attr') || '{}'); } catch { attr = {}; }
+  if (Object.keys(utmAgora).length) {
+    attr = { first: attr.first || utmAgora, last: utmAgora };
+    ls.setItem('planner_attr', JSON.stringify(attr));
+  }
 
-  function evento(name, props) {
+  const ua = navigator.userAgent || '';
+  const navegador = /Instagram/i.test(ua) ? 'instagram' : (/FBAN|FBAV|FB_IAB/i.test(ua) ? 'facebook' : 'outro');
+
+  function nichoAtual() {
+    const n = q.get('nicho');
+    if (n) return n;
+    try { return JSON.parse(ls.getItem('planner_sessao') || '{}').nicho || ''; } catch { return ''; }
+  }
+
+  // Nunca mandar resposta, nome ou e-mail em evento: o servidor também filtra.
+  function evento(name, props, nicho) {
     try {
-      const body = JSON.stringify({ name, visitor_id: vid, props: props || {}, utm, path: location.pathname });
+      const body = JSON.stringify({ name, visitor_id: vid, nicho: nicho || nichoAtual(), attr, navegador, props: props || {}, path: location.pathname });
       if (navigator.sendBeacon) navigator.sendBeacon('/api/events', new Blob([body], { type: 'application/json' }));
       else fetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true });
     } catch (e) { /* medição nunca quebra a página */ }
+  }
+
+  // Dispara uma vez quando o elemento aparece na tela (ex.: preço visto).
+  function quandoVisivel(el, fn) {
+    if (!el) return;
+    if (!('IntersectionObserver' in window)) { fn(); return; }
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); fn(); } }, { threshold: 0.6 });
+    io.observe(el);
   }
 
   async function api(url, dados) {
@@ -26,8 +50,8 @@
   }
 
   const sessao = {
-    ler() { try { return JSON.parse(ls.getItem('pl_sessao') || '{}'); } catch { return {}; } },
-    salvar(obj) { ls.setItem('pl_sessao', JSON.stringify({ ...sessao.ler(), ...obj })); },
+    ler() { try { return JSON.parse(ls.getItem('planner_sessao') || '{}'); } catch { return {}; } },
+    salvar(obj) { ls.setItem('planner_sessao', JSON.stringify({ ...sessao.ler(), ...obj })); },
   };
 
   function brl(c) { return (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
@@ -43,5 +67,5 @@
     }
   });
 
-  window.PL = { vid, utm, evento, api, sessao, brl, esc, config };
+  window.PL = { vid, attr, navegador, evento, quandoVisivel, api, sessao, brl, esc, config };
 })();

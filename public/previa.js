@@ -63,7 +63,7 @@
   }
 
   document.getElementById('folhas').innerHTML = html;
-  PL.evento('previa_vista', { nicho: s.nicho, estetica: r.estetica });
+  PL.evento('planner_previa_vista', {}, s.nicho);
 
   const $ = (id) => document.getElementById(id);
   $('form-lista').addEventListener('submit', async (ev) => {
@@ -74,8 +74,8 @@
     if (!$('consentimento').checked) { $('erro').textContent = 'Marque a caixa para receber o aviso.'; return; }
     $('entrar').disabled = true;
     try {
-      await PL.api('/api/lista', { email, nicho: s.nicho, consentimento: true, visitor_id: PL.vid, respostas_id: s.respostas_id, utm: PL.utm });
-      PL.evento('email_lista', { nicho: s.nicho });
+      await PL.api('/api/lista', { email, nicho: s.nicho, consentimento: true, visitor_id: PL.vid, respostas_id: s.respostas_id, attr: PL.attr, navegador: PL.navegador });
+      // planner_email_ok é gravado pelo servidor quando salva o e-mail.
       PL.sessao.salvar({ na_lista: true });
       $('form-lista').hidden = true; $('ok').hidden = false;
     } catch {

@@ -38,17 +38,17 @@
   $('p-caderno').textContent = PL.brl(pr.caderno.centavos);
   $('caderno').checked = false; // NUNCA pré-marcado
   function total() { $('total').textContent = PL.brl(pr.planner.centavos + ($('caderno').checked ? pr.caderno.centavos : 0)); }
-  $('caderno').addEventListener('change', () => { total(); PL.evento($('caderno').checked ? 'caderno_marcado' : 'caderno_desmarcado'); });
+  $('caderno').addEventListener('change', () => { total(); PL.evento('planner_caderno_opcao', { marcado: $('caderno').checked ? 'sim' : 'nao' }); });
   total();
-  PL.evento('checkout_aberto', { ativo: String(!!c.checkoutAtivo), nicho: s.nicho || '' });
+  PL.quandoVisivel($('total'), () => PL.evento('planner_preco_visto', { onde: 'checkout' }));
 
   if (!c.checkoutAtivo) { $('aviso').hidden = false; return; }
   $('pagar').disabled = false;
   $('pagar').addEventListener('click', async () => {
-    PL.evento('pagar_clicado', { caderno: String($('caderno').checked) });
+    PL.evento('planner_quero_clique', { caderno: $('caderno').checked ? 'sim' : 'nao' });
     $('pagar').disabled = true;
     try {
-      const r = await PL.api('/api/checkout', { respostas_id: s.respostas_id, caderno: $('caderno').checked });
+      const r = await PL.api('/api/checkout', { respostas_id: s.respostas_id, caderno: $('caderno').checked, visitor_id: PL.vid, nicho: s.nicho, attr: PL.attr, navegador: PL.navegador });
       location.href = r.url;
     } catch { $('erro').textContent = 'Não deu para abrir o pagamento agora.'; $('pagar').disabled = false; }
   });

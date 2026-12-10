@@ -1,8 +1,6 @@
 (async function () {
-  PL.evento('visita', { ref: document.referrer ? new URL(document.referrer).hostname : '' });
-  document.querySelectorAll('a[href="/comecar"]').forEach((a) => {
-    a.addEventListener('click', () => PL.evento('cta_lista', { onde: a.dataset.onde || '' }));
-  });
+  PL.evento('planner_visita');
+  PL.quandoVisivel(document.getElementById('preco'), () => PL.evento('planner_preco_visto', { onde: 'oferta' }));
 
   const P = await PL.api('/api/perguntas');
   const abas = document.getElementById('abas');
@@ -17,13 +15,13 @@
     painel.innerHTML = `<div>${imgs}<p class="rotulo">Exemplo ilustrativo.</p></div>
       <div><h3>${PL.esc(n.titulo)}</h3><p>${PL.esc(n.frase)}</p>
       <a class="btn" href="/comecar?nicho=${id}" data-nicho="${id}">Montar o meu</a></div>`;
-    painel.querySelector('a').addEventListener('click', () => PL.evento('nicho_clicado', { nicho: id, onde: 'abas' }));
+    painel.querySelector('a').addEventListener('click', () => PL.evento('planner_nicho_clique', { onde: 'botao' }, id));
   }
 
   Object.entries(P.nichos).forEach(([id, n], i) => {
     const b = document.createElement('button');
     b.className = 'aba'; b.type = 'button'; b.role = 'tab'; b.dataset.nicho = id; b.textContent = n.titulo;
-    b.addEventListener('click', () => mostrar(id));
+    b.addEventListener('click', () => { mostrar(id); PL.evento('planner_nicho_clique', { onde: 'exemplo' }, id); });
     abas.appendChild(b);
     if (i === 0) mostrar(id);
   });

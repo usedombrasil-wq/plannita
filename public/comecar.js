@@ -6,6 +6,7 @@
   let nicho = P.nichos[q] ? q : (P.nichos[salvo.nicho] ? salvo.nicho : null);
   let respostas = (salvo.nicho === nicho && salvo.rascunho) || {};
   let passo = 0; // 0 = escolher nicho (pulado se já veio pela URL)
+  let iniciou = false;
 
   function perguntas() { return nicho ? [...P.comuns, ...P.nichos[nicho].perguntas] : []; }
   function total() { return perguntas().length + 1; }
@@ -24,7 +25,7 @@
       c.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => {
         if (nicho !== b.dataset.id) respostas = {};
         nicho = b.dataset.id;
-        PL.evento('nicho_clicado', { nicho, onde: 'formulario' });
+        PL.evento('planner_nicho_clique', { onde: 'botao' }, nicho);
         passo = 1; render();
       }));
       return;
@@ -52,6 +53,7 @@
       if (!multi) c.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', 'false'));
       b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
     }));
+    if (passo === 1 && !iniciou) { iniciou = true; PL.evento('planner_form_inicio', {}, nicho); }
     const inp = $('campo'); if (inp) inp.focus();
   }
 
@@ -70,14 +72,15 @@
     if (p.obrigatoria && (!v || (Array.isArray(v) && !v.length))) { $('erro').textContent = 'Responda para continuar.'; return; }
     respostas[p.id] = v;
     PL.sessao.salvar({ nicho, rascunho: respostas });
-    PL.evento('etapa_respondida', { nicho, etapa: passo, pergunta: p.id });
+    const pulou = !v || (Array.isArray(v) && !v.length);
+    PL.evento('planner_pergunta', { etapa: passo, total: lista.length, pergunta_id: p.id, pulou: pulou ? 'sim' : 'nao' }, nicho);
     if (passo < lista.length) { passo++; render(); return; }
 
     $('seguir').disabled = true;
     try {
       const r = await PL.api('/api/respostas', { nicho, respostas, visitor_id: PL.vid });
       PL.sessao.salvar({ nicho, respostas: r.respostas, respostas_id: r.id });
-      PL.evento('formulario_concluido', { nicho });
+      PL.evento('planner_form_fim', {}, nicho);
       location.href = '/previa';
     } catch (err) {
       $('erro').textContent = 'Não deu para salvar agora. Tente de novo.';

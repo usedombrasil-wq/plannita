@@ -14,10 +14,15 @@ const AMBIENTE = process.env.AMBIENTE || 'teste';
 // Trava: checkout só liga com CHECKOUT_ATIVO=true (depois do texto da advogada + aval do Raul).
 const CHECKOUT_ATIVO = process.env.CHECKOUT_ATIVO === 'true';
 
-const EVENTOS = new Set([
-  'visita', 'cta_lista', 'nicho_clicado', 'etapa_respondida', 'formulario_concluido', 'email_lista',
-  'previa_vista', 'checkout_aberto', 'caderno_marcado', 'caderno_desmarcado', 'pagar_clicado',
+// Nomes exatos do plano do Bruno (Shared/planner-personalizado/metricas-v1.md, seção 2).
+// planner_email_ok, planner_checkout_iniciado e planner_pagou só o servidor grava.
+const EVENTOS_NAVEGADOR = new Set([
+  'planner_visita', 'planner_nicho_clique', 'planner_form_inicio', 'planner_pergunta', 'planner_form_fim',
+  'planner_previa_vista', 'planner_preco_visto', 'planner_quero_clique', 'planner_caderno_opcao',
 ]);
+// Só estes dados entram num evento. Nunca resposta, nome ou e-mail.
+const PROPS = ['onde', 'etapa', 'total', 'pergunta_id', 'pulou', 'marcado', 'caderno', 'valor'];
+const NAVEGADORES = new Set(['instagram', 'facebook', 'outro']);
 const UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 
 function limpo(v, max) { return String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max); }
@@ -25,6 +30,16 @@ function utmDe(obj) {
   const out = {};
   for (const k of UTM) if (obj && obj[k]) out[k] = limpo(obj[k], 100);
   return out;
+}
+function attrDe(a) { return { first: utmDe(a && a.first), last: utmDe(a && a.last) }; }
+function nichoDe(n) { return PERGUNTAS.nichos[n] ? n : null; }
+function gravarEvento(name, { visitor_id, nicho, attr, navegador, path: p, props } = {}) {
+  const pr = {};
+  for (const k of PROPS) if (props && props[k] !== undefined && props[k] !== '') pr[k] = limpo(props[k], 40);
+  store.add('events', {
+    name, visitor_id: visitante(visitor_id), nicho: nichoDe(nicho), attr: attrDe(attr),
+    navegador: NAVEGADORES.has(navegador) ? navegador : 'outro', path: limpo(p, 60), props: pr,
+  });
 }
 function visitante(v) { return /^[a-f0-9-]{8,40}$/i.test(String(v || '')) ? v : null; }
 
@@ -70,7 +85,7 @@ app.post('/api/respostas', (req, res) => {
 });
 
 app.post('/api/lista', (req, res) => {
-  const { email, nicho, consentimento, visitor_id, respostas_id, utm } = req.body || {};
+  const { email, nicho, consentimento, visitor_id, respostas_id, attr, navegador } = req.body || {};
   const e = limpo(email, 120).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return res.status(400).json({ erro: 'e-mail inválido' });
   if (consentimento !== true) return res.status(400).json({ erro: 'consentimento obrigatório' });
@@ -81,18 +96,17 @@ app.post('/api/lista', (req, res) => {
       nicho: PERGUNTAS.nichos[nicho] ? nicho : null,
       respostas_id: /^[a-f0-9-]{36}$/.test(String(respostas_id || '')) ? respostas_id : null,
       visitor_id: visitante(visitor_id),
-      utm: utmDe(utm),
+      attr: attrDe(attr),
     });
   }
+  gravarEvento('planner_email_ok', { visitor_id, nicho, attr, navegador, path: '/api/lista' });
   res.json({ ok: true, novo: !ja });
 });
 
 app.post('/api/events', (req, res) => {
-  const { name, visitor_id, props, utm, path: p } = req.body || {};
-  if (!EVENTOS.has(name)) return res.status(400).json({ erro: 'evento desconhecido' });
-  const pr = {};
-  for (const [k, v] of Object.entries(props || {}).slice(0, 8)) pr[limpo(k, 30)] = limpo(v, 60);
-  store.add('events', { name, visitor_id: visitante(visitor_id), path: limpo(p, 60), props: pr, utm: utmDe(utm) });
+  const b = req.body || {};
+  if (!EVENTOS_NAVEGADOR.has(b.name)) return res.status(400).json({ erro: 'evento desconhecido' });
+  gravarEvento(b.name, b);
   res.json({ ok: true });
 });
 
@@ -101,7 +115,7 @@ app.post('/api/checkout', async (req, res) => {
   if (!CHECKOUT_ATIVO) return res.status(403).json({ erro: 'checkout desligado', checkoutAtivo: false });
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return res.status(503).json({ erro: 'pagamento não configurado' });
-  const { respostas_id, caderno } = req.body || {};
+  const { respostas_id, caderno, visitor_id, nicho, attr, navegador } = req.body || {};
   const itens = [precos.planner, ...(caderno === true ? [precos.caderno] : [])];
   const base = process.env.BASE_URL || `http://localhost:${PORT}`;
   const form = new URLSearchParams({
@@ -125,6 +139,10 @@ app.post('/api/checkout', async (req, res) => {
     });
     const j = await r.json();
     if (!r.ok) return res.status(502).json({ erro: 'falha no pagamento' });
+    const valor = itens.reduce((t, it) => t + it.centavos, 0);
+    gravarEvento('planner_checkout_iniciado', { visitor_id, nicho, attr, navegador, path: '/api/checkout',
+      props: { valor: (valor / 100).toFixed(2), caderno: caderno === true ? 'sim' : 'nao' } });
+    // planner_pagou: entra com o webhook do Stripe, antes de ligar o checkout (fora da fase 1).
     res.json({ url: j.url });
   } catch {
     res.status(502).json({ erro: 'falha no pagamento' });

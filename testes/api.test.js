@@ -49,7 +49,30 @@ test('lista: exige consentimento e não duplica e-mail', async () => {
   assert.equal(b.novo, false);
 });
 
-test('eventos: só nomes conhecidos', async () => {
-  assert.equal((await post('/api/events', { name: 'previa_vista', props: { nicho: 'pet' } })).status, 200);
-  assert.equal((await post('/api/events', { name: 'qualquer' })).status, 400);
+test('eventos: só os nomes do plano do Bruno, com prefixo planner_', async () => {
+  assert.equal((await post('/api/events', { name: 'planner_previa_vista', nicho: 'pet' })).status, 200);
+  for (const velho of ['previa_vista', 'visita', 'page_view', 'pagou', 'planner_pagou', 'planner_email_ok', 'planner_checkout_iniciado']) {
+    assert.equal((await post('/api/events', { name: velho })).status, 400, velho);
+  }
+});
+
+test('eventos: nunca gravam resposta, nome ou e-mail; guardam origem e navegador', async () => {
+  await post('/api/events', { name: 'planner_pergunta', nicho: 'concurso', navegador: 'instagram',
+    attr: { first: { utm_source: 'meta' }, last: { utm_source: 'instagram' } },
+    props: { etapa: 2, total: 7, pergunta_id: 'alvo', pulou: 'nao', email: 'x@y.com', nome: 'Ana', resposta: 'INSS' } });
+  const store = require('../lib/store');
+  const ev = store.list('events').find((e) => e.name === 'planner_pergunta');
+  assert.deepEqual(ev.props, { etapa: '2', total: '7', pergunta_id: 'alvo', pulou: 'nao' });
+  assert.equal(ev.navegador, 'instagram');
+  assert.equal(ev.attr.first.utm_source, 'meta');
+  assert.equal(ev.attr.last.utm_source, 'instagram');
+  assert.ok(!JSON.stringify(ev).includes('x@y.com'));
+});
+
+test('lista: servidor grava planner_email_ok sem o e-mail', async () => {
+  await post('/api/lista', { email: 'z@w.com', consentimento: true, nicho: 'pet' });
+  const store = require('../lib/store');
+  const ev = store.list('events').filter((e) => e.name === 'planner_email_ok').pop();
+  assert.equal(ev.nicho, 'pet');
+  assert.ok(!JSON.stringify(ev).includes('z@w.com'));
 });

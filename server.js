@@ -8,6 +8,7 @@ const meta = require('./lib/meta');
 const PERGUNTAS = require('./content/perguntas.json');
 
 const app = express();
+app.set('trust proxy', 1); // Railway na frente: req.protocol vira https
 app.disable('x-powered-by');
 app.use(express.json({ limit: '32kb' }));
 

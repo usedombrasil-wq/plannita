@@ -1,0 +1,69 @@
+{
+  "_fonte": "Rascunho v2 do Theo (Shared/planner-personalizado/rascunho-pagina-e-perguntas.md, seção 13). Sem dado sensível; finanças sem valores; outra pessoa só pelo primeiro nome.",
+  "comuns": [
+    { "id": "nome", "rotulo": "Como o planner deve te chamar?", "dica": "Só o primeiro nome.", "tipo": "texto", "max": 20, "placeholder": "Ex.: Ana", "obrigatoria": true },
+    { "id": "estetica", "rotulo": "Qual estética você prefere?", "tipo": "escolha", "opcoes": ["Clean", "Colorida", "Minimalista", "Floral"], "obrigatoria": true }
+  ],
+  "nichos": {
+    "concurso": {
+      "titulo": "Concurso",
+      "frase": "Cronograma, simulados e revisões com as matérias do seu edital.",
+      "imagens": ["cronograma-de-estudos", "simulados-e-revisoes"],
+      "perguntas": [
+        { "id": "alvo", "rotulo": "Qual concurso e qual cargo?", "tipo": "texto", "max": 60, "placeholder": "Ex.: INSS, Técnico do Seguro Social", "obrigatoria": true },
+        { "id": "data_prova", "rotulo": "Qual a data da prova, se já tiver?", "tipo": "texto", "max": 20, "placeholder": "Ex.: 15/03/2027", "obrigatoria": false },
+        { "id": "materias", "rotulo": "Quais matérias estão no edital?", "dica": "Separe por vírgula.", "tipo": "lista", "max": 12, "placeholder": "Ex.: Português, Matemática, Informática", "obrigatoria": true },
+        { "id": "horas", "rotulo": "Quantas horas por dia você consegue estudar?", "tipo": "escolha", "opcoes": ["1 hora", "2 horas", "3 horas", "4 horas ou mais"], "obrigatoria": true },
+        { "id": "dias", "rotulo": "Quais dias da semana são mais livres para estudar?", "tipo": "multipla", "opcoes": ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"], "obrigatoria": true }
+      ]
+    },
+    "faculdade": {
+      "titulo": "Faculdade",
+      "frase": "Semana de provas com disciplinas, horários e o que revisar.",
+      "imagens": ["semana-de-provas"],
+      "perguntas": [
+        { "id": "curso", "rotulo": "Qual curso e em qual semestre você está?", "tipo": "texto", "max": 60, "placeholder": "Ex.: Administração, 3º semestre", "obrigatoria": true },
+        { "id": "materias", "rotulo": "Quais disciplinas você cursa neste semestre?", "dica": "Separe por vírgula.", "tipo": "lista", "max": 10, "placeholder": "Ex.: Contabilidade, Marketing, Estatística", "obrigatoria": true },
+        { "id": "provas", "rotulo": "Quais são as próximas provas e entregas?", "dica": "Separe por vírgula.", "tipo": "lista", "max": 8, "placeholder": "Ex.: Prova de Estatística 20/03, Trabalho de Marketing", "obrigatoria": false },
+        { "id": "organizacao", "rotulo": "Você prefere organizar por disciplina ou por semana?", "tipo": "escolha", "opcoes": ["Por disciplina", "Por semana"], "obrigatoria": true },
+        { "id": "dias", "rotulo": "Quais dias você tem para estudar?", "tipo": "multipla", "opcoes": ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"], "obrigatoria": true }
+      ]
+    },
+    "financas": {
+      "titulo": "Finanças",
+      "frase": "Metas e objetivos do mês, com prazos e primeiros passos.",
+      "imagens": ["metas-do-mes"],
+      "perguntas": [
+        { "id": "objetivo", "rotulo": "Qual o seu principal objetivo neste mês?", "tipo": "texto", "max": 60, "placeholder": "Ex.: guardar dinheiro, quitar uma conta, planejar uma viagem", "obrigatoria": true },
+        { "id": "categorias", "rotulo": "Em quais categorias você quer acompanhar gastos?", "dica": "Separe por vírgula.", "tipo": "lista", "max": 10, "placeholder": "Ex.: moradia, alimentação, transporte, lazer", "obrigatoria": true },
+        { "id": "frequencia", "rotulo": "Com que frequência você recebe?", "tipo": "escolha", "opcoes": ["Mensal", "Quinzenal", "Semanal"], "obrigatoria": true },
+        { "id": "compromissos", "rotulo": "Quais compromissos fixos do mês você quer lembrar?", "dica": "Sem valores. Separe por vírgula.", "tipo": "lista", "max": 8, "placeholder": "Ex.: aluguel, internet, academia", "obrigatoria": false },
+        { "id": "dia_contas", "rotulo": "Qual dia do mês você costuma pagar as contas?", "tipo": "texto", "max": 12, "placeholder": "Ex.: dia 10", "obrigatoria": false }
+      ]
+    },
+    "bemestar": {
+      "titulo": "Bem-estar",
+      "frase": "Hábitos e metas da semana, do seu jeito.",
+      "imagens": [],
+      "perguntas": [
+        { "id": "habito", "rotulo": "Qual hábito você quer criar primeiro?", "tipo": "texto", "max": 40, "placeholder": "Ex.: beber água, caminhar, ler", "obrigatoria": true },
+        { "id": "dias_semana", "rotulo": "Quantos dias por semana você quer praticar?", "tipo": "escolha", "opcoes": ["1", "2", "3", "4", "5", "6", "7"], "obrigatoria": true },
+        { "id": "horario", "rotulo": "Qual horário do dia costuma ser mais tranquilo para você?", "tipo": "escolha", "opcoes": ["Manhã", "Tarde", "Noite"], "obrigatoria": true },
+        { "id": "atividades", "rotulo": "Quais atividades te fazem bem e você quer ver no planner?", "dica": "Separe por vírgula.", "tipo": "lista", "max": 8, "placeholder": "Ex.: leitura, cozinhar, pausas", "obrigatoria": false },
+        { "id": "formato", "rotulo": "Você prefere metas pequenas por semana ou um desafio por mês?", "tipo": "escolha", "opcoes": ["Metas pequenas por semana", "Um desafio por mês"], "obrigatoria": true }
+      ]
+    },
+    "pet": {
+      "titulo": "Pet",
+      "frase": "Rotina diária e registro de vacinas do seu pet.",
+      "imagens": ["rotina-e-vacinas"],
+      "perguntas": [
+        { "id": "nome_pet", "rotulo": "Qual o nome do seu pet?", "tipo": "texto", "max": 30, "placeholder": "Ex.: Pipoca", "obrigatoria": true },
+        { "id": "especie_idade", "rotulo": "Qual a espécie e a idade aproximada?", "tipo": "texto", "max": 40, "placeholder": "Ex.: cachorro, 3 anos", "obrigatoria": true },
+        { "id": "tarefas", "rotulo": "Quais tarefas do dia a dia você quer acompanhar?", "dica": "Separe por vírgula.", "tipo": "lista", "max": 8, "placeholder": "Ex.: passeio, ração, banho", "obrigatoria": true },
+        { "id": "vacinas", "rotulo": "Quais vacinas ou consultas você quer registrar?", "dica": "O planner guarda datas e anotações, sem orientação veterinária.", "tipo": "lista", "max": 8, "placeholder": "Ex.: V10, antirrábica, consulta de rotina", "obrigatoria": false },
+        { "id": "anotacoes", "rotulo": "Quer um espaço livre de anotações no final?", "tipo": "escolha", "opcoes": ["Sim", "Não"], "obrigatoria": true }
+      ]
+    }
+  }
+}

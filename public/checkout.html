@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Plannita · Pedido</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap topo"><a class="marca" href="/">Plannita</a></div>
+<main class="wrap" style="max-width:560px;padding-bottom:60px">
+  <h1 style="font-size:2rem">Seu pedido</h1>
+  <div class="folha" style="overflow:visible">
+    <div class="linha-item"><span>Plannita: planner personalizado</span><span id="p-planner">R$ 29,90</span></div>
+    <label class="check" style="padding:12px 0;border-bottom:1px solid var(--linha);margin:0">
+      <input type="checkbox" id="caderno">
+      <span>Quero também o caderno digital (<span id="p-caderno">R$ 9,90</span>)<br>
+        <span class="dica">[descrição do caderno: decisão do Jason]</span></span>
+    </label>
+    <div class="linha-item total"><span>Total</span><span id="total">R$ 29,90</span></div>
+    <p class="selo-mini" style="margin-top:14px">Garantia de 7 dias</p>
+    <button class="btn" id="pagar" style="width:100%;margin-top:14px" disabled>Continuar para o pagamento</button>
+    <div class="aviso" id="aviso" hidden>As vendas ainda não abriram. Você será avisado por e-mail quando o Plannita abrir.
+      <a href="/previa">Entrar na lista de espera</a></div>
+    <div class="erro" id="erro" role="alert"></div>
+    <p class="dica"><a href="/privacidade">Privacidade</a> [texto aguardando a advogada]</p>
+  </div>
+</main>
+<script src="/comum.js"></script>
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const c = await PL.config;
+  const pr = c.precos || { planner: { centavos: 2990 }, caderno: { centavos: 990 } };
+  const s = PL.sessao.ler();
+  $('p-planner').textContent = PL.brl(pr.planner.centavos);
+  $('p-caderno').textContent = PL.brl(pr.caderno.centavos);
+  $('caderno').checked = false; // NUNCA pré-marcado
+  function total() { $('total').textContent = PL.brl(pr.planner.centavos + ($('caderno').checked ? pr.caderno.centavos : 0)); }
+  $('caderno').addEventListener('change', () => { total(); PL.evento($('caderno').checked ? 'caderno_marcado' : 'caderno_desmarcado'); });
+  total();
+  PL.evento('checkout_aberto', { ativo: String(!!c.checkoutAtivo), nicho: s.nicho || '' });
+
+  if (!c.checkoutAtivo) { $('aviso').hidden = false; return; }
+  $('pagar').disabled = false;
+  $('pagar').addEventListener('click', async () => {
+    PL.evento('pagar_clicado', { caderno: String($('caderno').checked) });
+    $('pagar').disabled = true;
+    try {
+      const r = await PL.api('/api/checkout', { respostas_id: s.respostas_id, caderno: $('caderno').checked });
+      location.href = r.url;
+    } catch { $('erro').textContent = 'Não deu para abrir o pagamento agora.'; $('pagar').disabled = false; }
+  });
+})();
+</script>
+</body>
+</html>

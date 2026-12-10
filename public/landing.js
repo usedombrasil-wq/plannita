@@ -2,6 +2,18 @@
   PL.visita(true);
   PL.quandoVisivel(document.getElementById('preco'), () => PL.evento('planner_preco_visto', { onde: 'oferta' }));
 
+  // Coração da marca (componente oficial) nos chips e cards marcados.
+  document.querySelectorAll('[data-coracao]').forEach((el) => el.prepend(Plannita.heart(el.classList.contains('card') ? 26 : 14, 'var(--brand)')));
+
+  // Estéticas: ChoiceCard oficial, só para mostrar (a escolha acontece no formulário).
+  const cores = document.getElementById('cores');
+  PL.ESTETICAS.forEach((e) => {
+    const c = Plannita.ChoiceCard({ title: e.nome, hint: e.dica, color: e.cor, art: Plannita.heart(28, e.coracao) });
+    const copia = c.cloneNode(true); // cópia sem o clique de seleção: aqui é só vitrine
+    copia.tabIndex = -1; copia.setAttribute('aria-disabled', 'true');
+    cores.appendChild(copia);
+  });
+
   const P = await PL.api('/api/perguntas');
   const abas = document.getElementById('abas');
   const painel = document.getElementById('painel');
@@ -14,7 +26,7 @@
       : '<div class="reservado">[imagem reservada: ainda não existe]</div>';
     painel.innerHTML = `<div>${imgs}<p class="rotulo">Exemplo ilustrativo.</p></div>
       <div><h3>${PL.esc(n.titulo)}</h3><p>${PL.esc(n.frase)}</p>
-      <a class="btn" href="/comecar?nicho=${id}" data-nicho="${id}">Montar o meu</a></div>`;
+      <a class="pl-btn pl-btn--primary" href="/comecar?nicho=${id}" data-nicho="${id}">Montar o meu</a></div>`;
     painel.querySelector('a').addEventListener('click', () => PL.evento('planner_nicho_clique', { onde: 'botao' }, id));
   }
 
@@ -28,6 +40,8 @@
   Object.entries(P.nichos).forEach(([id, n]) => {
     const b = document.createElement('button');
     b.className = 'aba'; b.type = 'button'; b.role = 'tab'; b.dataset.nicho = id; b.textContent = n.titulo;
+    const cor = PL.COR_NICHO[id];
+    if (cor) { b.dataset.cor = ''; b.style.setProperty('--cor-aba', cor); }
     b.addEventListener('click', () => { mostrar(id); PL.evento('planner_nicho_clique', { onde: 'exemplo' }, id); });
     abas.appendChild(b);
   });

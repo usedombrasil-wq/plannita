@@ -70,10 +70,20 @@
     if (c.ambiente === 'teste') {
       const f = document.createElement('div');
       f.className = 'faixa-teste';
-      f.textContent = 'Ambiente de teste · nome e textos provisórios · nada é cobrado';
+      f.textContent = 'Ambiente de teste · textos provisórios · nada é cobrado';
       document.body.prepend(f);
     }
   });
 
-  window.PL = { vid, attr, navegador, evento, visita, quandoVisivel, api, sessao, brl, esc, config };
+  // Design system: no máximo 3 cores de apoio por tela, texto ink por cima.
+  // Abas e cards de área: só as três primeiras áreas têm cor; bem-estar e pet ficam neutras.
+  const COR_NICHO = { concurso: 'var(--butter)', faculdade: 'var(--mint)', financas: 'var(--lilac)' };
+  const ESTETICAS = [
+    { nome: 'Clean', dica: 'leve e arejada', cor: 'var(--mint)', coracao: 'var(--surface)' },
+    { nome: 'Colorida', dica: 'abas bem vivas', cor: 'var(--butter)', coracao: 'var(--brand)' },
+    { nome: 'Minimalista', dica: 'só o essencial', cor: 'var(--bg)', coracao: 'var(--ink)' },
+    { nome: 'Floral', dica: 'delicada e suave', cor: 'var(--lilac)', coracao: 'var(--surface)' },
+  ];
+
+  window.PL = { vid, attr, navegador, evento, visita, quandoVisivel, api, sessao, brl, esc, config, COR_NICHO, ESTETICAS };
 })();

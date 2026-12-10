@@ -5,20 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Plannita · Um planner com as suas matérias, o seu edital e o seu pet</title>
+<link rel="icon" href="/ds/logos/plannita-coracao.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ds/tokens.css">
+<link rel="stylesheet" href="/ds/bundle.css">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="pl-root">
 <div class="wrap topo">
-  <a class="marca" href="/">Plannita</a>
-  <a class="btn sec" href="/comecar" data-onde="topo">Lista de espera</a>
+  <a class="marca" href="/"><img src="/ds/logos/plannita-wordmark.svg" alt="Plannita" width="160" height="48"></a>
+  <a class="pl-btn pl-btn--secondary" href="/comecar" data-onde="topo">Entrar na lista</a>
 </div>
 
-<!-- 1. Topo -->
+<!-- 1. Topo: mockup, título e lista de espera -->
 <div class="wrap hero">
   <div>
-    <h1>Um planner com as SUAS matérias, o SEU edital e o SEU pet.</h1>
-    <p class="sub">Responda algumas perguntas e entre na lista de espera. Quando o seu planner estiver pronto, você recebe o seu planner digital em PDF.</p>
-    <p><a class="btn" href="/comecar" data-onde="hero">Quero entrar na lista de espera</a></p>
+    <span class="chip" data-coracao>Planner digital em PDF</span>
+    <h1 class="display">Um planner com as suas matérias, o seu edital e o seu pet.</h1>
+    <p class="sub">Responda algumas perguntas e entre na lista de espera. Quando ele estiver pronto, você recebe o seu planner digital em PDF.</p>
+    <p><a class="pl-btn pl-btn--primary" href="/comecar" data-onde="hero">Quero entrar na lista de espera</a></p>
   </div>
   <div class="mockup">
     <img src="/exemplos/cronograma-de-estudos.jpg" alt="Exemplo de cronograma de estudos para concurso" width="1200" height="800">
@@ -30,11 +34,11 @@
 <!-- 2. Compatibilidade: reservado -->
 <section class="alt" id="compatibilidade">
   <div class="wrap">
-    <div class="reservado" data-reservado="compatibilidade">[Espaço reservado: compatibilidade com apps de anotação. Entra depois do teste do PDF.]</div>
+    <div class="reservado" data-reservado="compatibilidade">[Espaço reservado. Não citar apps nem formato até o Caleb confirmar a compatibilidade.]</div>
   </div>
 </section>
 
-<!-- 3. Abas por área -->
+<!-- 3. Abas por área (no máximo 3 cores de apoio: as duas últimas abas ficam neutras) -->
 <section id="areas">
   <div class="wrap">
     <h2>Um planner para cada área da sua vida</h2>
@@ -47,13 +51,8 @@
 <section class="alt" id="esteticas">
   <div class="wrap">
     <h2>Escolha a sua estética</h2>
-    <div class="cores">
-      <div class="cor"><span style="background:#6f8460"></span>Clean</div>
-      <div class="cor"><span style="background:#d9774b"></span>Colorida</div>
-      <div class="cor"><span style="background:#3b3b3b"></span>Minimalista</div>
-      <div class="cor"><span style="background:#b07a7f"></span>Floral</div>
-    </div>
-    <p class="rotulo">Os exemplos desta página usam a estética Clean. [exemplos das outras estéticas a criar]</p>
+    <div class="cores" id="cores"></div>
+    <p class="rotulo">Os exemplos desta página ainda estão na paleta antiga e serão refeitos. [exemplos das outras estéticas a criar]</p>
   </div>
 </section>
 
@@ -62,13 +61,13 @@
 <!-- 6. Pra quem é -->
 <section id="pra-quem">
   <div class="wrap">
-    <h2>Feito para quem...</h2>
+    <h2>Feito pra quem...</h2>
     <div class="grade">
-      <div class="card">se prepara para concurso.</div>
-      <div class="card">está na faculdade e tem provas e entregas para organizar.</div>
-      <div class="card">quer organizar as metas e os gastos do mês.</div>
-      <div class="card">quer criar hábitos de bem-estar com metas pequenas.</div>
-      <div class="card">tem pet e quer registrar a rotina e as vacinas.</div>
+      <div class="card" data-coracao>Se prepara para concurso.</div>
+      <div class="card" data-coracao>Está na faculdade e tem provas e entregas para organizar.</div>
+      <div class="card" data-coracao>Quer organizar as metas e os gastos do mês.</div>
+      <div class="card" data-coracao>Quer criar hábitos de bem-estar com metas pequenas.</div>
+      <div class="card" data-coracao>Tem pet e quer registrar a rotina e as vacinas.</div>
     </div>
   </div>
 </section>
@@ -78,9 +77,9 @@
   <div class="wrap">
     <h2>Como funciona</h2>
     <ol class="passos">
-      <li><strong>Conte sobre você.</strong> Escolha seu nicho e responda perguntas curtas.</li>
+      <li><strong>Conte sobre você.</strong> Escolha o seu nicho e responda perguntas curtas.</li>
       <li><strong>Veja a prévia.</strong> Um modelo fixo mostra como o seu planner pode ficar.</li>
-      <li><strong>Receba o seu planner.</strong> Entre na lista de espera e seja avisado quando ele estiver disponível.</li>
+      <li><strong>Receba o seu planner.</strong> Entre na lista e a gente avisa quando ele estiver pronto.</li>
     </ol>
   </div>
 </section>
@@ -94,17 +93,17 @@
 <section class="alt" id="oferta">
   <div class="wrap">
     <div class="oferta">
-      <h2>Planner personalizado</h2>
+      <h2>Plannita</h2>
       <div class="preco" id="preco">R$ 29,90</div>
       <p>Pagamento único.</p>
-      <p class="rotulo">No checkout: caderno digital opcional por R$ 9,90.</p>
-      <p class="selo-mini">Garantia de 7 dias</p>
-      <p><a class="btn" href="/comecar" data-onde="oferta">Quero entrar na lista de espera</a></p>
+      <p class="rotulo">Opção no checkout: caderno digital, R$ 9,90.</p>
+      <p><span class="chip" data-coracao>Garantia de 7 dias</span></p>
+      <p><a class="pl-btn pl-btn--primary" href="/comecar" data-onde="oferta">Quero entrar na lista de espera</a></p>
     </div>
   </div>
 </section>
 
-<!-- 10. Garantia (texto aprovado pelo Brenno, oferta-fase1.md) -->
+<!-- 10. Garantia (texto oficial aprovado pelo Brenno) -->
 <section id="garantia">
   <div class="wrap garantia">
     <div class="selo-garantia" aria-hidden="true"><strong>7</strong><span>dias</span></div>
@@ -120,16 +119,20 @@
   <div class="wrap">
     <h2>Perguntas frequentes</h2>
     <details><summary>Como eu recebo o planner?</summary><p>Você recebe o seu planner digital em PDF. [prazo e forma de entrega: a confirmar]</p></details>
-    <details><summary>Preciso de iPad?</summary><p>[reservado: aguarda o teste de compatibilidade]</p></details>
+    <details><summary>Preciso de iPad?</summary><p>[reservado: aguarda a confirmação de compatibilidade do Caleb]</p></details>
     <details><summary>Meus dados ficam seguros?</summary><p>Suas respostas servem só para montar o seu planner. <a href="/privacidade">Política de privacidade</a> [aguardando a advogada]</p></details>
     <details><summary>Posso mudar o planner depois?</summary><p>[a definir]</p></details>
     <details><summary>Quando o planner fica pronto?</summary><p>Você entra na lista de espera e recebe um aviso por e-mail quando o lançamento acontecer.</p></details>
-    <details><summary>Tem garantia?</summary><p>Sim. Se não for o que você esperava, peça o reembolso em até 7 dias da compra.</p></details>
+    <details><summary>Tem garantia?</summary><p>Sim. Se não for o que você esperava, peça o reembolso em até 7 dias da compra. [fluxo do pedido: a Sofia define]</p></details>
   </div>
 </section>
 
-<footer>Plannita · Imagens: exemplos ilustrativos · <a href="/privacidade">Privacidade</a></footer>
+<footer>
+  <img src="/ds/logos/plannita-wordmark.svg" alt="Plannita" width="96" height="29">
+  Imagens: exemplos ilustrativos · <a href="/privacidade">Privacidade</a>
+</footer>
 
+<script src="/ds/bundle.js"></script>
 <script src="/comum.js"></script>
 <script src="/landing.js"></script>
 </body>

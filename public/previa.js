@@ -20,7 +20,14 @@
     concurso: r.alvo, faculdade: r.curso, financas: r.objetivo,
     bemestar: r.habito, pet: r.nome_pet ? `Pet: ${r.nome_pet}` : '',
   };
-  let html = `<div class="folha capa"><p class="rotulo">Planner de</p><h1>${e(r.nome)}</h1><span class="selo">${e(SUB[s.nicho] || '')}</span></div>`;
+  // Capa no padrão do componente Cover: placa rosa com bolinhas, pílula coração, tint e manteiga.
+  const COVER = `<svg viewBox="500 0 460 288" width="460" height="288" aria-hidden="true">
+    <rect x="520" y="24" width="208" height="240" rx="24" fill="var(--brand)"/>
+    <rect x="744" y="24" width="192" height="112" rx="56" fill="var(--heart)"/>
+    <rect x="744" y="152" width="96" height="112" rx="24" fill="var(--brand-tint)"/>
+    <rect x="856" y="152" width="80" height="112" rx="40" fill="var(--butter)"/>
+    <g fill="var(--surface)">${[576, 608, 640, 672].map((x) => [152, 184, 216].map((y) => `<circle cx="${x}" cy="${y}" r="8"/>`).join('')).join('')}</g></svg>`;
+  let html = `<div class="folha capa">${COVER}<div class="capa-texto"><p class="capa-de">Planner de</p><h2 class="capa-nome">${e(r.nome)}</h2><p class="capa-tag">${e(SUB[s.nicho] || '')}</p></div></div>`;
 
   if (s.nicho === 'concurso') {
     const dias = DIAS.filter((d) => lista(r.dias).includes(d));
@@ -66,21 +73,24 @@
   PL.evento('planner_previa_vista', {}, s.nicho);
 
   const $ = (id) => document.getElementById(id);
+  const entrar = Plannita.Button({ label: 'Quero entrar na lista de espera', variant: 'primary', type: 'submit' });
+  entrar.id = 'entrar'; entrar.classList.add('pl-btn--largo');
+  $('botao-lista').appendChild(entrar);
   $('form-lista').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     $('erro').textContent = '';
     const email = $('email').value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $('erro').textContent = 'Confira o e-mail.'; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $('erro').textContent = 'Confere o e-mail?'; return; }
     if (!$('consentimento').checked) { $('erro').textContent = 'Marque a caixa para receber o aviso.'; return; }
-    $('entrar').disabled = true;
+    entrar.disabled = true;
     try {
       await PL.api('/api/lista', { email, nicho: s.nicho, consentimento: true, visitor_id: PL.vid, respostas_id: s.respostas_id, attr: PL.attr, navegador: PL.navegador });
       // planner_email_ok é gravado pelo servidor quando salva o e-mail.
       PL.sessao.salvar({ na_lista: true });
       $('form-lista').hidden = true; $('ok').hidden = false;
     } catch {
-      $('erro').textContent = 'Não deu para salvar agora. Tente de novo.';
-      $('entrar').disabled = false;
+      $('erro').textContent = 'Não conseguimos enviar agora. Tenta de novo em instantes?';
+      entrar.disabled = false;
     }
   });
   if (s.na_lista) { $('form-lista').hidden = true; $('ok').hidden = false; }

@@ -1,0 +1,40 @@
+.pl-root{font-family:var(--font-body);color:var(--ink)}
+.pl-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:48px;padding:0 var(--space-6);border-radius:var(--radius-pill);border:2px solid transparent;font-family:var(--font-body);font-size:15px;font-weight:700;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s}
+.pl-btn--primary{background:var(--brand-strong);color:#fff}
+.pl-btn--primary:hover{background:var(--brand-deep);box-shadow:var(--shadow-lift)}
+.pl-btn--primary:active{transform:translateY(1px)}
+.pl-btn--secondary{background:var(--surface);color:var(--brand-deep);border-color:var(--brand-strong)}
+.pl-btn--secondary:hover{background:var(--brand-tint)}
+.pl-btn--ghost{background:transparent;color:var(--brand-deep)}
+.pl-btn--ghost:hover{background:var(--brand-tint)}
+.pl-btn:disabled{background:var(--border);color:var(--ink-muted);border-color:transparent;box-shadow:none;cursor:not-allowed}
+.pl-btn:focus-visible,.pl-choice:focus-visible,.pl-upload:focus-visible{outline:3px solid var(--heart);outline-offset:2px}
+.pl-choice{position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--space-3);width:100%;padding:var(--space-6) var(--space-4);border-radius:var(--radius-md);background:var(--surface);border:2px solid var(--border);box-shadow:var(--shadow-card);font-family:var(--font-body);color:var(--ink);cursor:pointer;text-align:center}
+.pl-choice:hover{border-color:var(--heart)}
+.pl-choice[aria-pressed="true"]{border-color:var(--brand-strong);background:var(--brand-tint);box-shadow:var(--shadow-lift)}
+.pl-choice__art{width:56px;height:56px;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center}
+.pl-choice__title{font-family:var(--font-display);font-weight:600;font-size:18px;line-height:24px}
+.pl-choice__hint{font-size:13px;line-height:18px;color:var(--ink-muted)}
+.pl-choice__check{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:12px;background:var(--brand-strong);display:none;align-items:center;justify-content:center}
+.pl-choice[aria-pressed="true"] .pl-choice__check{display:flex}
+.pl-upload{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);padding:var(--space-8) var(--space-6);border-radius:var(--radius-lg);border:2px dashed var(--heart);background:var(--surface);font-family:var(--font-body);color:var(--ink);text-align:center;cursor:pointer}
+.pl-upload[data-state="dragging"]{background:var(--brand-tint);border-color:var(--brand-strong)}
+.pl-upload[data-state="done"]{border-style:solid;border-color:var(--success)}
+.pl-upload[data-state="error"]{border-style:solid;border-color:var(--error)}
+.pl-upload__title{font-family:var(--font-display);font-weight:600;font-size:18px}
+.pl-upload__hint{font-size:13px;color:var(--ink-muted)}
+.pl-upload__msg{font-size:13px;font-weight:700}
+.pl-upload[data-state="done"] .pl-upload__msg{color:var(--success)}
+.pl-upload[data-state="error"] .pl-upload__msg{color:var(--error)}
+.pl-bump{border-radius:var(--radius-md);border:2px solid var(--border);background:var(--surface);overflow:hidden;font-family:var(--font-body);color:var(--ink)}
+.pl-bump[data-checked="true"]{border-color:var(--brand-strong)}
+.pl-bump__body{display:flex;gap:var(--space-4);padding:var(--space-4)}
+.pl-bump__thumb{flex:none;width:64px;height:64px;border-radius:var(--radius-sm);background:var(--brand-tint);display:flex;align-items:center;justify-content:center}
+.pl-bump__name{font-family:var(--font-display);font-weight:600;font-size:17px;line-height:22px}
+.pl-bump__prices{display:flex;align-items:center;gap:var(--space-2);margin:2px 0 4px;flex-wrap:wrap}
+.pl-bump__old{font-size:13px;color:var(--ink-muted);text-decoration:line-through}
+.pl-bump__new{font-size:15px;font-weight:700}
+.pl-bump__badge{font-size:11px;font-weight:700;color:var(--success);background:#E4F3EA;border-radius:var(--radius-pill);padding:2px 8px}
+.pl-bump__desc{font-size:13px;line-height:18px;color:var(--ink-muted)}
+.pl-bump__toggle{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--brand-tint);font-weight:700;font-size:14px;cursor:pointer}
+.pl-bump__toggle input{width:20px;height:20px;accent-color:var(--brand-strong);margin:0}

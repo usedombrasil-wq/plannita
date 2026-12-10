@@ -5,31 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Plannita · Pedido</title>
+<link rel="icon" href="/ds/logos/plannita-coracao.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ds/tokens.css">
+<link rel="stylesheet" href="/ds/bundle.css">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-<div class="wrap topo"><a class="marca" href="/">Plannita</a></div>
+<body class="pl-root">
+<div class="wrap topo"><a class="marca" href="/"><img src="/ds/logos/plannita-wordmark.svg" alt="Plannita" width="160" height="48"></a></div>
 <main class="wrap" style="max-width:560px;padding-bottom:60px">
-  <h1 style="font-size:2rem">Seu pedido</h1>
-  <div class="folha" style="overflow:visible">
+  <h1>Seu pedido</h1>
+  <div class="folha">
     <div class="linha-item"><span>Plannita: planner personalizado</span><span id="p-planner">R$ 29,90</span></div>
-    <label class="check" style="padding:12px 0;border-bottom:1px solid var(--linha);margin:0">
+    <label class="check" style="padding:12px 0;border-bottom:2px solid var(--border);margin:0">
       <input type="checkbox" id="caderno">
       <span>Quero também o caderno digital (<span id="p-caderno">R$ 9,90</span>)<br>
         <span class="dica">[descrição do caderno: decisão do Jason]</span></span>
     </label>
-    <div class="linha-item total"><span>Total</span><span id="total">R$ 29,90</span></div>
-    <p class="selo-mini" style="margin-top:14px">Garantia de 7 dias</p>
-    <button class="btn" id="pagar" style="width:100%;margin-top:14px" disabled>Continuar para o pagamento</button>
-    <div class="aviso" id="aviso" hidden>As vendas ainda não abriram. Você será avisado por e-mail quando o Plannita abrir.
+    <div class="linha-item total" style="border:0"><span>Total</span><span id="total">R$ 29,90</span></div>
+    <p style="margin-top:var(--space-4)"><span class="chip" id="chip-garantia">Garantia de 7 dias</span></p>
+    <button class="pl-btn pl-btn--primary pl-btn--largo" type="button" id="pagar" disabled>Continuar para o pagamento</button>
+    <div class="aviso" id="aviso" hidden>As vendas ainda não abriram. A gente avisa por e-mail quando o Plannita abrir.
       <a href="/previa">Entrar na lista de espera</a></div>
     <div class="erro" id="erro" role="alert"></div>
     <p class="dica"><a href="/privacidade">Privacidade</a> [texto aguardando a advogada]</p>
   </div>
 </main>
+<script src="/ds/bundle.js"></script>
 <script src="/comum.js"></script>
 <script>
 (async function () {
+  document.getElementById('chip-garantia').prepend(Plannita.heart(14, 'var(--brand)'));
   const $ = (id) => document.getElementById(id);
   const c = await PL.config;
   const pr = c.precos || { planner: { centavos: 2990 }, caderno: { centavos: 990 } };

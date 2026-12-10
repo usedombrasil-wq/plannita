@@ -5,32 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Plannita · Sua prévia</title>
+<link rel="icon" href="/ds/logos/plannita-coracao.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ds/tokens.css">
+<link rel="stylesheet" href="/ds/bundle.css">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-<div class="wrap topo"><a class="marca" href="/">Plannita</a></div>
-<main class="wrap" style="max-width:860px;padding-bottom:60px">
-  <h1 style="font-size:2rem">Sua prévia</h1>
-  <p class="sub">Um modelo fixo mostra como o seu planner pode ficar com as suas respostas.</p>
+<body class="pl-root">
+<div class="wrap topo"><a class="marca" href="/"><img src="/ds/logos/plannita-wordmark.svg" alt="Plannita" width="160" height="48"></a></div>
+<main class="wrap" style="max-width:880px;padding-bottom:var(--space-12)">
+  <h1>Veja como o seu planner pode ficar</h1>
+  <p class="sub">Modelo fixo, só para ver o estilo. Seu planner sai com as suas matérias, datas e metas.</p>
   <div id="folhas"></div>
 
-  <div class="folha" id="lista" style="overflow:visible">
+  <div class="folha" id="lista">
     <h2>Quero entrar na lista de espera</h2>
     <form id="form-lista" novalidate style="max-width:460px;margin:0 auto">
-      <input type="email" id="email" placeholder="seu@email.com" autocomplete="email" required>
+      <input type="email" id="email" placeholder="seu@email.com" autocomplete="email" required aria-label="Seu e-mail">
       <p class="dica">Seu e-mail serve só para avisar sobre o lançamento.</p>
       <label class="check"><input type="checkbox" id="consentimento">
-        <span>Quero receber o aviso de lançamento por e-mail. [texto do consentimento: aguardando a advogada] · <a href="/privacidade" target="_blank">Privacidade</a></span></label>
+        <span>[texto do consentimento: aguardando a advogada] · <a href="/privacidade" target="_blank">[link da política de privacidade: aguardando texto da advogada]</a></span></label>
       <div class="erro" id="erro" role="alert"></div>
-      <button class="btn" type="submit" id="entrar" style="width:100%;margin-top:10px">Entrar na lista de espera</button>
+      <div id="botao-lista" style="margin-top:var(--space-2)"></div>
     </form>
     <div id="ok" hidden style="text-align:center">
-      <p><strong>Pronto, você está na lista.</strong> Avisamos por e-mail quando o Plannita abrir.</p>
-      <p><a class="btn sec" href="/checkout" id="ver-pedido">Ver como fica o pedido</a></p>
+      <p><strong>Prontinho! Você está na lista de espera.</strong> Avisamos por e-mail quando o planner estiver pronto.</p>
+      <p><a class="pl-btn pl-btn--secondary" href="/checkout" id="ver-pedido">Ver o pedido</a></p>
     </div>
   </div>
-  <p style="text-align:center"><a href="/comecar">Refazer as respostas</a></p>
+  <p style="text-align:center"><a class="pl-btn pl-btn--ghost" href="/comecar">Refazer as respostas</a></p>
 </main>
+<script src="/ds/bundle.js"></script>
 <script src="/comum.js"></script>
 <script src="/previa.js"></script>
 </body>

@@ -5,21 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Plannita · Conte sobre você</title>
+<link rel="icon" href="/ds/logos/plannita-coracao.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ds/tokens.css">
+<link rel="stylesheet" href="/ds/bundle.css">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-<div class="wrap topo"><a class="marca" href="/">Plannita</a></div>
-<main class="wrap passo-form">
+<body class="pl-root">
+<div class="wrap topo"><a class="marca" href="/"><img src="/ds/logos/plannita-wordmark.svg" alt="Plannita" width="160" height="48"></a></div>
+<main class="passo-form">
+  <div class="contador" id="contador"></div>
   <div class="progresso"><div id="barra" style="width:0%"></div></div>
   <form id="form" novalidate>
     <div id="conteudo"></div>
     <div class="erro" id="erro" role="alert"></div>
-    <div class="acoes">
-      <button type="button" class="btn sec" id="voltar">Voltar</button>
-      <button type="submit" class="btn" id="seguir">Continuar</button>
-    </div>
+    <div class="acoes" id="acoes"></div>
   </form>
 </main>
+<script src="/ds/bundle.js"></script>
 <script src="/comum.js"></script>
 <script src="/comecar.js"></script>
 </body>

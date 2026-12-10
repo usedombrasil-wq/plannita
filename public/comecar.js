@@ -1,4 +1,5 @@
 (async function () {
+  PL.visita(false);
   const P = await PL.api('/api/perguntas');
   const $ = (id) => document.getElementById(id);
   const salvo = PL.sessao.ler();

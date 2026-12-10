@@ -34,6 +34,14 @@
     } catch (e) { /* medição nunca quebra a página */ }
   }
 
+  // planner_visita: a página inicial grava sempre; outra página só grava quando é a porta de entrada
+  // da aba (ex.: anúncio direto em /comecar?nicho=...). Sem contar duas vezes quem veio da inicial.
+  function visita(sempre) {
+    let ja = false;
+    try { ja = sessionStorage.getItem('planner_entrou') === '1'; sessionStorage.setItem('planner_entrou', '1'); } catch (e) { /* sem sessionStorage */ }
+    if (sempre || !ja) evento('planner_visita');
+  }
+
   // Dispara uma vez quando o elemento aparece na tela (ex.: preço visto).
   function quandoVisivel(el, fn) {
     if (!el) return;
@@ -67,5 +75,5 @@
     }
   });
 
-  window.PL = { vid, attr, navegador, evento, quandoVisivel, api, sessao, brl, esc, config };
+  window.PL = { vid, attr, navegador, evento, visita, quandoVisivel, api, sessao, brl, esc, config };
 })();

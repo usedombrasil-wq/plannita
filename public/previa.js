@@ -81,7 +81,7 @@
     $('erro').textContent = '';
     const email = $('email').value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $('erro').textContent = 'Confere o e-mail?'; return; }
-    if (!$('consentimento').checked) { $('erro').textContent = 'Marque a caixa para receber o aviso.'; return; }
+    if (!$('consentimento').checked) { $('erro').textContent = 'Marque a caixa para receber o aviso do lançamento.'; return; }
     entrar.disabled = true;
     try {
       await PL.api('/api/lista', { email, nicho: s.nicho, consentimento: true, visitor_id: PL.vid, respostas_id: s.respostas_id, attr: PL.attr, navegador: PL.navegador });

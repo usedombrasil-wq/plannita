@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const path = require('path');
 const store = require('./lib/store');
 const precos = require('./lib/precos');
+const cadernos = require('./lib/cadernos');
 const PERGUNTAS = require('./content/perguntas.json');
 
 const app = express();
@@ -70,13 +71,15 @@ function validarRespostas(nicho, respostas) {
 }
 
 app.get('/api/config', (req, res) => {
-  res.json({ ambiente: AMBIENTE, checkoutAtivo: CHECKOUT_ATIVO, precos });
+  res.json({ ambiente: AMBIENTE, checkoutAtivo: CHECKOUT_ATIVO, precos, cadernos: { lista: cadernos.LISTA, sugeridos: cadernos.SUGERIDOS } });
 });
 
 app.get('/api/perguntas', (req, res) => res.json(PERGUNTAS));
 
 app.post('/api/respostas', (req, res) => {
-  const { nicho, respostas, visitor_id } = req.body || {};
+  const { nicho, respostas, visitor_id, aceite } = req.body || {};
+  // Texto A (18+ e política): obrigatório para usar o formulário.
+  if (aceite !== true) return res.status(400).json({ erro: 'aceite obrigatório' });
   const r = validarRespostas(nicho, respostas);
   if (r.erro) return res.status(400).json({ erro: r.erro });
   const id = crypto.randomUUID();
@@ -115,15 +118,19 @@ app.post('/api/checkout', async (req, res) => {
   if (!CHECKOUT_ATIVO) return res.status(403).json({ erro: 'checkout desligado', checkoutAtivo: false });
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return res.status(503).json({ erro: 'pagamento não configurado' });
-  const { respostas_id, caderno, visitor_id, nicho, attr, navegador } = req.body || {};
-  const itens = [precos.planner, ...(caderno === true ? [precos.caderno] : [])];
+  const { respostas_id, caderno, visitor_id, nicho, attr, navegador, aceite } = req.body || {};
+  // Texto C (18+, termos, privacidade e 7 dias): obrigatório para concluir a compra.
+  if (aceite !== true) return res.status(400).json({ erro: 'aceite obrigatório' });
+  // Escolha única: só um id válido da lista entra; qualquer outra coisa = sem caderno.
+  const cad = typeof caderno === 'string' ? cadernos.porId(caderno) : null;
+  const itens = [precos.planner, ...(cad ? [{ ...precos.caderno, nome: `${precos.caderno.nome}: ${cad.nome}` }] : [])];
   const base = process.env.BASE_URL || `http://localhost:${PORT}`;
   const form = new URLSearchParams({
     mode: 'payment',
     success_url: `${base}/obrigado?s={CHECKOUT_SESSION_ID}`,
     cancel_url: `${base}/checkout`,
     'metadata[respostas_id]': limpo(respostas_id, 36),
-    'metadata[caderno]': caderno === true ? 'sim' : 'nao',
+    'metadata[caderno]': cad ? cad.id : 'nao',
   });
   itens.forEach((it, i) => {
     form.set(`line_items[${i}][quantity]`, '1');
@@ -141,7 +148,7 @@ app.post('/api/checkout', async (req, res) => {
     if (!r.ok) return res.status(502).json({ erro: 'falha no pagamento' });
     const valor = itens.reduce((t, it) => t + it.centavos, 0);
     gravarEvento('planner_checkout_iniciado', { visitor_id, nicho, attr, navegador, path: '/api/checkout',
-      props: { valor: (valor / 100).toFixed(2), caderno: caderno === true ? 'sim' : 'nao' } });
+      props: { valor: (valor / 100).toFixed(2), caderno: cad ? cad.id : 'nao' } });
     // planner_pagou: entra com o webhook do Stripe, antes de ligar o checkout (fora da fase 1).
     res.json({ url: j.url });
   } catch {
@@ -155,6 +162,7 @@ app.get('/comecar', pagina('comecar.html'));
 app.get('/previa', pagina('previa.html'));
 app.get('/checkout', pagina('checkout.html'));
 app.get('/privacidade', pagina('privacidade.html'));
+app.get('/termos', pagina('termos.html'));
 app.get('/healthz', (req, res) => res.send('ok'));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: AMBIENTE === 'teste' ? 0 : '1h' }));
 

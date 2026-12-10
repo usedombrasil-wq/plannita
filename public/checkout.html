@@ -16,18 +16,23 @@
   <h1>Seu pedido</h1>
   <div class="folha">
     <div class="linha-item"><span>Plannita: planner personalizado</span><span id="p-planner">R$ 29,90</span></div>
-    <label class="check" style="padding:12px 0;border-bottom:2px solid var(--border);margin:0">
-      <input type="checkbox" id="caderno">
-      <span>Quero também o caderno digital (<span id="p-caderno">R$ 9,90</span>)<br>
-        <span class="dica">[descrição do caderno: decisão do Jason]</span></span>
-    </label>
+    <section class="cadernos" aria-labelledby="cad-titulo">
+      <h2 class="cad-titulo" id="cad-titulo">Quer também um caderno digital?</h2>
+      <div class="cad-grupo" role="radiogroup" aria-labelledby="cad-titulo" id="cad-grupo">
+        <div class="cad-lista" id="cad-sugeridos"></div>
+        <button class="pl-btn pl-btn--ghost cad-mais" type="button" id="cad-mais" aria-expanded="false" aria-controls="cad-outros" hidden>Ver outros cadernos</button>
+        <div class="cad-lista cad-lista--linhas" id="cad-outros" hidden></div>
+      </div>
+      <p class="dica cad-entrega">O PDF chega por e-mail, junto com o seu planner.</p>
+    </section>
     <div class="linha-item total" style="border:0"><span>Total</span><span id="total">R$ 29,90</span></div>
     <p style="margin-top:var(--space-4)"><span class="chip" id="chip-garantia">Garantia de 7 dias</span></p>
+    <label class="check aceite-compra"><input type="checkbox" id="aceite"><span id="aceite-texto">Tenho 18 anos ou mais. Li e aceito os <a href="/termos" target="_blank">Termos de Uso, as Condições de Compra</a> e a <a href="/privacidade" target="_blank">Política de Privacidade</a>. Estou ciente do direito de desistir em até 7 dias.</span></label>
     <button class="pl-btn pl-btn--primary pl-btn--largo" type="button" id="pagar" disabled>Continuar para o pagamento</button>
     <div class="aviso" id="aviso" hidden>As vendas ainda não abriram. A gente avisa por e-mail quando o Plannita abrir.
       <a href="/previa">Entrar na lista de espera</a></div>
     <div class="erro" id="erro" role="alert"></div>
-    <p class="dica"><a href="/privacidade">Privacidade</a> [texto aguardando a advogada]</p>
+    <p class="dica"><a href="/privacidade">Política de Privacidade</a> · <a href="/termos">Termos de Uso</a></p>
   </div>
 </main>
 <script src="/ds/bundle.js"></script>
@@ -40,22 +45,80 @@
   const pr = c.precos || { planner: { centavos: 2990 }, caderno: { centavos: 990 } };
   const s = PL.sessao.ler();
   $('p-planner').textContent = PL.brl(pr.planner.centavos);
-  $('p-caderno').textContent = PL.brl(pr.caderno.centavos);
-  $('caderno').checked = false; // NUNCA pré-marcado
-  function total() { $('total').textContent = PL.brl(pr.planner.centavos + ($('caderno').checked ? pr.caderno.centavos : 0)); }
-  $('caderno').addEventListener('change', () => { total(); PL.evento('planner_caderno_opcao', { marcado: $('caderno').checked ? 'sim' : 'nao' }); });
+  // Caderno: escolha única entre os 5, nenhum marcado. O nicho só muda a ordem (spec do Theo, 10/12).
+  const cad = c.cadernos || { lista: [], sugeridos: {} };
+  const sug = (cad.sugeridos[s.nicho] || []).map((id) => cad.lista.find((x) => x.id === id)).filter(Boolean);
+  const outros = cad.lista.filter((x) => !sug.includes(x));
+  const preco = PL.brl(pr.caderno.centavos);
+  const check = Plannita.ChoiceCard({ title: '' }).querySelector('.pl-choice__check');
+  let escolhido = null;
+  function cartao(k, linha, sugerido) {
+    const el = document.createElement('div');
+    el.className = 'pl-choice caderno' + (linha ? ' caderno--linha' : '');
+    el.setAttribute('role', 'radio'); el.setAttribute('aria-checked', 'false'); el.tabIndex = -1; el.dataset.caderno = k.id;
+    const capa = document.createElement('span'); capa.className = 'caderno__capa';
+    const img = document.createElement('img'); img.src = k.capa; img.alt = `Capa do caderno ${k.nome}.`; img.loading = 'lazy';
+    capa.append(img);
+    const txt = document.createElement('span'); txt.className = 'caderno__texto';
+    const t = document.createElement('span'); t.className = 'pl-choice__title'; t.textContent = k.nome;
+    const d = document.createElement('span'); d.className = 'pl-choice__hint';
+    d.textContent = sugerido ? 'Caderno digital em PDF, sugerido pelo seu nicho.' : 'Caderno digital em PDF.';
+    const p = document.createElement('span'); p.className = 'caderno__preco'; p.textContent = preco;
+    txt.append(t, d, p); // sem "Exemplo ilustrativo": a capa é o produto (Raul, 10/12)
+    el.append(capa, txt, check ? check.cloneNode(true) : '');
+    el.addEventListener('click', () => escolher(escolhido === k.id ? null : k.id));
+    el.addEventListener('keydown', teclado);
+    return el;
+  }
+  const cards = () => [...document.querySelectorAll('.caderno')];
+  const visiveis = () => cards().filter((el) => el.offsetParent !== null);
+  function foco() { // roving tabindex: um único item tabulável
+    const v = visiveis(); const alvo = v.find((el) => el.dataset.caderno === escolhido) || v[0];
+    cards().forEach((el) => { el.tabIndex = el === alvo ? 0 : -1; });
+  }
+  function escolher(id) {
+    escolhido = id;
+    cards().forEach((el) => el.setAttribute('aria-checked', String(el.dataset.caderno === id)));
+    total(); foco();
+    PL.evento('planner_caderno_opcao', { marcado: id ? 'sim' : 'nao', caderno: id || 'nao' });
+  }
+  function teclado(e) {
+    const v = visiveis(); const i = v.indexOf(e.currentTarget);
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.currentTarget.click(); return; }
+    const passo = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!passo) return;
+    e.preventDefault(); const n = v[(i + passo + v.length) % v.length];
+    escolher(n.dataset.caderno); n.focus();
+  }
+  if (sug.length) {
+    sug.forEach((k) => $('cad-sugeridos').append(cartao(k, false, true)));
+    outros.forEach((k) => $('cad-outros').append(cartao(k, true, false)));
+    $('cad-mais').hidden = false;
+    $('cad-mais').addEventListener('click', () => {
+      const abrir = $('cad-outros').hidden;
+      $('cad-outros').hidden = !abrir; $('cad-mais').setAttribute('aria-expanded', String(abrir)); foco();
+    });
+  } else {
+    // Sem nicho: os 5 na ordem padrão, nenhum sugerido.
+    cad.lista.forEach((k) => $('cad-sugeridos').append(cartao(k, false, false)));
+  }
+  foco();
+  function total() { $('total').textContent = PL.brl(pr.planner.centavos + (escolhido ? pr.caderno.centavos : 0)); }
   total();
   PL.quandoVisivel($('total'), () => PL.evento('planner_preco_visto', { onde: 'checkout' }));
 
   if (!c.checkoutAtivo) { $('aviso').hidden = false; return; }
-  $('pagar').disabled = false;
+  // Pagar só libera com a declaração marcada (texto C do jurídico).
+  const liberar = () => { $('pagar').disabled = !$('aceite').checked; };
+  $('aceite').addEventListener('change', liberar); liberar();
   $('pagar').addEventListener('click', async () => {
-    PL.evento('planner_quero_clique', { caderno: $('caderno').checked ? 'sim' : 'nao' });
+    if (!$('aceite').checked) { $('erro').textContent = 'Marque a declaração para continuar.'; return; }
+    PL.evento('planner_quero_clique', { caderno: escolhido || 'nao' });
     $('pagar').disabled = true;
     try {
-      const r = await PL.api('/api/checkout', { respostas_id: s.respostas_id, caderno: $('caderno').checked, visitor_id: PL.vid, nicho: s.nicho, attr: PL.attr, navegador: PL.navegador });
+      const r = await PL.api('/api/checkout', { respostas_id: s.respostas_id, caderno: escolhido, aceite: true, visitor_id: PL.vid, nicho: s.nicho, attr: PL.attr, navegador: PL.navegador });
       location.href = r.url;
-    } catch { $('erro').textContent = 'Não deu para abrir o pagamento agora.'; $('pagar').disabled = false; }
+    } catch { $('erro').textContent = 'Não deu para abrir o pagamento agora.'; liberar(); }
   });
 })();
 </script>

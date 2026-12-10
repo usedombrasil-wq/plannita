@@ -21,7 +21,7 @@ test('config: checkout desligado por padrão e preços certos', async () => {
 });
 
 test('checkout desligado sempre responde 403', async () => {
-  const r = await post('/api/checkout', { caderno: true });
+  const r = await post('/api/checkout', { caderno: '04' });
   assert.equal(r.status, 403);
 });
 
@@ -30,7 +30,7 @@ test('respostas: valida obrigatórias e descarta campo desconhecido', async () =
   assert.equal(r.status, 400);
   r = await post('/api/respostas', { nicho: 'pet', respostas: {
     nome: 'Ana', estetica: 'Zen', nome_pet: 'Pipoca', especie_idade: 'gato, 2 anos',
-    tarefas: ['ração', 'água'], anotacoes: 'Sim', cpf: '123' } });
+    tarefas: ['ração', 'água'], anotacoes: 'Sim', cpf: '123' }, aceite: true });
   assert.equal(r.status, 200);
   const j = await r.json();
   assert.ok(j.id);
@@ -75,4 +75,31 @@ test('lista: servidor grava planner_email_ok sem o e-mail', async () => {
   const ev = store.list('events').filter((e) => e.name === 'planner_email_ok').pop();
   assert.equal(ev.nicho, 'pet');
   assert.ok(!JSON.stringify(ev).includes('z@w.com'));
+});
+
+test('cadernos: 5 na lista, nomes provisórios e ordem por nicho', async () => {
+  const c = await (await fetch(base + '/api/config')).json();
+  assert.deepEqual(c.cadernos.lista.map((k) => k.id), ['01', '02', '03', '04', '05']);
+  assert.equal(c.cadernos.lista.find((k) => k.id === '03').nome, 'Caderno Lettering ENEM');
+  assert.deepEqual(c.cadernos.sugeridos, { concurso: ['04'], faculdade: ['05', '03'], financas: ['02'], bemestar: ['01'], pet: ['01'] });
+  assert.ok(!JSON.stringify(c.cadernos).match(/Caderno de Erros|M[ée]todo Preto|Caderno Verde|Vestibular/));
+});
+
+test('respostas: sem a caixa de idade e privacidade marcada, recusa', async () => {
+  const ok = { nome: 'Ana', estetica: 'Zen', nome_pet: 'Pipoca', especie_idade: 'gato', tarefas: ['água'], anotacoes: 'Não' };
+  assert.equal((await post('/api/respostas', { nicho: 'pet', respostas: ok })).status, 400);
+  assert.equal((await post('/api/respostas', { nicho: 'pet', respostas: ok, aceite: 'true' })).status, 400);
+  assert.equal((await post('/api/respostas', { nicho: 'pet', respostas: ok, aceite: true })).status, 200);
+});
+
+test('páginas jurídicas: texto final, sem espaço reservado e com links certos', async () => {
+  const p = await (await fetch(base + '/privacidade')).text();
+  const t = await (await fetch(base + '/termos')).text();
+  assert.match(p, /Política de Privacidade da Plannita/);
+  assert.match(t, /Termos de Uso e Condições de Compra da Plannita/);
+  for (const h of [p, t]) {
+    assert.ok(!/advogada|\.md"/.test(h));
+    assert.ok(!/iPad|GoodNotes|Notability|Samsung Notes/i.test(h));
+  }
+  assert.match(t, /href="\/privacidade"/);
 });

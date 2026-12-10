@@ -23,7 +23,7 @@
     abas.querySelectorAll('.aba').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.nicho === id)));
     const imgs = n.imagens.length
       ? n.imagens.map((i) => `<img src="/exemplos/${i}.jpg" alt="Exemplo ilustrativo de ${PL.esc(n.titulo)}" loading="lazy">`).join('')
-      : '<div class="reservado">[exemplo a criar]</div>';
+      : '';
     painel.innerHTML = `<div>${imgs}${n.imagens.length ? '<p class="rotulo">Exemplo ilustrativo.</p>' : ''}</div>
       <div><h3>${PL.esc(n.titulo)}</h3><p>${PL.esc(n.frase)}</p>
       <a class="pl-btn pl-btn--primary" href="/comecar?nicho=${id}" data-nicho="${id}">Montar o meu</a></div>`;

@@ -114,3 +114,12 @@ test('meta: flag META_PIXEL_ATIVO desligada por padrão, nada da Meta na config 
     assert.ok(!/fbevents|connect\.facebook|fbq\(/.test(h), p);
   }
 });
+
+test('páginas públicas: nenhum espaço reservado, nenhuma promessa de prazo de 24h', async () => {
+  for (const p of ['/', '/comecar', '/previa', '/checkout', '/privacidade', '/termos', '/landing.js', '/comecar.js', '/previa.js', '/api/perguntas']) {
+    const r = await fetch(base + p); if (r.status === 404) continue;
+    const h = await r.text();
+    assert.ok(!/reservad|\[exemplo a criar|Preciso de algum app/i.test(h), p + ': espaço reservado');
+    assert.ok(!/24 ?h|24 horas|vinte e quatro horas/i.test(h), p + ': prazo de 24h');
+  }
+});

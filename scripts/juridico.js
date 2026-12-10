@@ -64,7 +64,10 @@ ${corpo}
 `;
 }
 const pub = path.join(__dirname, '..', 'public');
-const ler = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+// O que vem depois de uma linha "---" é bloco interno (ex.: o da Meta, "NÃO PUBLICAR NA FASE 1") e não vai para a página.
+// Notas internas [PARA A ADVOGADA ...], [PENDENTE ...] e [LINKS ...] viram um aviso curto e visível de revisão pendente.
+const ler = (f) => fs.readFileSync(path.join(dir, f), 'utf8').split(/\n---\n/)[0]
+  .replace(/\[(?:PARA A ADVOGADA|PENDENTE|LINKS)[^\]]*\]/g, '[CONFIRMAR: revisão jurídica pendente]');
 fs.writeFileSync(path.join(pub, 'privacidade.html'), pagina('Privacidade', md(ler('01-politica-de-privacidade-final.md'))));
 fs.writeFileSync(path.join(pub, 'termos.html'), pagina('Termos', md(ler('02-termos-de-uso-condicoes-de-compra-final.md'))));
 console.log('ok');

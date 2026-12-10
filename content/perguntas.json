@@ -8,7 +8,7 @@
     "concurso": {
       "titulo": "Concurso",
       "frase": "Matérias, flashcards e post-its para cada assunto do edital.",
-      "imagens": ["v3/caderno-de-estudos"],
+      "imagens": ["v4/caderno-de-estudos"],
       "perguntas": [
         { "id": "alvo", "rotulo": "Qual concurso e qual cargo?", "tipo": "texto", "max": 60, "placeholder": "Ex.: INSS, Técnico do Seguro Social", "obrigatoria": true },
         { "id": "data_prova", "rotulo": "Qual a data da prova, se já tiver?", "tipo": "texto", "max": 20, "placeholder": "Ex.: 15/03/2027", "obrigatoria": false },
@@ -20,7 +20,7 @@
     "faculdade": {
       "titulo": "Faculdade",
       "frase": "Seu semestre, seu ritmo.",
-      "imagens": ["v3/syllabus-75-dias"],
+      "imagens": ["v4/syllabus-75-dias"],
       "perguntas": [
         { "id": "curso", "rotulo": "Qual curso e em qual semestre você está?", "tipo": "texto", "max": 60, "placeholder": "Ex.: Administração, 3º semestre", "obrigatoria": true },
         { "id": "materias", "rotulo": "Quais disciplinas você cursa neste semestre?", "dica": "Separe por vírgula.", "tipo": "lista", "max": 10, "placeholder": "Ex.: Contabilidade, Marketing, Estatística", "obrigatoria": true },
@@ -32,7 +32,7 @@
     "financas": {
       "titulo": "Metas e finanças",
       "frase": "Seu ano no papel.",
-      "imagens": ["v3/caderno-de-visao"],
+      "imagens": ["v4/caderno-de-visao"],
       "perguntas": [
         { "id": "objetivo", "rotulo": "Qual o seu principal objetivo neste mês?", "tipo": "texto", "max": 60, "placeholder": "Ex.: guardar dinheiro, quitar uma conta, planejar uma viagem", "obrigatoria": true },
         { "id": "categorias", "rotulo": "Em quais categorias você quer acompanhar gastos?", "dica": "Separe por vírgula.", "tipo": "lista", "max": 10, "placeholder": "Ex.: moradia, alimentação, transporte, lazer", "obrigatoria": true },
@@ -44,7 +44,7 @@
     "bemestar": {
       "titulo": "Bem-estar",
       "frase": "Hábitos, saúde e mente, com calma.",
-      "imagens": ["v3/plano-mestre"],
+      "imagens": ["v4/plano-mestre"],
       "perguntas": [
         { "id": "habito", "rotulo": "Qual hábito você quer criar primeiro?", "tipo": "texto", "max": 40, "placeholder": "Ex.: beber água, caminhar, ler", "obrigatoria": true },
         { "id": "dias_semana", "rotulo": "Quantos dias por semana você quer praticar?", "tipo": "escolha", "opcoes": ["1", "2", "3", "4", "5", "6", "7"], "obrigatoria": true },
@@ -56,7 +56,7 @@
     "pet": {
       "titulo": "Pet",
       "frase": "Rotina diária e registro de vacinas do seu pet.",
-      "imagens": [],
+      "imagens": ["v4/plannita-pet"],
       "perguntas": [
         { "id": "nome_pet", "rotulo": "Qual o nome do seu pet?", "tipo": "texto", "max": 30, "placeholder": "Ex.: Pipoca", "obrigatoria": true },
         { "id": "especie_idade", "rotulo": "Qual a espécie e a idade aproximada?", "tipo": "texto", "max": 40, "placeholder": "Ex.: cachorro, 3 anos", "obrigatoria": true },

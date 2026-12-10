@@ -27,7 +27,7 @@
     </section>
     <div class="linha-item total" style="border:0"><span>Total</span><span id="total">R$ 29,90</span></div>
     <p style="margin-top:var(--space-4)"><span class="chip" id="chip-garantia">Garantia de 7 dias</span></p>
-    <label class="check aceite-compra"><input type="checkbox" id="aceite"><span id="aceite-texto">Tenho 18 anos ou mais. Li e aceito os <a href="/termos" target="_blank">Termos de Uso, as Condições de Compra</a> e a <a href="/privacidade" target="_blank">Política de Privacidade</a>. Estou ciente do direito de desistir em até 7 dias.</span></label>
+    <label class="check aceite-compra"><input type="checkbox" id="aceite"><span id="aceite-texto">Li e aceito os <a href="/termos" target="_blank">Termos</a> e a <a href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>
     <button class="pl-btn pl-btn--primary pl-btn--largo" type="button" id="pagar" disabled>Continuar para o pagamento</button>
     <div class="aviso" id="aviso" hidden>As vendas ainda não abriram. A gente avisa por e-mail quando o Plannita abrir.
       <a href="/previa">Entrar na lista de espera</a></div>
@@ -108,15 +108,16 @@
   PL.quandoVisivel($('total'), () => PL.evento('planner_preco_visto', { onde: 'checkout' }));
 
   if (!c.checkoutAtivo) { $('aviso').hidden = false; return; }
-  // Pagar só libera com a declaração marcada (texto C do jurídico).
+  // Pagar só libera com a caixa dos Termos e da Política marcada (Raul, 10/12).
   const liberar = () => { $('pagar').disabled = !$('aceite').checked; };
   $('aceite').addEventListener('change', liberar); liberar();
   $('pagar').addEventListener('click', async () => {
-    if (!$('aceite').checked) { $('erro').textContent = 'Marque a declaração para continuar.'; return; }
+    if (!$('aceite').checked) { $('erro').textContent = 'Marque a caixa dos Termos e da Política para continuar.'; return; }
     PL.evento('planner_quero_clique', { caderno: escolhido || 'nao' });
     $('pagar').disabled = true;
     try {
-      const r = await PL.api('/api/checkout', { respostas_id: s.respostas_id, caderno: escolhido, aceite: true, visitor_id: PL.vid, nicho: s.nicho, attr: PL.attr, navegador: PL.navegador });
+      const eventId = await PL.meta('InitiateCheckout');
+      const r = await PL.api('/api/checkout', { respostas_id: s.respostas_id, caderno: escolhido, aceite: true, eventId, ...PL.metaIds(), visitor_id: PL.vid, nicho: s.nicho, attr: PL.attr, navegador: PL.navegador });
       location.href = r.url;
     } catch { $('erro').textContent = 'Não deu para abrir o pagamento agora.'; liberar(); }
   });

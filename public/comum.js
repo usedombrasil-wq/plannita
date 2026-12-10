@@ -84,13 +84,54 @@
     { nome: 'Visão', dica: 'zebra e vinho', img: 'visao' },
     { nome: 'Dark Pastel', dica: 'fundo escuro e pastel', img: 'dark-pastel' },
     { nome: 'Syllabus', dica: 'xadrez azul', img: 'syllabus' },
-    { nome: 'Plannita 2027', dica: 'chocolate e rosa', img: 'vida-dos-sonhos' },
+    { nome: 'Plannita 2027', dica: 'chocolate e rosa', img: 'plannita-2027' },
   ];
   function arteEstetica(e) {
     const i = document.createElement('img');
-    i.src = `/exemplos/v3/estetica-${e.img}.jpg`; i.alt = ''; i.width = 56; i.height = 56; i.className = 'arte-estetica';
+    i.src = `/exemplos/v4/estetica-${e.img}.jpg`; i.alt = ''; i.width = 56; i.height = 56; i.className = 'arte-estetica';
     return i;
   }
 
-  window.PL = { vid, attr, navegador, evento, visita, quandoVisivel, api, sessao, brl, esc, config, COR_NICHO, ESTETICAS, arteEstetica };
+  // ---------- Meta (Pixel + API de Conversões), como no Dom ----------
+  // Fase 1: desligado pela flag META_PIXEL_ATIVO (servidor), a única trava. O mesmo event_id vai para o Pixel e para o servidor (a Meta deduplica).
+  // O servidor só manda ativo/pixel com META_PIXEL_ATIVO=true; nada aqui olha o ambiente.
+  const cookie = (n) => (document.cookie.match('(?:^|; )' + n + '=([^;]*)') || [])[1] || null;
+  let carregou = null;
+  function metaCarregar() {
+    carregou = carregou || config.then((c) => {
+      if (!(c.meta && c.meta.ativo)) return null; // META_PIXEL_ATIVO desligada: nada da Meta, nem chamada ao servidor
+      const pixel = c.meta.pixel;
+      if (!pixel) return false;
+      // _fbc a partir do fbclid do anúncio (formato da Meta: fb.1.<ms>.<fbclid>)
+      const fbclid = q.get('fbclid');
+      if (/^[\w-]{1,300}$/.test(fbclid || '') && !(cookie('_fbc') || '').endsWith('.' + fbclid)) {
+        document.cookie = `_fbc=fb.1.${Date.now()}.${fbclid}; Max-Age=7776000; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+      }
+      /* eslint-disable */
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+      /* eslint-enable */
+      window.fbq('set', 'autoConfig', false, pixel); // sem eventos automáticos de clique
+      window.fbq('init', pixel);
+      return true;
+    });
+    return carregou;
+  }
+  const novoId = (nome) => `${nome.toLowerCase()}_${crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)}`;
+  const metaIds = () => ({ fbp: cookie('_fbp'), fbc: cookie('_fbc') });
+  // Dispara no Pixel e devolve o event_id para o servidor repetir na API de Conversões.
+  // PageView e ViewContent o próprio navegador pede ao servidor; Lead e InitiateCheckout vão junto da chamada da página.
+  async function meta(nome) {
+    const ok = await metaCarregar();
+    if (ok === null) return null;
+    const id = novoId(nome);
+    if (ok && window.fbq) window.fbq('track', nome, {}, { eventID: id });
+    if (nome === 'PageView' || nome === 'ViewContent') {
+      try { fetch('/api/meta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ evento: nome, eventId: id, path: location.pathname, ...metaIds() }) }).catch(() => {}); } catch (e) { /* medição nunca quebra a página */ }
+    }
+    return id;
+  }
+  meta('PageView'); // toda página carregada
+
+  window.PL = { vid, attr, navegador, evento, visita, quandoVisivel, api, sessao, brl, esc, config, COR_NICHO, ESTETICAS, arteEstetica, meta, metaIds };
 })();

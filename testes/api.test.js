@@ -85,7 +85,7 @@ test('cadernos: 5 na lista, nomes provisórios e ordem por nicho', async () => {
   assert.ok(!JSON.stringify(c.cadernos).match(/Caderno de Erros|M[ée]todo Preto|Caderno Verde|Vestibular/));
 });
 
-test('respostas: sem a caixa de idade e privacidade marcada, recusa', async () => {
+test('respostas: sem a caixa da Política de Privacidade marcada, recusa (sem pergunta de idade)', async () => {
   const ok = { nome: 'Ana', estetica: 'Zen', nome_pet: 'Pipoca', especie_idade: 'gato', tarefas: ['água'], anotacoes: 'Não' };
   assert.equal((await post('/api/respostas', { nicho: 'pet', respostas: ok })).status, 400);
   assert.equal((await post('/api/respostas', { nicho: 'pet', respostas: ok, aceite: 'true' })).status, 400);
@@ -102,4 +102,15 @@ test('páginas jurídicas: texto final, sem espaço reservado e com links certos
     assert.ok(!/iPad|GoodNotes|Notability|Samsung Notes/i.test(h));
   }
   assert.match(t, /href="\/privacidade"/);
+});
+
+test('meta: flag META_PIXEL_ATIVO desligada por padrão, nada da Meta na config nem nas páginas', async () => {
+  const c = await (await fetch(base + '/api/config')).json();
+  assert.deepEqual(c.meta, { ativo: false, pixel: null });
+  assert.equal((await post('/api/meta', { evento: 'PageView', eventId: 'pageview_12345678' })).status, 204);
+  for (const p of ['/', '/comecar', '/previa', '/checkout', '/privacidade', '/termos', '/comum.js']) {
+    const h = await (await fetch(base + p)).text();
+    if (p === '/comum.js') continue; // o código existe, mas só roda com a flag ligada (meta.ativo)
+    assert.ok(!/fbevents|connect\.facebook|fbq\(/.test(h), p);
+  }
 });

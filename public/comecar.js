@@ -8,7 +8,7 @@
   let respostas = (salvo.nicho === nicho && salvo.rascunho) || {};
   let passo = 0; // 0 = escolher nicho (pulado se já veio pela URL)
   let iniciou = false;
-  let aceite = false; // caixa de idade e privacidade: sempre começa desmarcada
+  let aceite = false; // caixa da Política de Privacidade: sempre começa desmarcada
 
   // Botões oficiais do design system.
   const voltar = Plannita.Button({ label: 'Voltar', variant: 'ghost', onClick: () => { if (passo > 0) { passo--; render(); } } });
@@ -94,8 +94,8 @@
     if (p.dica) c.insertAdjacentHTML('beforeend', `<p class="dica">${PL.esc(p.dica)}</p>`);
     if (!p.obrigatoria) c.insertAdjacentHTML('beforeend', '<p class="dica">Opcional: pode deixar em branco.</p>');
     if (passo === lista.length) {
-      // Texto A do jurídico final: obrigatório, começa desmarcado.
-      c.insertAdjacentHTML('beforeend', `<label class="check"><input type="checkbox" id="aceite"${aceite ? ' checked' : ''}><span>Tenho 18 anos ou mais. Li a <a href="/privacidade" target="_blank">Política de Privacidade</a> e concordo que a Plannita use minhas respostas e meu e-mail para montar e entregar o meu planner.</span></label>`);
+      // Texto A do jurídico -final (03-consentimento, 10/12), sem idade. Obrigatório, começa desmarcado.
+      c.insertAdjacentHTML('beforeend', `<label class="check"><input type="checkbox" id="aceite"${aceite ? ' checked' : ''}><span>Concordo que a Plannita use minhas respostas e meu e-mail para montar e entregar o meu planner, conforme a <a href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>`);
       $('aceite').addEventListener('change', (e) => { aceite = e.target.checked; });
     }
     if (passo === 1 && !iniciou) { iniciou = true; PL.evento('planner_form_inicio', {}, nicho); }
@@ -121,7 +121,7 @@
     const pulou = !v || (Array.isArray(v) && !v.length);
     PL.evento('planner_pergunta', { etapa: passo, total: lista.length, pergunta_id: p.id, pulou: pulou ? 'sim' : 'nao' }, nicho);
     if (passo < lista.length) { passo++; render(); return; }
-    if (!aceite) { $('erro').textContent = 'Marque a caixa de idade e privacidade para ver a sua prévia.'; return; }
+    if (!aceite) { $('erro').textContent = 'Marque a caixa da Política de Privacidade para ver a sua prévia.'; return; }
 
     seguir.disabled = true;
     try {

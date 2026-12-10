@@ -4,6 +4,7 @@ const path = require('path');
 const store = require('./lib/store');
 const precos = require('./lib/precos');
 const cadernos = require('./lib/cadernos');
+const meta = require('./lib/meta');
 const PERGUNTAS = require('./content/perguntas.json');
 
 const app = express();
@@ -42,6 +43,7 @@ function gravarEvento(name, { visitor_id, nicho, attr, navegador, path: p, props
     navegador: NAVEGADORES.has(navegador) ? navegador : 'outro', path: limpo(p, 60), props: pr,
   });
 }
+function urlDe(req, p) { return `${process.env.BASE_URL || `${req.protocol}://${req.get('host')}`}${String(p || '').startsWith('/') ? p : '/'}`; }
 function visitante(v) { return /^[a-f0-9-]{8,40}$/i.test(String(v || '')) ? v : null; }
 
 // Valida as respostas contra o arquivo de perguntas. Campo desconhecido é descartado.
@@ -71,14 +73,14 @@ function validarRespostas(nicho, respostas) {
 }
 
 app.get('/api/config', (req, res) => {
-  res.json({ ambiente: AMBIENTE, checkoutAtivo: CHECKOUT_ATIVO, precos, cadernos: { lista: cadernos.LISTA, sugeridos: cadernos.SUGERIDOS } });
+  res.json({ ambiente: AMBIENTE, checkoutAtivo: CHECKOUT_ATIVO, precos, cadernos: { lista: cadernos.LISTA, sugeridos: cadernos.SUGERIDOS }, meta: { ativo: meta.ATIVO, pixel: meta.PIXEL_NAVEGADOR } });
 });
 
 app.get('/api/perguntas', (req, res) => res.json(PERGUNTAS));
 
 app.post('/api/respostas', (req, res) => {
   const { nicho, respostas, visitor_id, aceite } = req.body || {};
-  // Texto A (18+ e política): obrigatório para usar o formulário.
+  // Caixa da Política de Privacidade: obrigatória para usar o formulário.
   if (aceite !== true) return res.status(400).json({ erro: 'aceite obrigatório' });
   const r = validarRespostas(nicho, respostas);
   if (r.erro) return res.status(400).json({ erro: r.erro });
@@ -88,7 +90,7 @@ app.post('/api/respostas', (req, res) => {
 });
 
 app.post('/api/lista', (req, res) => {
-  const { email, nicho, consentimento, visitor_id, respostas_id, attr, navegador } = req.body || {};
+  const { email, nicho, consentimento, visitor_id, respostas_id, attr, navegador, eventId, fbp, fbc } = req.body || {};
   const e = limpo(email, 120).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return res.status(400).json({ erro: 'e-mail inválido' });
   if (consentimento !== true) return res.status(400).json({ erro: 'consentimento obrigatório' });
@@ -103,6 +105,8 @@ app.post('/api/lista', (req, res) => {
     });
   }
   gravarEvento('planner_email_ok', { visitor_id, nicho, attr, navegador, path: '/api/lista' });
+  // Lead na Meta: mesmo event_id do Pixel, e-mail só em hash.
+  if (!ja) meta.enviar('Lead', { eventId, email: e, fbp, fbc, url: urlDe(req, '/previa') });
   res.json({ ok: true, novo: !ja });
 });
 
@@ -113,13 +117,23 @@ app.post('/api/events', (req, res) => {
   res.json({ ok: true });
 });
 
+// Espelho dos eventos de página do Pixel (PageView e ViewContent) na API de Conversões, com o mesmo event_id.
+// Sem IP, navegador, nome ou respostas (Jason, 10/12).
+app.post('/api/meta', (req, res) => {
+  if (!meta.ATIVO) return res.status(204).end(); // META_PIXEL_ATIVO desligada: não faz nada
+  const { evento, eventId, fbp, fbc, path: p } = req.body || {};
+  if (!['PageView', 'ViewContent'].includes(evento) || !meta.idEvento(eventId)) return res.status(400).json({ erro: 'evento inválido' });
+  meta.enviar(evento, { eventId, fbp, fbc, url: urlDe(req, limpo(p, 60)) });
+  res.json({ ok: true });
+});
+
 // Checkout: pronto, mas desligado. Com a trava ligada, sempre 403.
 app.post('/api/checkout', async (req, res) => {
   if (!CHECKOUT_ATIVO) return res.status(403).json({ erro: 'checkout desligado', checkoutAtivo: false });
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return res.status(503).json({ erro: 'pagamento não configurado' });
-  const { respostas_id, caderno, visitor_id, nicho, attr, navegador, aceite } = req.body || {};
-  // Texto C (18+, termos, privacidade e 7 dias): obrigatório para concluir a compra.
+  const { respostas_id, caderno, visitor_id, nicho, attr, navegador, aceite, eventId, fbp, fbc } = req.body || {};
+  // Caixa "Li e aceito os Termos e a Política de Privacidade": obrigatória para concluir a compra.
   if (aceite !== true) return res.status(400).json({ erro: 'aceite obrigatório' });
   // Escolha única: só um id válido da lista entra; qualquer outra coisa = sem caderno.
   const cad = typeof caderno === 'string' ? cadernos.porId(caderno) : null;
@@ -131,6 +145,8 @@ app.post('/api/checkout', async (req, res) => {
     cancel_url: `${base}/checkout`,
     'metadata[respostas_id]': limpo(respostas_id, 36),
     'metadata[caderno]': cad ? cad.id : 'nao',
+    // Para o Purchase do webhook (ainda não feito): o id é o mesmo do Pixel na página de obrigado.
+    'metadata[purchase_event_id]': `pur_${crypto.randomUUID()}`,
   });
   itens.forEach((it, i) => {
     form.set(`line_items[${i}][quantity]`, '1');
@@ -149,6 +165,8 @@ app.post('/api/checkout', async (req, res) => {
     const valor = itens.reduce((t, it) => t + it.centavos, 0);
     gravarEvento('planner_checkout_iniciado', { visitor_id, nicho, attr, navegador, path: '/api/checkout',
       props: { valor: (valor / 100).toFixed(2), caderno: cad ? cad.id : 'nao' } });
+    // Valor e moeda só no Purchase (Jason, 10/12). O Purchase sai do webhook do Stripe, que ainda não existe.
+    meta.enviar('InitiateCheckout', { eventId, fbp, fbc, url: urlDe(req, '/checkout') });
     // planner_pagou: entra com o webhook do Stripe, antes de ligar o checkout (fora da fase 1).
     res.json({ url: j.url });
   } catch {

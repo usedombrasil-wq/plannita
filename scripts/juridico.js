@@ -11,7 +11,7 @@ function inline(s) {
   return esc(s)
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, t, u) => `<a href="${LINKS[u] || u}">${t}</a>`)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[((?:CONFIRMAR|DATA DE PUBLICAÇÃO)[^\]]*)\]/g, '<mark class="pendente">[$1]</mark>')
+    .replace(/\[((?:CONFIRMAR|DATA DE PUBLICAÇÃO|BASE LEGAL)[^\]]*)\]/g, '<mark class="pendente">[$1]</mark>')
     .replace(/([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g, '<a href="mailto:$1">$1</a>');
 }
 function md(txt) {
@@ -67,7 +67,8 @@ const pub = path.join(__dirname, '..', 'public');
 // O que vem depois de uma linha "---" é bloco interno (ex.: o da Meta, "NÃO PUBLICAR NA FASE 1") e não vai para a página.
 // Notas internas [PARA A ADVOGADA ...], [PENDENTE ...] e [LINKS ...] viram um aviso curto e visível de revisão pendente.
 const ler = (f) => fs.readFileSync(path.join(dir, f), 'utf8').split(/\n---\n/)[0]
-  .replace(/\[(?:PARA A ADVOGADA|PENDENTE|LINKS)[^\]]*\]/g, '[CONFIRMAR: revisão jurídica pendente]');
+  .replace(/^\[STATUS JURÍDICO[^\]]*\]\s*$/m, '') // nota interna da Sofia: nunca vai para a página
+  .replace(/\[(?:PARA A ADVOGADA|PENDENTE|LINKS|NOTA TÉCNICA)[^\]]*\]/g, '[CONFIRMAR: revisão pendente]');
 fs.writeFileSync(path.join(pub, 'privacidade.html'), pagina('Privacidade', md(ler('01-politica-de-privacidade-final.md'))));
 fs.writeFileSync(path.join(pub, 'termos.html'), pagina('Termos', md(ler('02-termos-de-uso-condicoes-de-compra-final.md'))));
 console.log('ok');

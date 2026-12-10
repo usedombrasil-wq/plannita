@@ -102,11 +102,7 @@
       if (!(c.meta && c.meta.ativo)) return null; // META_PIXEL_ATIVO desligada: nada da Meta, nem chamada ao servidor
       const pixel = c.meta.pixel;
       if (!pixel) return false;
-      // _fbc a partir do fbclid do anúncio (formato da Meta: fb.1.<ms>.<fbclid>)
-      const fbclid = q.get('fbclid');
-      if (/^[\w-]{1,300}$/.test(fbclid || '') && !(cookie('_fbc') || '').endsWith('.' + fbclid)) {
-        document.cookie = `_fbc=fb.1.${Date.now()}.${fbclid}; Max-Age=7776000; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
-      }
+      // _fbp e _fbc são gravados pelo próprio Pixel (inclusive o _fbc a partir do fbclid). A Plannita não cria cookies (Política, seção 3).
       /* eslint-disable */
       !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
       /* eslint-enable */

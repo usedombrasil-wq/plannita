@@ -4,7 +4,7 @@
   if (!s.nicho || !s.respostas) { location.href = '/comecar'; return; }
   const r = s.respostas;
   const e = PL.esc;
-  document.documentElement.dataset.estetica = r.estetica || 'Clean';
+  document.documentElement.dataset.estetica = r.estetica || 'Zen';
 
   const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   const lista = (v) => (Array.isArray(v) ? v : []);

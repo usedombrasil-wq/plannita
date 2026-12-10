@@ -8,7 +8,7 @@
   // Estéticas: ChoiceCard oficial, só para mostrar (a escolha acontece no formulário).
   const cores = document.getElementById('cores');
   PL.ESTETICAS.forEach((e) => {
-    const c = Plannita.ChoiceCard({ title: e.nome, hint: e.dica, color: e.cor, art: Plannita.heart(28, e.coracao) });
+    const c = Plannita.ChoiceCard({ title: e.nome, hint: e.dica, color: 'transparent', art: PL.arteEstetica(e) });
     const copia = c.cloneNode(true); // cópia sem o clique de seleção: aqui é só vitrine
     copia.tabIndex = -1; copia.setAttribute('aria-disabled', 'true');
     cores.appendChild(copia);
@@ -23,8 +23,8 @@
     abas.querySelectorAll('.aba').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.nicho === id)));
     const imgs = n.imagens.length
       ? n.imagens.map((i) => `<img src="/exemplos/${i}.jpg" alt="Exemplo ilustrativo de ${PL.esc(n.titulo)}" loading="lazy">`).join('')
-      : '<div class="reservado">[imagem reservada: ainda não existe]</div>';
-    painel.innerHTML = `<div>${imgs}<p class="rotulo">Exemplo ilustrativo.</p></div>
+      : '<div class="reservado">[exemplo a criar]</div>';
+    painel.innerHTML = `<div>${imgs}${n.imagens.length ? '<p class="rotulo">Exemplo ilustrativo.</p>' : ''}</div>
       <div><h3>${PL.esc(n.titulo)}</h3><p>${PL.esc(n.frase)}</p>
       <a class="pl-btn pl-btn--primary" href="/comecar?nicho=${id}" data-nicho="${id}">Montar o meu</a></div>`;
     painel.querySelector('a').addEventListener('click', () => PL.evento('planner_nicho_clique', { onde: 'botao' }, id));

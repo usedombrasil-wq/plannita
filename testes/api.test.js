@@ -29,7 +29,7 @@ test('respostas: valida obrigatórias e descarta campo desconhecido', async () =
   let r = await post('/api/respostas', { nicho: 'pet', respostas: { nome: 'Ana' } });
   assert.equal(r.status, 400);
   r = await post('/api/respostas', { nicho: 'pet', respostas: {
-    nome: 'Ana', estetica: 'Floral', nome_pet: 'Pipoca', especie_idade: 'gato, 2 anos',
+    nome: 'Ana', estetica: 'Zen', nome_pet: 'Pipoca', especie_idade: 'gato, 2 anos',
     tarefas: ['ração', 'água'], anotacoes: 'Sim', cpf: '123' } });
   assert.equal(r.status, 200);
   const j = await r.json();

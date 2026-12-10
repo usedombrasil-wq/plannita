@@ -78,12 +78,19 @@
   // Design system: no máximo 3 cores de apoio por tela, texto ink por cima.
   // Abas e cards de área: só as três primeiras áreas têm cor; bem-estar e pet ficam neutras.
   const COR_NICHO = { concurso: 'var(--butter)', faculdade: 'var(--mint)', financas: 'var(--lilac)' };
+  // Estéticas = os 5 modelos de exemplo (mapa aprovado pelo Raul). A arte do card é um recorte da capa.
   const ESTETICAS = [
-    { nome: 'Clean', dica: 'leve e arejada', cor: 'var(--mint)', coracao: 'var(--surface)' },
-    { nome: 'Colorida', dica: 'abas bem vivas', cor: 'var(--butter)', coracao: 'var(--brand)' },
-    { nome: 'Minimalista', dica: 'só o essencial', cor: 'var(--bg)', coracao: 'var(--ink)' },
-    { nome: 'Floral', dica: 'delicada e suave', cor: 'var(--lilac)', coracao: 'var(--surface)' },
+    { nome: 'Zen', dica: 'minimalista e creme', img: 'zen' },
+    { nome: 'Visão', dica: 'zebra e vinho', img: 'visao' },
+    { nome: 'Dark Pastel', dica: 'fundo escuro e pastel', img: 'dark-pastel' },
+    { nome: 'Syllabus', dica: 'xadrez azul', img: 'syllabus' },
+    { nome: 'Plannita 2027', dica: 'chocolate e rosa', img: 'vida-dos-sonhos' },
   ];
+  function arteEstetica(e) {
+    const i = document.createElement('img');
+    i.src = `/exemplos/v3/estetica-${e.img}.jpg`; i.alt = ''; i.width = 56; i.height = 56; i.className = 'arte-estetica';
+    return i;
+  }
 
-  window.PL = { vid, attr, navegador, evento, visita, quandoVisivel, api, sessao, brl, esc, config, COR_NICHO, ESTETICAS };
+  window.PL = { vid, attr, navegador, evento, visita, quandoVisivel, api, sessao, brl, esc, config, COR_NICHO, ESTETICAS, arteEstetica };
 })();

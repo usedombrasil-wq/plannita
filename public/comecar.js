@@ -82,7 +82,7 @@
       g.dataset.multi = String(multi);
       if (p.id === 'estetica') {
         g.className = 'escolhas';
-        PL.ESTETICAS.forEach((e) => g.appendChild(card({ title: e.nome, hint: e.dica, color: e.cor, art: Plannita.heart(28, e.coracao), selected: sel.includes(e.nome) }, e.nome, g, false)));
+        PL.ESTETICAS.forEach((e) => g.appendChild(card({ title: e.nome, hint: e.dica, color: 'transparent', art: PL.arteEstetica(e), selected: sel.includes(e.nome) }, e.nome, g, false)));
       } else {
         // Até 4 opções: cards grandes. Mais que isso (dias da semana, 1 a 7): pílulas.
         g.className = p.opcoes.length > 4 ? 'pilulas' : 'escolhas escolhas--sem-arte';

@@ -31,12 +31,8 @@ a.pl-btn { text-decoration: none; }
 /* Hero */
 .hero { display: grid; grid-template-columns: 1fr 1.05fr; gap: var(--space-12); align-items: center; padding: var(--space-8) var(--space-6) var(--space-12); }
 .hero .chip { margin-bottom: var(--space-4); }
-.mockup { position: relative; padding: var(--space-4); }
-.mockup::before { content: ""; position: absolute; inset: 0 var(--space-12) var(--space-12) 0; background: var(--heart); border-radius: var(--radius-lg); }
-.mockup::after { content: ""; position: absolute; right: 0; bottom: 0; width: 96px; height: 112px; background: var(--butter); border-radius: 40px; }
-.mockup img { position: relative; z-index: 1; width: 100%; border-radius: var(--radius-md); box-shadow: var(--shadow-lift); display: block; background: var(--surface); }
-.mockup img + img { position: absolute; width: 52%; right: 0; bottom: -24px; border: 6px solid var(--surface); }
-.mockup .rotulo { position: relative; z-index: 1; }
+/* Os mockups já trazem o fundo creme e as formas da marca: aqui é só a imagem. */
+.mockup img { width: 100%; height: auto; border-radius: var(--radius-lg); display: block; }
 
 /* Cards e grades */
 .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--space-4); }
@@ -55,11 +51,12 @@ section.alt .card { background: var(--bg); }
 .aba:focus-visible { outline: 3px solid var(--heart); outline-offset: 2px; }
 .painel { display: grid; grid-template-columns: 1.3fr 1fr; gap: var(--space-8); align-items: center; background: var(--bg);
   border-radius: var(--radius-lg); padding: var(--space-6); }
-.painel img { width: 100%; border-radius: var(--radius-md); border: 2px solid var(--border); display: block; }
+.painel img { width: 100%; height: auto; border-radius: var(--radius-md); display: block; }
 .painel img + img { margin-top: var(--space-3); }
 
 /* Estéticas */
-.cores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); max-width: 720px; }
+.cores { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-4); }
+.arte-estetica { width: 56px; height: 56px; border-radius: var(--radius-md); object-fit: cover; display: block; box-shadow: var(--shadow-card); }
 .cores .pl-choice { cursor: default; }
 .cores .pl-choice:hover { border-color: var(--border); }
 
@@ -113,9 +110,12 @@ input[type=text]:focus, input[type=email]:focus { outline: none; border-color: v
 
 /* Prévia: folhas do planner no tema da estética escolhida */
 :root { --acento: var(--mint); --acento-claro: #e6f5f0; --linha: var(--border); --acento-texto: var(--ink); }
-[data-estetica="Colorida"] { --acento: var(--butter); --acento-claro: #fdf1cf; }
-[data-estetica="Minimalista"] { --acento: var(--ink); --acento-claro: #f4eef0; --acento-texto: #fff; }
-[data-estetica="Floral"] { --acento: var(--lilac); --acento-claro: #efe9fa; }
+/* Uma cor por modelo, tirada da paleta do design system (a prévia não copia o PDF). */
+[data-estetica="Zen"] { --acento: var(--border); --acento-claro: #faf3ef; }
+[data-estetica="Visão"] { --acento: var(--brand-deep); --acento-claro: var(--brand-tint); --acento-texto: #fff; }
+[data-estetica="Dark Pastel"] { --acento: var(--ink); --acento-claro: #efe9fa; --acento-texto: #fff; }
+[data-estetica="Syllabus"] { --acento: var(--sky); --acento-claro: #e8f2f9; }
+[data-estetica="Plannita 2027"] { --acento: var(--heart); --acento-claro: var(--brand-tint); }
 .folha { background: var(--surface); border-radius: var(--radius-lg); padding: var(--space-8); position: relative; overflow: hidden;
   margin-bottom: var(--space-6); box-shadow: var(--shadow-card); }
 #folhas .folha::after { content: "PRÉVIA"; position: absolute; inset: 0; display: grid; place-items: center; font: 600 112px/1 var(--font-display);
@@ -150,9 +150,9 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font: var(-
   .q { font-size: 28px; line-height: 34px; }
   .hero, .painel { grid-template-columns: 1fr; gap: var(--space-8); }
   .hero { padding: var(--space-4) var(--space-4) var(--space-8); }
-  .mockup img + img, .mockup::after { display: none; }
   .passos { grid-template-columns: 1fr; }
   .cores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .escolhas .pl-choice__hint { font-size: 12px; }
   section { padding: var(--space-8) 0; }
   .wrap { padding: 0 var(--space-4); }
   .passo-form { padding: var(--space-2) var(--space-4) var(--space-8); }

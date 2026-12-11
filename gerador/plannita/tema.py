@@ -7,8 +7,8 @@ Bases:
 - internas (plannita, cachorrinhos): só a IA usa.
 Contraste: todo texto fica com pelo menos 4,5:1 sobre o fundo em que aparece (corrigido sozinho).
 """
-import math, random
-from reportlab.lib.colors import white
+import colorsys, math, random
+from reportlab.lib.colors import white, Color
 from .cores import H, hexa, contraste, ajustar, clarear, escurecer, misturar, luminancia
 from . import fontes
 from .enfeites import desenhar, DA_CLIENTE, reconhecer
@@ -17,7 +17,11 @@ from .base import caixa, txt, caber, cortar, grade
 SITE = {"Zen": "zen", "Visão": "visao", "Dark Pastel": "dark_pastel", "Syllabus": "syllabus", "Plannita 2027": "plannita_2027",
         "Deixa com a gente": "livre"}
 BASES = ["livre", "zen", "visao", "dark_pastel", "syllabus", "plannita_2027", "plannita", "cachorrinhos"]
-CAPAS_LIVRE = ["canto", "padrao", "faixa"]
+CAPAS_LIVRE = ["canto", "padrao", "faixa"]       # nomes que a receita aceita (a IA escolhe entre eles)
+# composições desenhadas: os nomes da receita apontam para elas; sem escolha, o código sorteia (fixo por tema)
+COMPOSICAO = {"canto": "buque", "padrao": "moldura", "faixa": "washi", "buque": "buque", "moldura": "moldura",
+              "washi": "washi", "selo": "selo"}
+COMPOSICOES = ["buque", "moldura", "washi", "selo"]
 
 # Valores de partida de cada base. Na receita, a IA pode trocar cores e acrescentar enfeites.
 PRESETS = {
@@ -56,6 +60,14 @@ PRESETS = {
 class Tema:
     def __init__(self, **k): self.__dict__.update(k)
 
+    def tinto(self, cor, k=0.22):
+        """fundo colorido suave para caixas e cabeçalhos: o papel puxado para `cor` (no tema escuro, a caixa)"""
+        base = self.caixa if self.escuro else self.papel; k = k * (0.7 if self.escuro else 1)
+        r = misturar(base, cor, k); f = self.fundo
+        while k < 0.7 and abs(r.red - f.red) + abs(r.green - f.green) + abs(r.blue - f.blue) < 0.075:
+            k += 0.04; r = misturar(base, cor, k)                     # a caixa não some no fundo da página
+        return r
+
     def ornar(self, c, x, y, s, i=0):
         """enfeite pequeno de título/cartão: o da cliente, se ela pediu; senão o da estética"""
         nome = self.enfeites[i % len(self.enfeites)] if self.enfeites else self.ornamento
@@ -65,6 +77,31 @@ class Tema:
         return {"base": self.base, "fundo": hexa(self.fundo), "papel": hexa(self.papel), "tinta": hexa(self.tinta), "marca": hexa(self.marca),
                 "acentos": [hexa(a) for a in self.acentos], "fonte_titulo": self.fonte_titulo, "fonte_texto": self.fonte_texto,
                 "enfeites": list(self.enfeites), "capa": self.capa_estilo}
+
+
+def _sat(cor):
+    return colorsys.rgb_to_hls(cor.red, cor.green, cor.blue)[2]
+
+
+def _saturar(cor, minimo):
+    h, l, sat = colorsys.rgb_to_hls(cor.red, cor.green, cor.blue)
+    return cor if sat >= minimo else Color(*colorsys.hls_to_rgb(h, l, minimo))
+
+
+def _firmar(a, ref, papel):
+    """acento lavado (cinza demais ou quase da cor do papel) ganha corpo: puxa para a cor de destaque até aparecer.
+    "Cores calmas" continuam suaves, mas com contraste."""
+    k = 0
+    if _sat(a) < 0.22: a = misturar(a, ref, 0.22)
+    while contraste(a, papel) < 1.42 and k < 24: a = misturar(a, ref, 0.06); k += 1
+    return a
+
+
+def _destaque(marca, acentos, fundo, papel, escuro):
+    """cor forte do tema (títulos, selos, detalhes): a marca, ou o acento mais vivo, com corpo e 3:1 no fundo"""
+    base = marca if _sat(marca) >= 0.18 else max(acentos, key=_sat)
+    base = _saturar(base, 0.32)
+    return ajustar(base, [fundo, papel], 3.0)
 
 
 def tema_da_receita(rt=None):
@@ -81,6 +118,8 @@ def tema_da_receita(rt=None):
     marca = H(rt.get("marca") or (rt["acentos"][0] if rt.get("acentos") else None) or p.get("marca") or hexa(acentos[0]))
     escuro = luminancia(fundo) < 0.2
     caixa_ = H(p["caixa"]) if p.get("caixa") else (clarear(fundo, 0.06) if escuro else papel)
+    forte = _destaque(marca, acentos, fundo, papel, escuro)
+    if not escuro: acentos = [_firmar(a, forte, papel) for a in acentos]
 
     # texto principal: 4,5:1 sobre fundo, papel e caixas
     t2 = ajustar(tinta, [fundo, papel, caixa_], 4.5)
@@ -109,6 +148,8 @@ def tema_da_receita(rt=None):
         botao = ajustar(botao, botao_txt, 4.5); ajustes.append("cor do botão ajustada")
     # marca como cor de título grande: 3:1 (texto grande) sobre o fundo
     marca_txt = ajustar(marca, [fundo, papel], 3.0)
+    forte_txt = white if contraste(white, forte) >= contraste(escuro_txt, forte) else escuro_txt
+    if contraste(forte_txt, forte) < 4.5: forte_txt = ajustar(forte_txt, forte, 4.5)
 
     ft, tam = fontes.titulo(p["fonte_titulo"])
     fx, fb = fontes.texto(p["fonte_texto"])
@@ -119,15 +160,23 @@ def tema_da_receita(rt=None):
         e = e if e in DA_CLIENTE else reconhecer(e)          # aceita o id do catálogo ou a palavra dela ("morangos")
         if e in DA_CLIENTE and e not in enfeites: enfeites.append(e)
     capa_estilo = rt.get("capa") if base == "livre" else base
-    if base == "livre" and capa_estilo not in CAPAS_LIVRE: capa_estilo = "canto"
+    if base == "livre":
+        if capa_estilo in COMPOSICAO: capa_estilo = COMPOSICAO[capa_estilo]
+        else:   # vazio: escolha estável (mesmo tema -> mesma capa; prévia = PDF final)
+            import zlib
+            capa_estilo = COMPOSICOES[zlib.crc32(("|".join(enfeites) + "|".join(hexa(a) for a in acentos)).encode()) % 4]
 
     t = Tema(base=base, estilo=base, fundo=fundo, papel=papel, tinta=tinta, suave=suave, linha=linha, caixa=caixa_,
-             marca=marca, marca_txt=marca_txt, botao=botao, botao_txt=botao_txt, acentos=acentos, txt_acento=txt_acento,
+             marca=marca, marca_txt=marca_txt, forte=forte, forte_txt=forte_txt, botao=botao, botao_txt=botao_txt, acentos=acentos, txt_acento=txt_acento,
              escuro=escuro, f_titulo=ft, tam_titulo=tam, f_texto=fx, f_negrito=fb, f_script=fs,
              fonte_titulo=p["fonte_titulo"], fonte_texto=p["fonte_texto"], enfeites=enfeites[:3],
              ornamento=p.get("ornamento", "coracao"), padrao={k: H(v) for k, v in p.get("padrao", {}).items()},
              capa_estilo=capa_estilo, ajustes=ajustes)
     if base == "livre" and not t.enfeites: t.enfeites = []
+    # texto também sobre os fundos tingidos das caixas e cartões (até tinto 0,4): 4,5:1
+    tingidos = [t.tinto(a, k) for a in acentos for k in (0.16, 0.34, 0.4)]
+    t.tinta = ajustar(t.tinta, [fundo, papel, caixa_] + tingidos, 4.5)
+    t.suave = ajustar(t.suave, [fundo, papel, caixa_] + tingidos, 4.5)
     return t
 
 
@@ -210,39 +259,149 @@ def _cartao(c, t, f, bw, bh, titulo, sub, nome, borda=None, cy=None, cor_titulo=
     return bx, by
 
 
+# --------------------------------------------------------------------- capas da base livre: 4 composições
+def _escala(m):
+    """tamanhos harmônicos dos enfeites da capa (proporção áurea): grande, médio, pequeno"""
+    g = m * 0.105; return g, g * 0.62, g * 0.38
+
+
+def _fora(ret, x, y, s, folga=14):
+    """o enfeite (raio ~s) não encosta no retângulo do título"""
+    rx, ry, rw, rh = ret
+    return not (rx - s - folga < x < rx + rw + s + folga and ry - s - folga < y < ry + rh + s + folga)
+
+
+def _titulo_grande(c, t, titulo, largura, tmax, tmin=40):
+    """o maior tamanho em que o título cabe em 1 ou 2 linhas (prefere quebrar a encolher)"""
+    from .base import quebrar
+    tam = tmax
+    while tam > tmin:
+        ls = quebrar(c, titulo, t.f_titulo, tam, largura)
+        if len(ls) <= 2 and all(c.stringWidth(l, t.f_titulo, tam) <= largura for l in ls): return ls, tam
+        tam -= 2
+    return quebrar(c, titulo, t.f_titulo, tmin, largura)[:2], tmin
+
+
+def _escrever_titulo(c, t, cx, ytopo, linhas_, tam, cor):
+    """desenha as linhas a partir do topo; devolve a base da última"""
+    y = ytopo - tam * 0.8
+    for ln in linhas_: txt(c, cx, y, cortar(c, ln, t.f_titulo, tam, 2000), t.f_titulo, tam, cor, "center"); y -= tam * 1.08
+    return y + tam * 1.08
+
+
+def _cartao_capa(c, t, f, cx, cy, bw, titulo, sub, nome, fundo=None, borda=True, bh_min=0):
+    """caixa do título: título grande na fonte de destaque, subtítulo cursivo e o nome numa etiqueta pendurada.
+    Devolve o retângulo ocupado (com a etiqueta), para os enfeites não encostarem."""
+    from .adorno import etiqueta
+    ls, tam = _titulo_grande(c, t, titulo, bw - 80, 96 if not f.em_pe else 84)
+    alto = tam * (0.95 + 1.08 * (len(ls) - 1)) + (56 if sub else 0)
+    bh = max(bh_min, alto + 110)
+    bx, by = cx - bw / 2, cy - bh / 2
+    caixa(c, bx + 6, by - 6, bw, bh, 30, fill=misturar(t.fundo, t.forte, 0.18))            # sombra chapada
+    caixa(c, bx, by, bw, bh, 30, fill=fundo or (t.papel if not t.escuro else t.caixa), stroke=t.forte if borda else None, lw=2.5)
+    caixa(c, bx + 10, by + 10, bw - 20, bh - 20, 22, stroke=misturar(t.papel, t.forte, 0.45), lw=1, dash=(4, 3))
+    yl = _escrever_titulo(c, t, cx, cy + alto / 2 + 6, ls, tam, t.tinta)
+    if sub: txt(c, cx, yl - 46, cortar(c, sub, t.f_script, 32, bw - 60), t.f_script, 32, t.forte, "center")
+    ocupado = [bx, by, bw, bh]
+    if nome:
+        _, eh = etiqueta(c, cx, by, nome, t, 22)
+        ocupado = [bx, by - eh / 2, bw, bh + eh / 2]
+    return ocupado
+
+
+def _cap_moldura(c, t, f, titulo, sub, nome, nomes):
+    w, h = f.w, f.h; m = min(w, h); B = m * 0.16
+    c.setFillColor(t.tinto(t.acentos[0], 0.45)); c.rect(0, 0, w, h, fill=1, stroke=0)
+    caixa(c, B, B, w - 2 * B, h - 2 * B, 36, fill=t.fundo)
+    caixa(c, B + 10, B + 10, w - 2 * B - 20, h - 2 * B - 20, 28, stroke=t.forte, lw=1.2, dash=(5, 4))
+    passo = B * 0.72; s = passo * 0.3; k = 0
+    nl = int((w + passo) / passo); nr = int((h + passo) / passo)
+    for j in range(nr + 1):
+        for i in range(nl + 1):
+            x = i * passo + (passo / 2 if j % 2 else 0) - passo * 0.25; y = j * passo + passo * 0.3
+            if B - s * 0.6 < x < w - B + s * 0.6 and B - s * 0.6 < y < h - B + s * 0.6: continue
+            if x > w - 34 and 0.19 * h < y < 0.81 * h: continue          # deixa as abas da capa livres
+            desenhar(c, nomes[k % len(nomes)], x, y, s, t, k, ang=12 if (i + j) % 2 else -12); k += 1
+    _cartao_capa(c, t, f, w / 2, h / 2 + 10, (w - 2 * B) * 0.84, titulo, sub, nome, bh_min=(h - 2 * B) * (0.5 if f.em_pe else 0.62))
+
+
+def _cap_buque(c, t, f, titulo, sub, nome, nomes):
+    w, h = f.w, f.h; m = min(w, h); G, M, P = _escala(m)
+    cx, cy = (w * 0.57, h * 0.45) if not f.em_pe else (w * 0.5, h * 0.44)
+    ret = _cartao_capa(c, t, f, cx, cy, w * (0.6 if not f.em_pe else 0.8), titulo, sub, nome, bh_min=h * (0.4 if not f.em_pe else 0.32))
+    # buquê no canto de cima: um grande, três médios em leque, pequenos fechando o arco
+    ox, oy = m * 0.17, h - m * 0.17
+    pecas = [(0, 0, G, 0)] + [(math.cos(math.radians(a)) * G * 1.55, math.sin(math.radians(a)) * G * 1.55, M, k + 1)
+                              for k, a in enumerate((-80, -35, 10))]
+    pecas += [(math.cos(math.radians(a)) * G * 2.45, math.sin(math.radians(a)) * G * 2.45, P, k + 4) for k, a in enumerate((-95, -62, -30, 2))]
+    for dx, dy, s, k in pecas:
+        x, y = ox + dx, oy + dy
+        if _fora(ret, x, y, s): desenhar(c, nomes[k % len(nomes)], x, y, s, t, k, ang=(k * 23) % 30 - 15)
+    # eco menor no canto oposto (mesma escala, sem o grande)
+    ex, ey = w - m * 0.2, m * 0.16
+    for dx, dy, s, k in [(0, 0, M, 1), (-M * 1.7, M * 0.4, P, 2), (M * 0.2, M * 1.65, P, 3)]:
+        if _fora(ret, ex + dx, ey + dy, s): desenhar(c, nomes[k % len(nomes)], ex + dx, ey + dy, s, t, k, ang=-10)
+
+
+def _cap_washi(c, t, f, titulo, sub, nome, nomes):
+    from .adorno import washi
+    w, h = f.w, f.h; m = min(w, h); G, M, P = _escala(m)
+    passo = m * 0.07; c.setFillColor(t.tinto(t.acentos[1], 0.5))
+    for j in range(int(h / passo) + 2):
+        for i in range(int(w / passo) + 2): c.circle(i * passo + (passo / 2 if j % 2 else 0), j * passo, 2.2, fill=1, stroke=0)
+    cy = h * (0.47 if not f.em_pe else 0.5)
+    ls, tam = _titulo_grande(c, t, titulo, w * 0.82, 110 if not f.em_pe else 92, 48)
+    fh = tam * (0.95 + 1.08 * (len(ls) - 1)) + tam * 0.75
+    washi(c, w / 2, cy, w * 1.15, fh, t.acentos[0], ang=-2.5, padrao="listras", t=t, alpha=1)
+    c.saveState(); c.translate(w / 2, cy); c.rotate(-2.5)
+    _escrever_titulo(c, t, 0, (tam * (0.95 + 1.08 * (len(ls) - 1))) / 2 + 4, ls, tam, t.txt_acento); c.restoreState()
+    if sub: txt(c, w / 2, cy - fh / 2 - 56, cortar(c, sub, t.f_script, 36, w * 0.8), t.f_script, 36, t.forte, "center")
+    if nome:
+        from .adorno import etiqueta
+        etiqueta(c, w / 2, cy - fh / 2 - 122, nome, t, 22)
+    # varal com enfeites do mesmo tamanho, pendurados em intervalos iguais
+    ya = cy + fh / 2 + (h - cy - fh / 2) * 0.52; n = 5 if not f.em_pe else 4
+    c.saveState(); c.setStrokeColor(t.forte); c.setLineWidth(1.4)
+    p = c.beginPath(); p.moveTo(-10, ya + M * 1.4); p.curveTo(w * 0.3, ya - M * 0.8, w * 0.7, ya - M * 0.8, w + 10, ya + M * 1.4); c.drawPath(p, fill=0, stroke=1)
+    c.restoreState()
+    for k in range(n):
+        u = (k + 1) / (n + 1); xx = w * u
+        yy = (1 - u) ** 3 * (ya + M * 1.4) + 3 * (1 - u) ** 2 * u * (ya - M * 0.8) + 3 * (1 - u) * u ** 2 * (ya - M * 0.8) + u ** 3 * (ya + M * 1.4)
+        c.setStrokeColor(t.forte); c.setLineWidth(1); c.line(xx, yy, xx, yy - M * 0.55)
+        desenhar(c, nomes[k % len(nomes)], xx, yy - M * 0.55 - M * 0.75, M * 0.85, t, k)
+    yb = (cy - fh / 2 - 150) * 0.5     # embaixo: três médios centrados, mesma escala do varal
+    sb = min(M * 0.85, (yb - 22) / 1.3)
+    if sb > 12:
+        for k in range(3): desenhar(c, nomes[(k + 1) % len(nomes)], w / 2 + (k - 1) * M * 3.2, yb, sb * (1.3 if k == 1 else 1), t, k + 2, ang=(k - 1) * 12)
+
+
+def _cap_selo(c, t, f, titulo, sub, nome, nomes):
+    w, h = f.w, f.h; m = min(w, h); G, M, P = _escala(m)
+    xadrez(c, 0, 0, w, h, t.acentos[0], passo=m * 0.06, fundo=t.fundo)
+    bw = w * (0.62 if not f.em_pe else 0.8)
+    # etiqueta central de borda recortada (babado) atrás do cartão
+    cx, cy = w / 2, h / 2
+    ret = _cartao_capa(c, t, f, cx, cy, bw, titulo, sub, None, borda=True, bh_min=h * (0.34 if not f.em_pe else 0.26))
+    rx, ry, rw, rh = ret
+    # fileiras de enfeites iguais, em cima e embaixo do cartão, espaçadas por igual
+    n = 5 if not f.em_pe else 4; s = M * 0.95
+    for lado, yy in ((1, ry + rh + (h - ry - rh) * 0.42), (-1, ry * 0.5)):
+        for k in range(n):
+            xx = w / 2 + (k - (n - 1) / 2) * (min(bw, w - 150) * 0.84 / (n - 1))
+            c.setFillColor(t.papel if not t.escuro else t.caixa); c.circle(xx, yy, s * 1.45, fill=1, stroke=0)
+            c.setStrokeColor(t.acentos[(k + 1) % len(t.acentos)]); c.setLineWidth(2); c.circle(xx, yy, s * 1.45, fill=0, stroke=1)
+            desenhar(c, nomes[(k + (lado < 0)) % len(nomes)], xx, yy, s, t, k)
+    if nome:
+        from .adorno import etiqueta
+        etiqueta(c, cx, ry, nome, t, 22)
+
+
 def capa_livre(c, t, f, titulo, sub, nome):
-    w, h = f.w, f.h; m = min(w, h)
+    w, h = f.w, f.h
     c.setFillColor(t.fundo); c.rect(0, 0, w, h, fill=1, stroke=0)
-    bw, bh = min(640, w * 0.74), min(330, h * 0.34)
-    evitar = (w / 2 - bw / 2 - 10, h / 2 - bh / 2 - 10, bw + 20, bh + 20)
-    estilo = t.capa_estilo; nomes = t.enfeites or ["coracao"]
-    if estilo == "padrao":
-        passo = m * 0.11; k = 0
-        for j, yy in enumerate(range(int(passo / 2), int(h + passo), int(passo))):
-            for xx in range(int(passo / 2 + (passo / 2 if j % 2 else 0)), int(w + passo), int(passo)):
-                desenhar(c, nomes[k % len(nomes)], xx, yy, passo * 0.26, t, k, ang=(k * 37) % 30 - 15); k += 1
-        _cartao(c, t, f, bw, bh, titulo, sub, nome, borda=t.marca)
-    elif estilo == "faixa":
-        fw = w * 0.3 if not f.em_pe else w
-        if f.em_pe:
-            c.setFillColor(t.acentos[0]); c.rect(0, h * 0.68, w, h * 0.32, fill=1, stroke=0)
-            for k in range(4): desenhar(c, nomes[k % len(nomes)], w * (0.16 + 0.23 * k), h * 0.84, m * 0.08, t, k + 1)
-            _cartao(c, t, f, bw, bh, titulo, sub, nome, borda=t.marca, cy=h * 0.42)
-        else:
-            c.setFillColor(t.acentos[0]); c.rect(0, 0, fw, h, fill=1, stroke=0)
-            for k in range(4): desenhar(c, nomes[k % len(nomes)], fw / 2, h * (0.16 + 0.23 * k), m * 0.08, t, k + 1)
-            bw2 = (w - fw) * 0.78
-            bx = fw + (w - fw - bw2) / 2; by = h / 2 - bh / 2
-            caixa(c, bx, by, bw2, bh, 32, fill=t.papel, stroke=t.marca, lw=3)
-            _titulo_centro(c, t, bx + bw2 / 2, h / 2 + bh * 0.12, titulo, bw2 - 80, 54, t.tinta)
-            txt(c, bx + bw2 / 2, h / 2 - bh * 0.12, sub, t.f_negrito, 17, t.suave, "center")
-            _nome(c, t, bx + bw2 / 2, h / 2 - bh * 0.34, nome, largura=bw2 - 60)
-    else:  # canto: um enfeite grande no alto, um médio embaixo, alguns pequenos espalhados
-        desenhar(c, nomes[0], w * 0.17, h * 0.79, m * 0.13, t, 0)
-        desenhar(c, nomes[1 % len(nomes)], w * 0.74, h / 2 - bh / 2 - 8, m * 0.07, t, 1)
-        if f.em_pe: desenhar(c, nomes[0], w * 0.24, h * 0.2, m * 0.1, t, 3, ang=12)
-        espalhar(c, t, w - 60, h, 9 if f.em_pe else 7, (m * 0.018, m * 0.032), 11, evitar=evitar, nomes=nomes, i0=2)
-        _cartao(c, t, f, bw, bh, titulo, sub, nome, borda=t.marca)
+    nomes = t.enfeites or ["coracao"]
+    {"moldura": _cap_moldura, "buque": _cap_buque, "washi": _cap_washi, "selo": _cap_selo}.get(t.capa_estilo, _cap_buque)(
+        c, t, f, titulo, sub, nome, nomes)
     _abas_capa(c, t, w, h)
 
 

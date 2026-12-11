@@ -6,6 +6,11 @@ from .base import txt, caber, cortar, quebrar, caixa, linhas, grade, check, link
 from .cores import clarear, H
 from .enfeites import desenhar
 from .tema import xadrez
+from .adorno import washi, marca_texto, PADROES
+from .cores import misturar, contraste
+
+TAM_MIN = 9          # nenhuma letra abaixo de 9 pt nas páginas
+FITAS_POR_PAGINA = 2
 
 DIAS = {0: ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"], 6: ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"]}
 DIAS_CURTO = {0: ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"], 6: ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]}
@@ -30,6 +35,7 @@ class Planner:
         self.abas = [(MES_AB[m - 1], f"m{i}") for i, (a, m) in enumerate(self.meses)]  # abas laterais; None = sem abas
         self.abas_min = 12        # altura das abas = espaço / max(abas_min, nº de abas)
         self.atalhos = {}          # mês -> [(rótulo, chave)] das outras páginas mensais (plantões, água...)
+        self._fitas = 0; self._pag = 0  # washi tapes já postas nesta página / nº da página (varia os adornos)
 
     # ------------------------------------------------------------ registro
     def add(self, chave, fn): self.paginas.append((chave, fn))
@@ -46,6 +52,7 @@ class Planner:
     # ------------------------------------------------------------ moldura
     def moldura(self, c, ativa=None, mes=None):
         t, f = self.t, self.f; W, A = f.w, f.h
+        self._fitas = 0; self._pag += 1
         c.setFillColor(t.fundo); c.rect(0, 0, W, A, fill=1, stroke=0)
         if t.estilo == "syllabus":
             xadrez(c, 0, A - 16, W, 16, t.padrao["risco"], 16, t.papel); xadrez(c, 0, 0, W, 10, t.padrao["risco"], 16, t.papel)
@@ -61,7 +68,7 @@ class Planner:
             caixa(c, x, y + 2, f.aba + 12, ah - 4, 10, fill=cor if (atv or not t.escuro) else t.caixa)
             enf = t.enfeites and ah > 50
             meio = y + ah / 2 - (6 if enf else 0)
-            tam = caber(c, rot, t.f_negrito, 10.5, ah - (26 if enf else 12), 7)
+            tam = caber(c, rot, t.f_negrito, 10.5, ah - (26 if enf else 12), TAM_MIN)
             c.saveState(); c.translate(x + (f.aba - 4) / 2 + 2, meio); c.rotate(-90)
             txt(c, 0, -4, cortar(c, rot, t.f_negrito, tam, ah - (24 if enf else 10)), t.f_negrito, tam, t.txt_acento if (atv or not t.escuro) else cor, "center"); c.restoreState()
             if enf:
@@ -85,13 +92,15 @@ class Planner:
     def titulo(self, c, s, sub=None, i=0, nav=True):
         """título da página; `nav` reserva o canto direito para os botões anterior/próxima"""
         t, f = self.t, self.f; reserva = 200 if nav else 24
-        t.ornar(c, f.x0 + 16, f.y1 - 22, 14, i)
-        tam = caber(c, s, t.f_titulo, t.tam_titulo, f.largura - reserva - 60)
-        txt(c, f.x0 + 44, f.y1 - 34, s, t.f_titulo, tam, t.tinta)
+        t.ornar(c, f.x0 + 16, f.y1 - 26, 16, i)
+        tam = caber(c, s, t.f_titulo, t.tam_titulo * 1.28, f.largura - reserva - 120, 20)
+        w = c.stringWidth(s, t.f_titulo, tam); base = f.y1 - 40
+        cor_mt = t.tinto(t.acentos[i % len(t.acentos)], 0.75) if not t.escuro else misturar(t.fundo, t.acentos[i % len(t.acentos)], 0.35)
+        marca_texto(c, f.x0 + 38, base - 5, w + 16, tam * 0.42, cor_mt, padrao=True)
+        txt(c, f.x0 + 44, base, s, t.f_titulo, tam, t.forte if contraste(t.forte, cor_mt) >= 3 else t.tinta)
         if sub:
-            w = c.stringWidth(s, t.f_titulo, tam)
-            txt(c, f.x0 + 58 + w, f.y1 - 32, cortar(c, sub, t.f_texto, 12, max(40, f.largura - w - 70 - reserva)), t.f_texto, 12, t.suave)
-        return f.y1 - 64
+            txt(c, f.x0 + 66 + w, base + 2, cortar(c, sub, t.f_texto, 12.5, max(40, f.largura - w - 80 - reserva)), t.f_texto, 12.5, t.suave)
+        return f.y1 - 66
 
     def navegar(self, c, ant=None, prox=None, rot=("‹ anterior", "próxima ›")):
         """botões de página anterior/próxima no canto do título (séries: semanas, meses, cópias)"""
@@ -99,8 +108,8 @@ class Planner:
         for k, (chave, r) in enumerate(((ant, rot[0]), (prox, rot[1]))):
             if not chave: continue
             x = bx + k * 96
-            caixa(c, x, f.y1 - 46, 88, 26, 13, fill=t.caixa, stroke=t.linha)
-            txt(c, x + 44, f.y1 - 37, r, t.f_negrito, 10, t.tinta, "center"); link(c, chave, x, f.y1 - 46, 88, 26)
+            caixa(c, x, f.y1 - 48, 88, 28, 14, fill=t.tinto(t.forte, 0.14), stroke=t.forte, lw=1)
+            txt(c, x + 44, f.y1 - 38, r, t.f_negrito, 10.5, t.forte if not t.escuro else t.tinta, "center"); link(c, chave, x, f.y1 - 48, 88, 28)
 
     def pilulas(self, c, itens, x, y, xmax, tam=10):
         """botões pequenos (atalhos); devolve até onde foi"""
@@ -113,18 +122,34 @@ class Planner:
         return x
 
     # ------------------------------------------------------------ peças
-    def bloco(self, c, x, y, w, h, titulo, cor=None, tipo="linhas", gap=26):
-        t = self.t; cor = cor or t.acentos[0]
-        caixa(c, x, y, w, h, 14, fill=t.caixa, stroke=None if t.escuro else t.linha, lw=0.8)
-        caixa(c, x, y + h - 30, w, 30, 14, fill=cor); c.setFillColor(cor); c.rect(x, y + h - 30, w, 14, fill=1, stroke=0)
-        txt(c, x + 14, y + h - 21, cortar(c, titulo, t.f_negrito, 11.5, w - 28), t.f_negrito, 11.5, t.txt_acento)
-        topo = y + h - 30
-        if tipo == "linhas": linhas(c, x + 12, y + 4, topo, w - 24, gap, t.linha)
+    def pauta(self, fundo):
+        """cor das linhas de escrever sobre `fundo`: visível, mas discreta"""
+        t = self.t; cor = t.linha; k = 0.0
+        while contraste(cor, fundo) < 1.35 and k < 1: k += 0.05; cor = misturar(t.linha, t.tinta, k)
+        return cor
+
+    def fita(self, c, x, y, w, k=0, forcar=False):
+        """washi tape no alto de uma caixa (no máximo FITAS_POR_PAGINA por página, em caixas largas)"""
+        t = self.t
+        if not forcar and (self._fitas >= FITAS_POR_PAGINA or w < 150): return
+        n = self._fitas + self._pag; self._fitas += 1
+        cor = t.acentos[(k + 3 + n) % len(t.acentos)]
+        fx = x + (w * 0.78 if n % 2 else w * 0.22)
+        washi(c, fx, y + 2, min(78, w * 0.3), 20, cor, ang=(-7 if n % 2 else 6), padrao=PADROES[n % len(PADROES)], t=t)
+
+    def bloco(self, c, x, y, w, h, titulo, cor=None, tipo="linhas", gap=26, fita=True):
+        t = self.t; cor = cor or t.acentos[0]; miolo = t.tinto(cor, 0.16)
+        caixa(c, x, y, w, h, 14, fill=miolo, stroke=None if t.escuro else misturar(miolo, cor, 0.8), lw=0.9)
+        caixa(c, x, y + h - 32, w, 32, 14, fill=cor); c.setFillColor(cor); c.rect(x, y + h - 32, w, 14, fill=1, stroke=0)
+        txt(c, x + 14, y + h - 22, cortar(c, titulo, t.f_negrito, 12, w - 28), t.f_negrito, 12, t.txt_acento)
+        topo = y + h - 32; pt = self.pauta(miolo)
+        if tipo == "linhas": linhas(c, x + 12, y + 4, topo, w - 24, gap, pt)
         elif tipo == "checks":
             yy = topo - gap + 6
             while yy > y + 10:
-                check(c, x + 12, yy - 2, 10, t.suave, 0.8); c.setStrokeColor(t.linha); c.setLineWidth(0.7); c.line(x + 30, yy - 3, x + w - 12, yy - 3); yy -= gap
-        elif tipo == "pontos": grade(c, x + 8, y + 8, w - 16, h - 46, 16, t.linha, pontos=True, r=1)
+                check(c, x + 12, yy - 2, 11, t.suave, 0.9, 3); c.setStrokeColor(pt); c.setLineWidth(0.7); c.line(x + 30, yy - 3, x + w - 12, yy - 3); yy -= gap
+        elif tipo == "pontos": grade(c, x + 8, y + 8, w - 16, h - 48, 16, pt, pontos=True, r=1)
+        if fita and h > 90: self.fita(c, x, y + h, w)
         return topo
 
     def caixas_lado(self, c, x, ytopo, w, ybase, caixas, i0=0, tipo="linhas"):
@@ -141,14 +166,16 @@ class Planner:
     def tabela(self, c, x, ytopo, w, colunas, n, rh=28, checks=(), circulos=(), valores=None, ybase=None, cor_valores=None):
         """colunas: [(título, fração)]; checks/circulos: índices de colunas; valores: {linha: [textos]}"""
         t = self.t; xx = x
+        if ybase is not None: rh = (ytopo - 30 - ybase) / n
+        fim = ytopo - 30 - n * rh; listra = t.tinto(t.acentos[0], 0.13)
+        caixa(c, x, fim - 4, w, ytopo - fim + 4, 12, fill=t.papel if not t.escuro else t.caixa, stroke=None if t.escuro else misturar(t.papel, t.acentos[0], 0.7), lw=0.9)
         for k, (tit, fr) in enumerate(colunas):
             cw = w * fr
-            caixa(c, xx + 1, ytopo - 26, cw - 2, 26, 8, fill=t.acentos[k % len(t.acentos)])
-            txt(c, xx + 10, ytopo - 17, cortar(c, tit, t.f_negrito, 10, cw - 16), t.f_negrito, 10, t.txt_acento); xx += cw
-        if ybase is not None: rh = (ytopo - 30 - ybase) / n
+            caixa(c, xx + 1, ytopo - 28, cw - 2, 28, 9, fill=t.acentos[k % len(t.acentos)])
+            txt(c, xx + 10, ytopo - 18, cortar(c, tit, t.f_negrito, 10.5, cw - 16), t.f_negrito, 10.5, t.txt_acento); xx += cw
         for r in range(n):
             y = ytopo - 30 - (r + 1) * rh
-            if r % 2 == 0: caixa(c, x, y, w, rh, 4, fill=t.caixa)
+            if r % 2 == 0: caixa(c, x + 2, y, w - 4, rh, 4, fill=listra)
             xx = x
             for k, (tit, fr) in enumerate(colunas):
                 cw = w * fr
@@ -159,7 +186,7 @@ class Planner:
                 if valores and r in valores and k < len(valores[r]) and valores[r][k]:
                     v = str(valores[r][k]); txt(c, xx + 10, y + rh / 2 - 4, cortar(c, v, t.f_negrito, 11, cw - 16), t.f_negrito, 11, cor_valores or t.tinta)
                 xx += cw
-            c.setStrokeColor(t.linha); c.setLineWidth(0.6); c.line(x, y, x + w, y)
+            c.setStrokeColor(self.pauta(t.papel)); c.setLineWidth(0.6); c.line(x + 4, y, x + w - 4, y)
         return ytopo - 30 - n * rh
 
     # ------------------------------------------------------------ montagem
@@ -185,20 +212,24 @@ def pagina_mes(P, c, i, caixas, y=None):
     tw = 30; cw = (gw - tw) / 7
     nomes = DIAS[P.inicio_semana] if cw > 70 else DIAS_CURTO[P.inicio_semana]
     for k, dn in enumerate(nomes):
-        caixa(c, f.x0 + tw + k * cw + 2, y - 24, cw - 4, 24, 8, fill=t.acentos[i % 6] if k < 5 else t.caixa)
-        txt(c, f.x0 + tw + k * cw + cw / 2, y - 16, dn, t.f_negrito, 9.5, t.txt_acento if k < 5 else t.tinta, "center")
+        caixa(c, f.x0 + tw + k * cw + 2, y - 24, cw - 4, 24, 8, fill=t.acentos[i % 6] if k < 5 else t.tinto(t.acentos[(i + 2) % 6], 0.45))
+        txt(c, f.x0 + tw + k * cw + cw / 2, y - 16, dn, t.f_negrito, 10, t.txt_acento if k < 5 else t.tinta, "center")
     semanas = calendar.Calendar(P.inicio_semana).monthdatescalendar(ano, m); rh = (y - 30 - ybase_grade) / len(semanas)
     for ri, sem in enumerate(semanas):
         yy = y - 30 - (ri + 1) * rh
         caixa(c, f.x0, yy + 3, tw - 6, rh - 6, 8, fill=t.botao)
         c.saveState(); c.translate(f.x0 + (tw - 6) / 2, yy + rh / 2); c.rotate(90)
-        txt(c, 0, -3.5, "semana", t.f_negrito, 8, t.botao_txt, "center"); c.restoreState()
+        txt(c, 0, -3.5, "semana", t.f_negrito, TAM_MIN, t.botao_txt, "center"); c.restoreState()
         link(c, P.chave_semana(sem[0]), f.x0, yy + 3, tw - 6, rh - 6)
         for k, dt in enumerate(sem):
             xx = f.x0 + tw + k * cw; no_mes = dt.month == m
-            caixa(c, xx + 2, yy + 3, cw - 4, rh - 6, 10, fill=t.caixa if no_mes else t.fundo, stroke=t.linha, lw=0.8)
+            fim_sem = k >= 5
+            fundo_dia = (t.tinto(t.acentos[(i + 2) % 6], 0.2) if fim_sem else t.papel) if no_mes else t.fundo
+            caixa(c, xx + 2, yy + 3, cw - 4, rh - 6, 10, fill=fundo_dia if not t.escuro else (t.caixa if no_mes else t.fundo),
+                  stroke=misturar(t.papel, t.acentos[i % 6], 0.75) if not t.escuro else t.linha, lw=0.9)
             if no_mes:
-                txt(c, xx + 9, yy + rh - 20, str(dt.day), t.f_negrito, 12, t.tinta)
+                c.setFillColor(t.tinto(t.acentos[i % 6], 0.55) if not t.escuro else t.acentos[i % 6]); c.circle(xx + 17, yy + rh - 16, 10.5, fill=1, stroke=0)
+                txt(c, xx + 17, yy + rh - 20, str(dt.day), t.f_negrito, 11.5, t.tinta if not t.escuro else t.txt_acento, "center")
                 link(c, P.chave_semana(dt), xx + 2, yy + rh - 28, 28, 24)
     if f.em_pe: P.caixas_lado(c, f.x0, f.y0 + 236, f.largura, f.y0, caixas, i)
     else: P.caixas_lado(c, f.x0 + gw + 18, y, 250, f.y0, caixas, i)

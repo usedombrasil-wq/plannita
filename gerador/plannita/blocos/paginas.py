@@ -10,9 +10,10 @@ Resposta = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60
 
 from . import bloco, Params, Vazio, Curto, Medio
 from ..base import txt, caber, cortar, quebrar, caixa, linhas, grade, check, link, estrela, MESES, MES_AB
-from ..cores import clarear, misturar
+from ..cores import clarear, misturar, ajustar
 from ..motor import pagina_mes, DIAS, DIAS_CURTO, DIAS_AB
 from ..tema import desenhar_capa
+from ..adorno import selo
 
 
 # ===================================================================== peças comuns
@@ -77,17 +78,32 @@ def indice(x):
     P, c, t, f = x.P, x.c, x.t, x.f
     itens = [(r, k, d) for r, k, d, _ in P.secoes]
     cols = _cols(x, 4, 3); rows = max(1, math.ceil(len(itens) / cols)); gx, gy = 18, 16
-    bw = (f.largura - gx * (cols - 1)) / cols; bh = min(150, (x.y - f.y0 - 10 - gy * (rows - 1)) / rows)
+    disp = x.y - f.y0 - 10
+    bw = (f.largura - gx * (cols - 1)) / cols; bh = min(200, (disp - gy * (rows - 1)) / rows)
     for i, (rot, chave, dsc) in enumerate(itens):
         r, cc = divmod(i, cols); cx = f.x0 + cc * (bw + gx); yy = x.y - 10 - (r + 1) * bh - r * gy
         cor = t.acentos[i % len(t.acentos)]
-        caixa(c, cx, yy, bw, bh, 18, fill=cor); caixa(c, cx + 6, yy + 6, bw - 12, bh - 12, 14, fill=t.caixa)
-        if bh > 80: t.ornar(c, cx + 30, yy + bh - 32, 12, i)
-        tam = caber(c, rot, t.f_negrito, 15, bw - 40, 10)
-        txt(c, cx + 20, yy + bh / 2 - (8 if bh > 80 else 0), cortar(c, rot, t.f_negrito, tam, bw - 36), t.f_negrito, tam, t.tinta)
-        if bh > 80:
-            for k, ln in enumerate(quebrar(c, dsc, t.f_texto, 10.5, bw - 40)[:2]): txt(c, cx + 20, yy + bh / 2 - 28 - k * 14, ln, t.f_texto, 10.5, t.suave)
+        caixa(c, cx, yy, bw, bh, 18, fill=t.tinto(cor, 0.34), stroke=cor, lw=2)
+        caixa(c, cx, yy + bh - 12, bw, 12, 0, fill=None)
+        c.setFillColor(cor); c.circle(cx + bw - 34, yy + bh - 32, 20, fill=1, stroke=0)
+        t.ornar(c, cx + bw - 34, yy + bh - 32, 12, i)
+        tam = caber(c, rot, t.f_titulo, 24, bw - 90, 13)
+        txt(c, cx + 20, yy + bh - 44, cortar(c, rot, t.f_titulo, tam, bw - 80), t.f_titulo, tam, t.tinta)
+        if bh > 90:
+            for k, ln in enumerate(quebrar(c, dsc, t.f_texto, 10.5, bw - 40)[:2]): txt(c, cx + 20, yy + bh - 68 - k * 14, ln, t.f_texto, 10.5, t.suave)
+        if bh > 120: txt(c, cx + 20, yy + 16, "abrir ›", t.f_negrito, 10.5, ajustar(t.forte, t.tinto(cor, 0.34), 4.5))
         link(c, chave, cx, yy, bw, bh)
+    if itens and bh > 90: P.fita(c, f.x0, x.y - 10, bw, forcar=True)
+    livres = rows * cols - len(itens); frase = False
+    if itens and livres and bh > 90:   # a última linha incompleta ganha o cartão "meu ano em uma frase"
+        r = rows - 1; cx = f.x0 + (cols - livres) * (bw + gx); yy = x.y - 10 - (r + 1) * bh - r * gy
+        P.bloco(c, cx, yy, livres * bw + (livres - 1) * gx, bh, "Meu ano em uma frase", t.acentos[(len(itens) + 1) % 6], "linhas", 28, fita=False)
+        frase = True
+    fim = x.y - 10 - rows * bh - (rows - 1) * gy - 16
+    if fim - f.y0 > 110:   # poucas seções: a página se completa
+        w2 = (f.largura - 16) / 2
+        P.bloco(c, f.x0, f.y0, w2, fim - f.y0, "Datas importantes" if frase else "Meu ano em uma frase", t.acentos[(len(itens) + 2) % 6], "linhas", 28)
+        P.bloco(c, f.x0 + w2 + 16, f.y0, w2, fim - f.y0, "Metas do ano", t.acentos[(len(itens) + 3) % 6], "checks", 30)
 
 
 @bloco("calendario_ano", "Ano", "os 12 meses num relance; toque no mês ou na semana", titulo="Calendário {ano}",
@@ -106,12 +122,12 @@ def calendario_ano(x):
         txt(c, cx + bw / 2, yy + bh - 18, MESES[m - 1] + ("" if a0 == a1 else f" {ano}"), t.f_negrito, 11, t.txt_acento, "center")
         link(c, f"m{i}", cx, yy + bh - 26, bw, 26)
         cw = (bw - 12) / 7
-        for k, dl in enumerate(DIAS_AB[P.inicio_semana]): txt(c, cx + 6 + cw * (k + .5), yy + bh - 42, dl, t.f_negrito, 8, t.suave, "center")
+        for k, dl in enumerate(DIAS_AB[P.inicio_semana]): txt(c, cx + 6 + cw * (k + .5), yy + bh - 42, dl, t.f_negrito, 9, t.suave, "center")
         semanas = cal.monthdatescalendar(ano, m); rh = (bh - 52) / 6
         for ri, sem in enumerate(semanas):
             y2 = yy + bh - 48 - (ri + 1) * rh
             for k, dt in enumerate(sem):
-                if dt.month == m: txt(c, cx + 6 + cw * (k + .5), y2 + rh * .3, str(dt.day), t.f_texto, 8.5, t.tinta, "center")
+                if dt.month == m: txt(c, cx + 6 + cw * (k + .5), y2 + rh * .3, str(dt.day), t.f_texto, 9, t.tinta, "center")
             link(c, P.chave_semana(sem[0]), cx + 4, y2, bw - 8, rh)
 
 
@@ -147,9 +163,8 @@ def semana(x):
     for k in range(8):
         r, cc = divmod(k, cols); cx = f.x0 + cc * (bw + gx); yy = x.y - (r + 1) * bh - r * gy
         if k == 7:
-            caixa(c, cx, yy, bw, bh, 14, fill=clarear(t.acentos[x.i % 6], 0.5) if not t.escuro else t.caixa)
-            t.ornar(c, cx + bw / 2, yy + bh / 2 + 14, min(30, bh / 4), x.i + 2)
-            txt(c, cx + bw / 2, yy + 26, "um dia de cada vez", t.f_negrito, 12, t.tinta, "center"); continue
+            caixa(c, cx, yy, bw, bh, 14, fill=t.tinto(t.acentos[x.i % 6], 0.35))
+            selo(c, cx + bw / 2, yy + bh / 2, min(bw, bh) * 0.38, t, "um dia de cada vez", i=x.i, ang=(-8 if x.i % 2 else 7)); continue
         dt = ini + datetime.timedelta(days=k)
         P.bloco(c, cx, yy, bw, bh, nomes[k], t.acentos[k % 6], "checks", 28)
         txt(c, cx + bw - 12, yy + bh - 21, f"{dt.day:02d}/{dt.month:02d}", t.f_negrito, 10.5, t.txt_acento, "right")
@@ -239,9 +254,9 @@ def rastreador_mensal(x):
         cx = f.x0 + lab + d * cw
         if x.mes is not None:
             wd = (datetime.date(ano, m, d + 1).weekday() - (0 if P.inicio_semana == 0 else 6)) % 7
-            txt(c, cx + cw / 2, x.y - 14, DIAS_AB[P.inicio_semana][wd], t.f_texto, 7.5, t.suave, "center")
+            txt(c, cx + cw / 2, x.y - 14, DIAS_AB[P.inicio_semana][wd], t.f_texto, 9, t.suave, "center")
         caixa(c, cx + 1, x.y - 40, cw - 2, 20, 5, fill=t.acentos[d % 6] if not t.escuro else t.caixa)
-        txt(c, cx + cw / 2, x.y - 34, str(d + 1), t.f_negrito, 8 if cw > 16 else 7, t.txt_acento if not t.escuro else t.tinta, "center")
+        txt(c, cx + cw / 2, x.y - 34, str(d + 1), t.f_negrito, 9, t.txt_acento if not t.escuro else t.tinta, "center")
     r = max(2.5, min(cw, rh) * 0.3)
     for k, item in enumerate(itens):
         yy = x.y - 48 - (k + 1) * rh
@@ -347,6 +362,8 @@ def roda_vida(x):
     else:
         R = min((x.y - f.y0) / 2 - 50, f.largura * 0.28); cx, cy = f.x0 + R + 80, x.y - (x.y - f.y0) / 2
         caixa_ = (cx + R + 90, f.y0, f.x1 - (cx + R + 90), x.y - f.y0)
+    if f.em_pe: caixa(c, f.x0, cy - R - 48, f.largura, 2 * R + 96, 18, fill=x.t.tinto(t.acentos[0], 0.14))
+    else: caixa(c, f.x0, f.y0, cx + R + 70 - f.x0, x.y - f.y0, 18, fill=x.t.tinto(t.acentos[0], 0.14))
     for k in range(n):
         a0 = 90 - k * 360 / n; ext = -360 / n
         c.saveState(); c.setFillColor(clarear(t.acentos[k % 6], 0.35) if not t.escuro else t.acentos[k % 6]); c.setFillAlpha(0.55)
@@ -359,7 +376,7 @@ def roda_vida(x):
     for k in range(n):
         a = math.radians(90 - k * 360 / n); c.line(cx, cy, cx + R * math.cos(a), cy + R * math.sin(a))
     c.restoreState()
-    for r in (5, 10): txt(c, cx + 3, cy + R * r / 10 - 10, str(r), t.f_texto, 8, t.suave)
+    for r in (5, 10): txt(c, cx + 3, cy + R * r / 10 - 11, str(r), t.f_texto, 9, t.suave)
     bx, by, bw, bh = caixa_
     if bh > 120: P.bloco(c, bx, by, bw, bh, "O que eu quero melhorar", t.acentos[1], "checks", 30)
 
@@ -461,11 +478,12 @@ def desafio_economia(x):
         caixa(c, f.x1 - 300 + k * 30, x.y - 32, 26, 16, 5, stroke=t.acentos[k % 6], lw=1.2)
     s = min(f.largura / cols, (topo - f.y0) / rows); r = s * 0.38
     ox = f.x0 + (f.largura - s * cols) / 2
+    caixa(c, f.x0, topo - rows * s - 8, f.largura, rows * s + 16, 18, fill=t.tinto(t.acentos[1], 0.14))
     for k in range(n):
         rr, cc = divmod(k, cols); cx = ox + cc * s + s / 2; cy = topo - rr * s - s / 2
         c.saveState(); c.setStrokeColor(t.acentos[k % 6] if not t.escuro else t.suave); c.setLineWidth(1.3)
         c.circle(cx, cy, r, fill=0, stroke=1); c.restoreState()
-        txt(c, cx, cy - 4, str(k + 1), t.f_negrito, max(7, min(13, r * 0.6)), t.suave, "center")
+        txt(c, cx, cy - 4, str(k + 1), t.f_negrito, max(9, min(13, r * 0.6)), t.suave, "center")
     sobra = topo - rows * s - 16
     if sobra - f.y0 > 120:
         x.P.bloco(c, f.x0, f.y0, f.largura, sobra - f.y0, "Para que estou guardando", t.acentos[2], "linhas", 28)
@@ -495,16 +513,20 @@ def _sub_contagem(x):
 def contagem_regressiva(x):
     c, t, f, P = x.c, x.t, x.f, x.P; n = x.p.dias
     cols = 10 if (n > 40 or f.em_pe) else 8; rows = math.ceil(n / cols)
-    baixo = f.y0 + (200 if f.em_pe else 0); larg = f.largura - (0 if f.em_pe else 266)
-    s = min(larg / cols, (x.y - baixo) / rows)
+    larg = f.largura - (0 if f.em_pe else 266)
+    sw = larg / cols; sh = min(sw * 1.1, (x.y - f.y0 - (220 if f.em_pe else 0)) / rows)
     for k in range(n):
-        rr, cc = divmod(k, cols); cx = f.x0 + cc * s; cy = x.y - (rr + 1) * s
-        caixa(c, cx + 3, cy + 3, s - 6, s - 6, 10, fill=t.caixa, stroke=t.acentos[k % 6], lw=1.2)
-        txt(c, cx + s / 2, cy + s / 2 - 6, str(n - k), t.f_titulo, max(9, min(22, s * 0.32)), t.tinta, "center")
+        rr, cc = divmod(k, cols); cx = f.x0 + cc * sw; cy = x.y - (rr + 1) * sh
+        cor = t.acentos[k % 6]
+        caixa(c, cx + 3, cy + 3, sw - 6, sh - 6, 10, fill=t.tinto(cor, 0.3), stroke=cor, lw=1.2)
+        txt(c, cx + sw / 2, cy + sh / 2 - 6, str(n - k), t.f_titulo, max(10, min(22, sh * 0.32)), t.tinta, "center")
     if f.em_pe:
-        fundo = x.y - rows * s - 16
-        P.bloco(c, f.x0, f.y0, f.largura, fundo - f.y0, "O que preparar", t.acentos[1], "checks", 28)
-    else: P.bloco(c, f.x0 + larg + 16, f.y0, 250, x.y - f.y0, "O que preparar", t.acentos[1], "checks", 28)
+        fundo = x.y - rows * sh - 16
+        P.bloco(c, f.x0, f.y0, f.largura - 190, fundo - f.y0, "O que preparar", t.acentos[1], "checks", 28)
+        selo(c, f.x1 - 88, f.y0 + (fundo - f.y0) / 2, min(80, (fundo - f.y0) / 2 - 8), t, "você consegue", i=x.i)
+    else:
+        P.bloco(c, f.x0 + larg + 16, f.y0 + 196, 250, x.y - f.y0 - 196, "O que preparar", t.acentos[1], "checks", 28)
+        selo(c, f.x0 + larg + 141, f.y0 + 92, 80, t, "você consegue", i=x.i)
 
 
 class Materia(Params):
@@ -552,32 +574,62 @@ class PCiclo(Params):
 @bloco("ciclo_estudos", "Ciclo", "ciclo de estudos: cada matéria com suas horas; pinte uma bolinha por hora estudada", PCiclo,
        titulo="Ciclo de estudos", sub=lambda x: f"{sum(m.horas for m in x.p.materias):g} horas por volta")
 def ciclo_estudos(x):
-    c, t, f, P = x.c, x.t, x.f, x.P; mats = x.p.materias
-    tw = f.largura if f.em_pe else f.largura - 266; base = f.y0 + 220 if f.em_pe else f.y0
-    rh = min(46, (x.y - 30 - base) / len(mats))
-    P.tabela(c, f.x0, x.y, tw, [("Matéria", 0.34), ("Horas", 0.12), ("Uma bolinha por hora", 0.54)], len(mats), rh=rh,
+    c, t, f, P = x.c, x.t, x.f, x.P; mats = x.p.materias; n = len(mats)
+    tw = f.largura if f.em_pe else f.largura - 266; base = f.y0 + 226 if f.em_pe else f.y0
+    rh = max(36, min(62, (x.y - 30 - base) / n))           # poucas matérias: linhas mais altas
+    fim = x.y - 30 - n * rh
+    if fim - base < 130: rh = (x.y - 30 - base) / n; fim = base   # sobra pouco: a tabela desce até o fim
+    P.tabela(c, f.x0, x.y, tw, [("Matéria", 0.34), ("Horas", 0.12), ("Uma bolinha por hora", 0.54)], n, rh=rh,
              valores={k: [m.nome, f"{m.horas:g} h"] for k, m in enumerate(mats)})
     for k, m in enumerate(mats):
         yy = x.y - 30 - (k + 1) * rh + rh / 2; nb = min(16, math.ceil(m.horas * 2) if m.horas < 3 else math.ceil(m.horas))
-        _bolinhas(x, f.x0 + tw * 0.46 + 14, yy, nb, min(6, rh * 0.22), min(18, tw * 0.5 / max(nb, 1)))
+        r = min(8, rh * 0.2); _bolinhas(x, f.x0 + tw * 0.46 + 16, yy, nb, r, min(r * 3.2, tw * 0.5 / max(nb, 1)))
+    if fim > base:   # sobrou espaço: dois cartões que completam o ciclo
+        w2 = (tw - 14) / 2; h2 = fim - 16 - base
+        P.bloco(c, f.x0, base, w2, h2, "Metas desta volta", t.acentos[3], "checks", 30)
+        P.bloco(c, f.x0 + w2 + 14, base, w2, h2, "Como foi a volta", t.acentos[4], "linhas", 28)
     if f.em_pe:
-        topo = _cartao(x, f.x0, f.y0, f.largura, 206, "Voltas completas", 2)
+        cw = f.largura - 190
+        topo = _cartao(x, f.x0, f.y0, cw, 212, "Voltas completas", 2)
         for k in range(20):
-            rr, cc = divmod(k, 10); cx = f.x0 + 20 + cc * (f.largura - 40) / 10
-            check(c, cx, topo - 34 - rr * 40, 14, t.suave, 1, 4); txt(c, cx + 20, topo - 31 - rr * 40, str(k + 1), t.f_negrito, 10, t.tinta)
+            rr, cc = divmod(k, 5); cx = f.x0 + 18 + cc * (cw - 30) / 5
+            check(c, cx, topo - 34 - rr * 42, 14, t.suave, 1, 4); txt(c, cx + 20, topo - 31 - rr * 42, f"volta {k + 1}", t.f_negrito, 10, t.tinta)
+        selo(c, f.x1 - 88, f.y0 + 106, 80, t, "foco no ciclo", i=x.i)
     else:
-        topo = _cartao(x, f.x0 + tw + 16, f.y0, 250, x.y - f.y0, "Voltas completas", 2)
-        for k in range(min(20, int((topo - f.y0 - 10) / 30) * 2)):
-            rr, cc = divmod(k, 2); cx = f.x0 + tw + 36 + cc * 115
+        sx = f.x0 + tw + 16
+        topo = _cartao(x, sx, f.y0, 250, x.y - f.y0, "Voltas completas", 2)
+        linhas_ = min(10, int((topo - f.y0 - 190) / 30))
+        for k in range(linhas_ * 2):
+            rr, cc = divmod(k, 2); cx = sx + 20 + cc * 115
             check(c, cx, topo - 30 - rr * 30, 14, t.suave, 1, 4); txt(c, cx + 22, topo - 27 - rr * 30, f"volta {k + 1}", t.f_negrito, 10.5, t.tinta)
+        selo(c, sx + 125, f.y0 + 92, 76, t, "foco no ciclo", i=x.i)
 
 
-@bloco("caderno_erros", "Erros", "caderno de erros: a questão, onde errei e o jeito certo", titulo="Caderno de erros",
+@bloco("caderno_erros", "Erros", "caderno de erros: a questão, onde errei, o jeito certo, por que errei e as revisões",
+       titulo="Caderno de erros",
        sub=lambda x: f"página {x.i + 1}" if x.n > 1 else "errar faz parte; revisar é o segredo", max_qtd=30)
 def caderno_erros(x):
-    f = x.f
-    cols = [("Matéria e assunto", 0.22), ("Onde errei", 0.29), ("O certo é", 0.29), ("Revisei", 0.2)]
-    x.P.tabela(x.c, f.x0, x.y, f.largura, cols, 10 if not f.em_pe else 15, checks=[3], ybase=f.y0)
+    c, t, f, P = x.c, x.t, x.f, x.P
+    cols, rows = (2, 2) if not f.em_pe else (1, 3); gx = gy = 16
+    w = (f.largura - gx * (cols - 1)) / cols; h = (x.y - f.y0 - gy * (rows - 1)) / rows
+    for k in range(cols * rows):
+        r, cc = divmod(k, cols); cx = f.x0 + cc * (w + gx); yy = x.y - (r + 1) * h - r * gy
+        n = x.i * cols * rows + k + 1
+        topo = P.bloco(c, cx, yy, w, h, f"Erro {n}", t.acentos[k % len(t.acentos)], "nada")
+        y2 = _campos(x, cx + 14, topo + 2, w - 28, ["Matéria e assunto", "Onde errei", "O certo é"], min(34, (h - 130) / 4.2), 10.5)
+        txt(c, cx + 14, y2 - 24, "Por que errei:", t.f_negrito, 10, t.suave)
+        ox = cx + 14 + c.stringWidth("Por que errei:", t.f_negrito, 10) + 12
+        for j, mot in enumerate(["distração", "não sabia", "interpretei mal", "faltou tempo"]):
+            if ox + 24 + c.stringWidth(mot, t.f_texto, 10) > cx + w - 10: break
+            check(c, ox, y2 - 26, 11, t.suave, 0.9, 3); txt(c, ox + 15, y2 - 24, mot, t.f_texto, 10, t.tinta)
+            ox += 30 + c.stringWidth(mot, t.f_texto, 10)
+        ry = yy + 16
+        txt(c, cx + 14, ry, "Revisei:", t.f_negrito, 10, t.suave)
+        for j, rv in enumerate(["1ª vez", "2ª vez", "3ª vez"]):
+            bx = cx + 80 + j * 78; check(c, bx, ry - 2, 11, t.suave, 0.9, 3); txt(c, bx + 15, ry, rv, t.f_texto, 10, t.tinta)
+        if y2 - 40 - (ry + 18) > 30:
+            txt(c, cx + 14, y2 - 52, "Anotação", t.f_negrito, 10, t.suave)
+            linhas(c, cx + 14, ry + 14, y2 - 56, w - 28, 24, P.pauta(t.tinto(t.acentos[k % len(t.acentos)], 0.16)))
 
 
 class PRevisao(Params):
@@ -635,21 +687,16 @@ def ficha(x):
     c, t, f, P = x.c, x.t, x.f, x.P
     campos = list(x.p.campos) or CAMPOS_FICHA[x.p.tipo]
     if x.p.foto:
-        if f.em_pe: fx, fy, fw, fh = f.x0 + f.largura / 2 - 140, x.y - 290, 280, 280
+        if f.em_pe: fx, fy, fw, fh = f.x0, x.y - 300, 270, 290
         else: fx, fy, fw, fh = f.x0, x.y - 330, 300, 320
         caixa(c, fx, fy, fw, fh, 18, fill=t.caixa, stroke=t.suave, lw=1.2, dash=(6, 5))
         t.ornar(c, fx + fw / 2, fy + fh / 2 + 22, 22, x.i)
         txt(c, fx + fw / 2, fy + fh / 2 - 22, "cole aqui sua foto", t.f_negrito, 12, t.suave, "center")
-    if f.em_pe:
-        topo = (fy - 16) if x.p.foto else x.y; cx, w = f.x0, f.largura
-    else:
-        topo = x.y; cx = f.x0 + (320 if x.p.foto else 0); w = f.x1 - cx
-    gap = min(40, (topo - f.y0 - 140) / max(1, len(campos)))
+    topo = x.y; cx = f.x0 + ((290 if f.em_pe else 320) if x.p.foto else 0); w = f.x1 - cx
+    gap = min(40 if not f.em_pe else 36, (topo - f.y0 - 140) / max(1, len(campos)))
     y2 = _campos(x, cx, topo + 6, w, campos, gap, 11.5, list(x.p.valores))
-    if not f.em_pe and x.p.foto: y2 = min(y2, x.y - 346)
-    if y2 - f.y0 > 90:
-        if not f.em_pe and x.p.foto: P.bloco(c, f.x0, f.y0, f.largura, y2 - 16 - f.y0, "Anotações", t.acentos[2], "linhas", 26)
-        else: P.bloco(c, f.x0, f.y0, f.largura, y2 - 16 - f.y0, "Anotações", t.acentos[2], "linhas", 26)
+    if x.p.foto: y2 = min(y2, x.y - (316 if f.em_pe else 346))
+    if y2 - f.y0 > 90: P.bloco(c, f.x0, f.y0, f.largura, y2 - 16 - f.y0, "Anotações", t.acentos[2], "linhas", 26)
 
 
 class PEscala(Params):

@@ -36,7 +36,7 @@ def txt(c, x, y, s, f, tam, cor, alinh="left"):
     else: c.drawString(x, y, s)
 
 
-def caber(c, s, f, tam, largura, minimo=7):
+def caber(c, s, f, tam, largura, minimo=9):
     """Diminui o tamanho até o texto caber na largura."""
     while tam > minimo and c.stringWidth(s, f, tam) > largura: tam -= 0.5
     return tam

@@ -37,3 +37,25 @@ def png_paginas(pdf_bytes, indices, escala=0.6):
         if 0 <= i < len(doc):
             b = io.BytesIO(); doc[i].render(scale=escala).to_pil().convert("RGB").save(b, "PNG", optimize=True); saida.append(b.getvalue())
     return saida
+
+
+def espaco_vazio(png, fundo, f, escala, topo_conteudo=66, celula=24):
+    """fração da área de conteúdo da página (abaixo do título) que ficou só com a cor do fundo, sem nada desenhado.
+    png: bytes da página renderizada em `escala`; fundo: (r, g, b) 0-255; f: Formato. Mede em células de `celula` pt."""
+    import io as _io
+    from PIL import Image
+    im = Image.open(_io.BytesIO(png)).convert("RGB")
+    k = im.width / f.w; px = lambda v: int(round(v * k))
+    x0, x1, ytop, ybot = px(f.x0), px(f.x1), px(f.h - (f.y1 - topo_conteudo)), px(f.h - f.y0)
+    passo = max(4, px(celula)); vazias = total = 0
+    dados = im.load(); fr, fg, fb = fundo
+    for cy in range(ytop, ybot - passo + 1, passo):
+        for cx in range(x0, x1 - passo + 1, passo):
+            total += 1; vazia = True
+            for yy in range(cy, cy + passo, 2):
+                for xx in range(cx, cx + passo, 2):
+                    r, g, b = dados[xx, yy]
+                    if abs(r - fr) + abs(g - fg) + abs(b - fb) > 5: vazia = False; break
+                if not vazia: break
+            vazias += vazia
+    return vazias / max(1, total)

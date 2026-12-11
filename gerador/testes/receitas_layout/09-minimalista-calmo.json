@@ -1,0 +1,13 @@
+{"versao": 1, "nome": "Clara", "ano": 2027, "formato": "deitado",
+ "tema": {"base": "livre", "fundo": "#F7F6F3", "papel": "#FFFFFF", "tinta": "#2F3433", "marca": "#8FA39A",
+          "acentos": ["#DCE3DF", "#E6E1D8", "#D5DDE3", "#E9E4EC", "#DDE5D8", "#ECE6DC"],
+          "fonte_titulo": "DM Sans", "fonte_texto": "DM Sans", "enfeites": ["folha"]},
+ "capa": {"titulo": "Um ano mais leve", "subtitulo": "Clara · 2027"},
+ "paginas": [{"bloco": "indice"}, {"bloco": "calendario_ano"},
+   {"bloco": "ciclo_estudos", "titulo": "Ciclo de estudos", "params": {"materias": [{"nome": "Inglês", "horas": 2}, {"nome": "Excel", "horas": 1}, {"nome": "Leitura", "horas": 1}]}},
+   {"bloco": "metas", "titulo": "Intenções do ano"},
+   {"bloco": "mes", "repetir": "mensal", "params": {"caixas": ["Foco", "Notas"]}},
+   {"bloco": "semana", "repetir": "semanal", "params": {"caixas": ["Prioridades", "Notas"]}},
+   {"bloco": "notas", "quantidade": 4, "params": {"estilo": "pontilhada"}}],
+ "abas_laterais": "meses",
+ "observacoes_para_a_cliente": "Deixei tudo bem limpo, em tons de areia e sálvia."}

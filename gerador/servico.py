@@ -28,6 +28,7 @@ from plannita.enfeites import registrar_pedido
 from plannita.extras import gerar_caderno, gerar_figurinhas
 from plannita.planner import ErroReceita, gerar_planner
 from plannita.relatorio_enfeites import relatorio
+from plannita.mockup import ipad
 from plannita.verificar import links_quebrados, png_paginas
 
 VERSAO = (os.environ.get("RAILWAY_GIT_COMMIT_SHA") or os.environ.get("GERADOR_VERSAO") or "dev")[:12]
@@ -108,7 +109,9 @@ def rota_gerar(p: PedidoGerar):
         tema = (p.receita.get("tema") or {})
         registrar_pedido(tema.get("enfeites_pedidos") or [], (info.get("tema") or {}).get("enfeites") or [])
     previas = []
-    if p.previa: previas = [_b64(x) for x in png_paginas(pdf, info.get("previa") or [0, 1, 2, 3] if p.produto == "planner" else [0, 1, 2, 3], 0.8)]
+    if p.previa and p.produto == "planner":   # qualidade 3: a capa e o índice DELA, cada um num iPad
+        previas = [_b64(ipad(x)) for x in png_paginas(pdf, [0, 1], 1.0)]
+    elif p.previa: previas = [_b64(x) for x in png_paginas(pdf, [0, 1, 2, 3], 0.8)]
     return {"arquivo": info.get("arquivo"), "paginas": info.get("paginas") or info.get("folha_paginas"),
             "arquivo_base64": _b64(dado), "previa_png_base64": previas, "info": info, "versao": VERSAO}
 

@@ -356,6 +356,23 @@
   }
 
   // ------------------------------------------------------------------ prévia
+  // exemplos preenchidos (imagens fixas, iguais para todo mundo do mesmo nicho): 4 páginas, ou 2 de cada se forem 2
+  const NOME_EXEMPLO = { estudante: 'estudante', concurso: 'concurso', mae_casa: 'mãe e casa', empreendedora: 'empreendedora',
+    financas: 'finanças', bemestar: 'bem-estar e rotina', leitura: 'leitura' };
+  const PAGINAS_EXEMPLO = [['semana', 'Semana'], ['todo', 'To-do'], ['rotina', 'Rotina'], ['nicho', 'Página do tema']];
+  function blocoExemplos(lista) {
+    if (!lista.length) return '';
+    const pags = lista.length > 1
+      ? lista.flatMap((n, k) => (k ? [PAGINAS_EXEMPLO[3], PAGINAS_EXEMPLO[1]] : [PAGINAS_EXEMPLO[0], PAGINAS_EXEMPLO[2]]).map((pg) => [n, ...pg]))
+      : PAGINAS_EXEMPLO.map((pg) => [lista[0], ...pg]);
+    return `<h2 class="t2">Veja como fica preenchido</h2>
+      <p class="etiqueta-exemplo">Exemplo de uso. Seu planner chega em branco, pronto pra você preencher.</p>
+      <div class="exemplos">${pags.map(([n, arq, rot]) => `<figure class="pag-previa">
+        <figcaption>${esc(rot)} <span>· exemplo ${esc(NOME_EXEMPLO[n] || '')}</span></figcaption>
+        <a href="/exemplos-preenchidos/${n}/${arq}.png" target="_blank" rel="noopener"><img src="/exemplos-preenchidos/${n}/${arq}.png"
+          alt="${esc(rot)} preenchida, exemplo de uso" loading="lazy"></a></figure>`).join('')}</div>`;
+  }
+
   let previaVista = false;
   function previa() {
     // Lead = prévia gerada: uma vez por pedido, com o mesmo id que o servidor manda à API de Conversões
@@ -369,8 +386,10 @@
     mostrar(`<div class="topo-passo" style="justify-content:space-between"><button class="voltar" type="button" aria-label="Voltar" data-voltar="sair">${ICONE.voltar}</button>
         <span class="selo">Feito só pra você</span></div>
       <h1 class="t1 menor">Olha o seu planner${nome ? ', ' + esc(nome) : ''}</h1>
-      <div class="carrossel" id="carrossel">${Array.from({ length: n }, (_, i) => `<img src="${img(i, p.v)}" alt="Página ${i + 1} da prévia" ${i ? 'loading="lazy"' : ''}>`).join('')}</div>
-      <div class="pontos" id="pontos">${Array.from({ length: n }, (_, i) => `<span class="${i ? '' : 'on'}"></span>`).join('')}</div>
+      <div class="previa-dela">${Array.from({ length: Math.min(n, 2) }, (_, i) => `<figure class="pag-previa">
+        <figcaption>${['A sua capa', 'O seu índice'][i] || 'Página ' + (i + 1)}</figcaption>
+        <a href="${img(i, p.v)}" target="_blank" rel="noopener"><img src="${img(i, p.v)}" alt="${['Capa', 'Índice'][i] || 'Página'} do seu planner" ${i ? 'loading="lazy"' : ''}></a></figure>`).join('')}</div>
+      ${blocoExemplos(p.exemplos || [])}
       ${p.observacao ? `<p class="observacao">${esc(p.observacao)}</p>` : ''}
       <h2 class="t2">O que vem dentro</h2>
       <ul class="lista-secoes">${(p.secoes || []).map((s, i) => `<li><span><span class="bolinha" style="background:${COR_SECAO[i % COR_SECAO.length]}"></span>${esc(s.rotulo)}</span>
@@ -389,11 +408,6 @@
         <button class="pl-btn pl-btn--primary" id="quero" type="button">${p.pago ? 'Ver meus arquivos' : `Quero o meu planner · ${preco('planner')}`}</button>
         <span class="nota">O PDF final é igualzinho a esta prévia.</span></div>`, 'previa');
     if (!previaVista) { previaVista = true; PL.evento('planner_previa_vista', {}, p.nicho); }
-    const car = $('carrossel');
-    car.addEventListener('scroll', () => {
-      const i = Math.round(car.scrollLeft / car.clientWidth);
-      $('pontos').querySelectorAll('span').forEach((s, j) => s.classList.toggle('on', j === i));
-    }, { passive: true });
     PL.quandoVisivel($('quero'), () => PL.evento('planner_preco_visto', {}, p.nicho));
     $('fontes').addEventListener('click', async (e) => {
       const b = e.target.closest('.fonte'); if (!b || b.getAttribute('aria-pressed') === 'true' || p.pago) return;

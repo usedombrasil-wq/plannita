@@ -86,6 +86,9 @@ class Receita(_M):
     paginas: List[Pagina] = Field(min_length=1, max_length=LIMITE_TIPOS)
     abas_laterais: Literal["meses", "nenhuma"] = "meses"
     observacoes_para_a_cliente: Optional[Texto(400)] = None
+    # exemplos preenchidos que a prévia mostra (qualidade 3); não muda o PDF
+    nichos_exemplo: List[Literal["estudante", "concurso", "mae_casa", "empreendedora", "financas", "bemestar", "leitura"]] = \
+        Field(default_factory=list, max_length=2)
     frases: List[Texto(60)] = Field(default_factory=list, max_length=12,
                                     description="frases curtas da semana, no tom dela (uma por semana, em rodízio)")
     extras: Extras = Field(default_factory=Extras, description="caderno e figurinhas (order bumps), no mesmo tema")

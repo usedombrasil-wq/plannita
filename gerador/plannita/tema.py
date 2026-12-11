@@ -643,7 +643,7 @@ def espacado(c, cx, y, texto, fonte, tam, cor, esp=2.2, alinha="center"):
     texto = texto.upper(); larg = c.stringWidth(texto, fonte, tam) + esp * (len(texto) - 1)
     x = cx - larg / 2 if alinha == "center" else (cx - larg if alinha == "right" else cx)
     to = c.beginText(); to.setTextOrigin(x, y); to.setFont(fonte, tam); to.setCharSpace(esp); to.setFillColor(cor)
-    to.textOut(texto); c.drawText(to)      # um texto só (com espaçamento): copiar e buscar no PDF funcionam
+    to.textOut(texto); to.setCharSpace(0); c.drawText(to)   # Tc vale até ser zerado: zera no fim      # um texto só (com espaçamento): copiar e buscar no PDF funcionam
     return larg
 
 

@@ -192,3 +192,14 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
 .vazio { text-align: center; color: var(--ink-muted); padding: 24px 0; }
 
 @media (min-width: 700px) { .tela { padding-top: 32px; } }
+
+/* prévia (qualidade 3): a capa e o índice dela num iPad, depois os exemplos preenchidos; no celular, uma imagem por linha */
+.previa-dela, .exemplos { display: grid; gap: 18px; margin: 8px 0 18px; }
+.exemplos { grid-template-columns: 1fr 1fr; }
+.pag-previa { margin: 0; }
+.pag-previa figcaption { font-family: var(--font-display, inherit); font-size: 17px; line-height: 24px; font-weight: 600; margin: 0 0 6px; }
+.pag-previa figcaption span { font-weight: 400; font-size: 14px; color: var(--text-muted, #6b6b6b); }
+.pag-previa img { width: 100%; height: auto; display: block; border-radius: 12px; }
+.exemplos .pag-previa img { box-shadow: var(--shadow-lift); background: var(--surface); }
+.etiqueta-exemplo { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: var(--brand-tint); font-size: 14px; line-height: 20px; }
+@media (max-width: 640px) { .exemplos { grid-template-columns: 1fr; } }

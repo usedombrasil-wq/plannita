@@ -245,6 +245,58 @@ def _pdf_soltas(figs, margem=10):
     c.save(); return buf.getvalue()
 
 
+def contorno_branco(img, escala=4, pt=3.5):
+    """recorte de figurinha: contorno branco uniforme (pt pontos) em volta de tudo que não é transparente"""
+    from PIL import Image, ImageFilter
+    raio = max(2, int(round(pt * escala)))
+    img = img.convert("RGBA"); pad = raio + 2
+    base = Image.new("RGBA", (img.width + 2 * pad, img.height + 2 * pad), (0, 0, 0, 0)); base.paste(img, (pad, pad))
+    # a arte é o que tem cor (o branco antigo do desenho não conta), pra o contorno sair redondo e igual em volta
+    r_, g_, b_, a_ = base.split()
+    from PIL import ImageChops
+    claro = ImageChops.darker(ImageChops.darker(r_, g_), b_).point(lambda v: 255 if v > 238 else 0)
+    arte = ImageChops.subtract(a_.point(lambda v: 255 if v > 24 else 0), claro)
+    if not arte.getbbox(): arte = a_.point(lambda v: 255 if v > 24 else 0)   # figurinha toda branca: usa o desenho
+    k = 2 * raio + 1
+    borda = arte.filter(ImageFilter.MaxFilter(k)).filter(ImageFilter.GaussianBlur(0.8))
+    branco = Image.new("RGBA", base.size, (255, 255, 255, 255)); branco.putalpha(borda)
+    out = Image.alpha_composite(branco, base)
+    out.putalpha(ImageChops.multiply(out.getchannel("A"), borda.point(lambda v: 255 if v > 0 else 0)))
+    return out
+
+
+def guia_goodnotes(t, f=None):
+    """PDF de 1 página: como importar as figurinhas no app (3 passos)"""
+    from reportlab.pdfgen import canvas
+    from .base import caixa
+    w, h = 834, 1194
+    buf = io.BytesIO(); c = canvas.Canvas(buf, pagesize=(w, h)); c.setTitle("Como usar suas figurinhas · Plannita")
+    c.setFillColor(t.papel); c.rect(0, 0, w, h, fill=1, stroke=0)
+    txt(c, 70, h - 120, "Como usar suas figurinhas", t.f_titulo, 34, t.tinta)
+    txt(c, 70, h - 154, "3 passos, uma vez só. Depois é só arrastar pra página.", t.f_texto, 15, t.suave)
+    passos = [
+        ("Salve os arquivos", ["Abra o ZIP no iPad (toque nele no app Arquivos) ou no tablet.",
+                               "A pasta figurinhas tem um PNG por figurinha, com fundo transparente",
+                               "e contorno branco, como figurinha de papel."]),
+        ("Importe no GoodNotes", ["Abra o planner, toque no ícone de Elementos (a estrelinha) e em +.",
+                                  "Crie uma coleção, por exemplo \"Minhas figurinhas\".",
+                                  "Toque em Importar, escolha os PNGs da pasta figurinhas e confirme."]),
+        ("Use no planner", ["Com a ferramenta Elementos aberta, toque na figurinha e arraste pra página.",
+                            "Mude o tamanho pelos cantos. Ela fica salva na coleção para todos os meses.",
+                            "Outros apps: use \"inserir imagem\" ou o laço para colar da folha-de-figurinhas.pdf."]),
+    ]
+    y = h - 230
+    for k, (tit, linhas_) in enumerate(passos):
+        caixa(c, 70, y - 190, w - 140, 190, 16, stroke=t.linha_forte, lw=0.8)
+        c.setFillColor(t.destaque); c.circle(120, y - 50, 28, fill=1, stroke=0)
+        txt(c, 120, y - 61, str(k + 1), t.f_titulo, 30, t.tinta, "center")
+        txt(c, 170, y - 58, tit, t.f_titulo, 22, t.tinta)
+        for j, l in enumerate(linhas_): txt(c, 170, y - 98 - j * 24, l, t.f_texto, 13.5, t.tinta)
+        y -= 230
+    txt(c, w / 2, 70, "Plannita · figurinhas digitais pra uso pessoal", t.f_texto, 11, t.suave, "center")
+    c.save(); return buf.getvalue()
+
+
 def _pngs(pdf, figs, escala=4):
     import pypdfium2 as pdfium
     from .verificar import TRAVA_PDFIUM
@@ -255,6 +307,7 @@ def _pngs(pdf, figs, escala=4):
         doc.close()
     saida = []
     for i, (g, img) in enumerate(zip(figs, imgs)):
+        img = contorno_branco(img, escala)
         caixa_ = img.getchannel("A").getbbox()
         if caixa_: img = img.crop(caixa_)
         b = io.BytesIO(); img.save(b, "PNG", optimize=True); saida.append((f"{i + 1:02d}-{g.nome}.png", b.getvalue()))
@@ -293,5 +346,6 @@ def gerar_figurinhas(receita):
     with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as z:
         for nome, dado in pngs: z.writestr(f"figurinhas/{nome}", dado)
         z.writestr("folha-de-figurinhas.pdf", folha)
+        z.writestr("como-usar-no-goodnotes.pdf", guia_goodnotes(t))
     return zbuf.getvalue(), {"figurinhas": len(pngs), "folha_pdf": folha, "folha_paginas": pags,
                              "arquivo": nome_arquivo(rec, " figurinhas")[:-4] + ".zip", "segundos": round(time.time() - inicio, 2)}

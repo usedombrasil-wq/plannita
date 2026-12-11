@@ -217,6 +217,8 @@ def checar(bruto):
 # Seções "de assunto" só entram com motivo: o nicho marcado ou uma palavra do texto dela. As outras (calendário, mês,
 # semana, notas, tabela, checklist, hábitos, metas, rotina, contagem) servem a qualquer planner.
 # Palavras sem acento e comparadas pelo começo da palavra ("estud" pega estudo, estudar...).
+NEGOCIO_PALAVRAS = ("loja", "vend", "cliente", "negocio", "empreend", "pedido", "encomend", "produto", "brecho",
+                    "ateli", "marca propria", "revend", "confeit", "salao", "freela")
 MOTIVOS = {
     "controle_remedios": (("bemestar",), ("remedi", "medica", "comprimid", "tomar ", "vitamin", "suplement", "tratament", "saude")),
     "dividas": ((), ("sair do vermelho", "no vermelho", "nome sujo", "divid", "devo", "devendo", "deve ", "cartao", "emprestimo", "parcela", "estour", "quitar",
@@ -250,6 +252,13 @@ MOTIVOS = {
                                "flex", "pilates", "yoga", "ioga", "caminhad", "esporte", "natacao", "danca", "bike")),
     "escala_plantoes": ((), ("plant", "escala", "12x36", "24x48", "enferm", "hospital", "turno")),
     "leitura": (("bemestar",), ("livro", "ler", "leitura", "leio", "estante", "lendo")),
+    "leitura_biblioteca": (("bemestar",), ("livro", "ler", "leitura", "leio", "estante", "lendo", "biblioteca")),
+    "leitura_review": (("bemestar",), ("livro", "ler", "leitura", "leio", "estante", "lendo", "resenha", "review")),
+    "materias": (("concurso", "faculdade"), ("aula", "anota", "materia", "disciplina", "estud", "faculdade", "curso",
+                                             "escola", "semestre", "periodo", "colegio", "cursinho")),
+    "negocio": ((), NEGOCIO_PALAVRAS),
+    # trava de saúde: só se ela pedir com essas palavras; o bloco não tem metas nem orientação, só campos em branco
+    "controle_ciclo": ((), ("menstru", "tpm", "meu ciclo", "ciclo menstrual", "fluxo", "periodo fertil", "colica")),
     "ficha": (("pet",), ("pet", "cachorr", "cao", "caes", "gat", "foto", "sobre mim", "ficha", "bicho", "dog")),
     "roda_vida": (("bemestar",), ("equilibr", "area", "roda", "bem estar", "autocuidado", "cuidar de mim")),
     "diario": (("bemestar",), ("diario", "humor", "sent", "gratid", "grata", "desabaf", "emoc", "ansied", "como foi",
@@ -283,12 +292,21 @@ def checar_pedido(rec, texto, nichos, materias_citadas=(), motivos=()):
         p = pg.get("params") or {}
         if pg.get("bloco") == "edital": com_pagina += [m.get("nome", "") for m in p.get("materias") or []]
         if pg.get("bloco") == "cornell": com_pagina += list(p.get("materias") or []) + [pg.get("titulo") or ""]
+        if pg.get("bloco") == "materias": com_pagina += list(p.get("materias") or [])
     feitas = {_normal(m).strip() for m in com_pagina if m}
     for m in materias_citadas or ():
         mn = _normal(m).strip()
         if mn and not any(mn in f or f in mn for f in feitas if f):
-            problemas.append(f"materias_citadas: '{m}' não ganhou página própria; ponha no edital (concurso, vestibular, "
-                             "faculdade com prova) ou no cornell com params.materias (aulas de faculdade)")
+            problemas.append(f"materias_citadas: '{m}' não ganhou página própria; ponha no bloco materias (faculdade, escola) "
+                             "ou no edital (concurso, vestibular), uma linha por matéria, nunca juntas em 'Aulas'")
+    # 2b. faculdade/escola com matérias citadas: cada uma ganha a sua aba (bloco materias), não um caderno só
+    tem_mat = any(pg.get("bloco") in ("materias", "edital") for pg in paginas)
+    if len(materias_citadas or ()) >= 2 and not tem_mat:
+        problemas.append("paginas: ela citou as matérias pelo nome; use o bloco materias (cada matéria com aba, cor e páginas)")
+    # 2c. negócio citado vira seção completa (bloco negocio)
+    if _tem(tn, ("loja", "brecho", "ateli", "meu negocio", "minha marca", "empreend", "confeitaria", "salao", "vendo ", "revend")) \
+            and not any(pg.get("bloco") == "negocio" for pg in paginas):
+        problemas.append("paginas: ela citou um negócio; ponha o bloco negocio com o nome e o tipo dele (seção completa)")
     # 3. prova ou evento com mês no texto: a contagem leva a data ou o mês
     meses_txt = [i + 1 for i, m in enumerate(MESES_N) if f" {m} " in tn]
     for k, pg in enumerate(paginas):

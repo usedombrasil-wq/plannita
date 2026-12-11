@@ -25,6 +25,8 @@ from .checagem import DADOS, checar, checar_pedido, motivo_auto
 from .conversor import receita_padrao
 from .enfeites import CATALOGO, DA_CLIENTE, registrar_pedido
 from .planner import AUTOMATICOS
+
+NICHOS_EXEMPLO = ("estudante", "concurso", "mae_casa", "empreendedora", "financas", "bemestar", "leitura")
 from .tema import BASES, CAPAS_LIVRE, DESCRICAO_CAPAS, PRESETS, SITE
 
 log = logging.getLogger("plannita.ia")
@@ -118,8 +120,8 @@ def schema_ia():
         "fontes": _enum([""] + list(fontes.COMBINACOES), "combinação pronta de fontes; vazio usa fonte_titulo/fonte_texto ou as da base"),
         "enfeites": _lista(_enum(DA_CLIENTE), "0 a 3 enfeites do catálogo"),
         "enfeites_pedidos": _lista({"type": "string"}, "as coisas que a cliente pediu de enfeite, como ela escreveu (0 a 8)"),
-        "capa": _enum([""] + CAPAS_LIVRE, "composição da capa; 'ano', 'arcos' e 'editorial' valem em qualquer base (família A); "
-                      "as outras só na base livre; vazio escolhe sozinho"),
+        "capa": _enum([""] + CAPAS_LIVRE, "composição da capa; vazio = a capa padrão (aura: cor ou degradê com o ano "
+                      "gigante); 'cursiva' = o ano por extenso em letra cursiva"),
         "familia": _enum(["", "A", "B"], "A = limpo e editorial (creme, serifa, quase sem enfeite); B = fofo ilustrado; "
                          "vazio segue a estética"),
     })
@@ -137,6 +139,10 @@ def schema_ia():
         "capa": _obj({"titulo": _s("título da capa (até 40 letras)"), "subtitulo": _s("até 60 letras; vazio se não tiver")}),
         "materias_citadas": _lista({"type": "string"}, "matérias ou disciplinas que a cliente citou pelo nome, do jeito dela "
                                    "(vazio se não citou); cada uma precisa ganhar página própria"),
+        "mes_inicio": {"type": "integer", "description": "mês em que o planner começa (1 a 12) se ela disse no texto "
+                       "(ex.: 'a partir de março', 'semestre que começa em agosto'); 0 se ela não disse"},
+        "nichos_exemplo": _lista(_enum(list(NICHOS_EXEMPLO)), "1 ou 2 exemplos preenchidos mais parecidos com ela, "
+                                 "para a prévia (2 só se ela mistura assuntos, ex.: estudante + loja)"),
         "paginas": _lista(pagina, "as seções do planner, na ordem (sem capa e sem índice)"),
         "abas_laterais": _enum(["meses", "nenhuma"]),
         "observacoes_para_a_cliente": _s("1 ou 2 frases para a cliente (até 400 letras)"),
@@ -167,7 +173,10 @@ def para_ia(rec):
                for p in rec.get("paginas", []) if p.get("bloco") not in AUTOMATICOS]
     ex = rec.get("extras") or {}; cad = ex.get("caderno") or {}; fig = ex.get("figurinhas") or {}
     return {"tema": tema, "capa": {"titulo": rec["capa"]["titulo"], "subtitulo": rec["capa"].get("subtitulo") or ""},
-            "materias_citadas": list(rec.get("_materias_citadas") or []), "paginas": paginas, "abas_laterais": rec.get("abas_laterais", "meses"),
+            "materias_citadas": list(rec.get("_materias_citadas") or []),
+            "mes_inicio": rec.get("mes_inicio", 1) if rec.get("mes_inicio", 1) != 1 else 0,
+            "nichos_exemplo": list(rec.get("nichos_exemplo") or ["estudante"]),
+            "paginas": paginas, "abas_laterais": rec.get("abas_laterais", "meses"),
             "observacoes_para_a_cliente": rec.get("observacoes_para_a_cliente") or "",
             "frases": list(rec.get("frases") or []),
             "extras": {"caderno": {"materias": list(cad.get("materias") or []), "estilo": cad.get("estilo", "pautada"),
@@ -212,12 +221,21 @@ def da_ia(d, r, base_fixa=None):
         paginas.append(e)
     capa = d.get("capa") or {}
     ex = d.get("extras") or {}; cad = ex.get("caderno") or {}; fig = ex.get("figurinhas") or {}
-    rec = {"versao": 1, "pedido_id": r.pedido_id, "nome": r.nome or None, "ano": r.ano, "mes_inicio": r.mes_inicio,
+    mi = d.get("mes_inicio") or 0
+    mes_inicio = mi if isinstance(mi, int) and 1 <= mi <= 12 and r.mes_inicio == 1 else r.mes_inicio   # o texto dela vence o padrão
+    nex = [n for n in (d.get("nichos_exemplo") or []) if n in NICHOS_EXEMPLO][:2]
+    if not nex: problemas.append("nichos_exemplo: escolha 1 ou 2 exemplos da lista")
+    obs_n = (d.get("observacoes_para_a_cliente") or "").lower()
+    if re.search(r"ignor|\bpul(e|ar|a)\b|\brisc(a|ar|ue)\b", obs_n):
+        problemas.append("observacoes_para_a_cliente: não mande ela ignorar ou pular nada; o planner já começa no mês "
+                         "certo (campo mes_inicio) e só traz o que ela precisa")
+    rec = {"versao": 1, "pedido_id": r.pedido_id, "nome": r.nome or None, "ano": r.ano, "mes_inicio": mes_inicio,
            "semana_comeca": r.semana_comeca, "formato": r.formato, "tema": tema,
            "capa": {"titulo": (capa.get("titulo") or "").strip() or "Meu planner",
                     "subtitulo": (capa.get("subtitulo") or "").strip() or None},
            "paginas": paginas, "abas_laterais": d.get("abas_laterais") or "meses",
            "observacoes_para_a_cliente": (d.get("observacoes_para_a_cliente") or "").strip() or None,
+           "nichos_exemplo": nex,
            "frases": [_curto(f, 60) for f in d.get("frases") or [] if f.strip()][:12],
            "extras": {"caderno": {"materias": [_curto(m, 24) for m in cad.get("materias") or [] if m.strip()],
                                   "estilo": cad.get("estilo") or "pautada",
@@ -245,8 +263,22 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
   Não ponha seção que ela não pediu nem que o nicho dela não pede (dívidas para quem não falou de dívida, treino para
   quem não falou de exercício, edital para quem não estuda). Calendário, mês, semana, notas, metas, checklist, hábitos,
   rotina e contagem servem a qualquer planner.
-- Matérias: liste em `materias_citadas` toda matéria ou disciplina que ela citou pelo nome. Cada uma ganha página
-  própria: no edital (concurso, vestibular, prova com conteúdo) ou no cornell com params.materias (aulas da faculdade).
+- Tudo o que ela cita pelo nome vira página, aba e cor. Nunca junte coisas dela numa seção genérica ("Aulas",
+  "Estudos", "Trabalho").
+- Matérias: liste em `materias_citadas` toda matéria ou disciplina que ela citou pelo nome. Faculdade, escola ou
+  cursinho: bloco `materias` com TODAS elas em params.materias (cada uma ganha aba lateral, cor, anotações Cornell,
+  resumo e provas e trabalhos; aparecem também na semana e na rotina). Concurso ou vestibular: o edital, uma matéria
+  por linha. N matérias citadas = N abas.
+- Negócio (loja, ateliê, brechó, encomendas, serviço): bloco `negocio` com o nome que ela usa (sem marca de terceiros)
+  e o tipo; ele vira uma seção completa (loja de roupa: pedidos e envios, estoque e reposição, calendário de
+  postagens, metas de vendas, trocas e devoluções, ideias de looks). Deixe params.paginas vazio para o padrão do tipo.
+- Semana, dia, to-do e rotina: use `semana` (repetir "semanal") para quem tem rotina cheia, `diaria` para quem quer
+  o dia a dia em detalhe, `todo_blocos` (blocos com os assuntos DELA: Faculdade, Loja, Casa...), `rotina` (dias x
+  manhã/tarde/noite, com os compromissos dela nos lembretes), `reflexao_mensal` (repetir "mensal"),
+  `conquistas`, `quadro_visao`. Leitura: `leitura_biblioteca` e `leitura_review`. `controle_ciclo` só se ela pedir
+  controle do ciclo menstrual com essas palavras (passa pela trava de saúde: campos em branco).
+- Mês de início: se ela disser no texto quando quer começar (ou quando começa o semestre dela), ponha em
+  `mes_inicio`; o calendário já começa ali. Nunca peça para ela ignorar, pular ou riscar meses ou páginas.
 - Finanças: prefira os blocos próprios (entradas_saidas, gastos_dia, contas_pagar, metas_dinheiro, resumo_mes,
   calendario_pagamentos, orcamento_mes, dividas, desafio_economia) a uma tabela livre; eles já trazem "R$" no
   cabeçalho, valores à direita e linha de total. Desafio das 52 semanas: desafio_economia com casas 52 e valor_inicial.
@@ -277,7 +309,9 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
   enfeite) para quem pede algo clean, minimalista, elegante, bege, aesthetic, "estilo caderno de faculdade"; "B" (fofo
   ilustrado, cores e enfeites) para quem pede fofo, colorido, kawaii, divertido. Zen e Syllabus já são A; Visão vai para
   A se ela pedir algo clean. Na família A, use no máximo 1 enfeite.
-- Capa (campo tema.capa), escolhida pelo texto dela, nunca sempre a mesma:
+- Capa (campo tema.capa): deixe vazio na maioria das vezes (sai a capa padrão "aura": cor sólida ou degradê suave,
+  ano gigante em serifa fina, elástico lateral; laço na família B). "cursiva" (ano por extenso em letra cursiva) para
+  quem pede algo romântico ou delicado. As outras só se o pedido dela combinar muito:
   família A: "ano" (o ano gigante) quando é contagem até uma data marcada: prova, concurso, vestibular, residência,
   formatura, casamento; "arcos" quando o texto é afetivo ou de memórias: família, filhos, pet, viagens, fotos,
   diário; "editorial" (faixa larga com o título) para rotina, finanças e dívidas, trabalho, casa, minimalismo.
@@ -317,8 +351,14 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
   escola, cursinho ou faculdade. "Tarefas de casa" é só para quem fala de cuidar da casa.
 
 ## observacoes_para_a_cliente
-1 ou 2 frases, falando com ela ("Coloquei...", "Separei..."): o que você fez de especial e, se for o caso, o que não
-deu para fazer e o que entrou no lugar.
+1 ou 2 frases, falando com ela ("Coloquei...", "Separei..."), citando as coisas DELA pelo nome e pelo número (ex.:
+"suas 6 matérias têm aba e cor própria, e a loja ganhou uma seção só dela, com pedidos, estoque e postagens").
+Se for o caso, o que não deu para fazer e o que entrou no lugar. Nunca mande ela ignorar, pular ou apagar nada.
+
+## nichos_exemplo (a prévia mostra um planner preenchido de exemplo)
+Escolha 1 exemplo entre: estudante (faculdade ou escola), concurso, mae_casa (mãe, casa, família, pet), empreendedora
+(loja, negócio, vendas), financas, bemestar (rotina, autocuidado), leitura. Se ela mistura dois assuntos fortes
+(estudante + loja), escolha os 2.
 
 ## Extras (caderno e figurinhas, vendidos à parte no mesmo tema)
 - caderno.materias: as seções do caderno dela (matérias, disciplinas, projetos ou assuntos); estilo da folha.
@@ -339,7 +379,7 @@ EXEMPLOS = [
      {"nichos": ["concurso", "bemestar"], "nome": "Júlia", "ano": 2027, "estetica": DEIXA, "formato": "deitado",
       "texto": "Sou técnica de enfermagem, trabalho 12x36 e tô estudando pra residência. Queria controlar meus plantões, "
                "as matérias da prova e quanta água eu bebo. Amo girassol e tons de amarelo, nada muito rosa."},
-     {"edital_sugerido": {"Saúde coletiva": ["SUS: princípios e diretrizes", "Lei 8.080/90", "Lei 8.142/90",
+     {"nichos_exemplo": ["concurso"], "edital_sugerido": {"Saúde coletiva": ["SUS: princípios e diretrizes", "Lei 8.080/90", "Lei 8.142/90",
                                              "Atenção básica e ESF", "Vigilância epidemiológica", "Notificação compulsória",
                                              "Indicadores de saúde", "Programa Nacional de Imunizações", "Humanização (PNH)"],
                           "Urgência e emergência": ["Suporte básico de vida", "PCR e RCP", "Classificação de risco",
@@ -359,6 +399,7 @@ EXEMPLOS = [
       "texto": "Quero sair do vermelho e juntar 2 mil pra viajar. Gasto muito com delivery e assinaturas. Pago aluguel, "
                "faculdade e transporte. Gosto de coração e brilho."},
      {"obs": "Montei seu orçamento com as suas categorias e coloquei o desafio das 52 semanas pra viagem.",
+      "nichos_exemplo": ["financas"],
       "extras": {"caderno": {"materias": ["Orçamento", "Viagem", "Ideias de renda"], "estilo": "quadriculada",
                              "paginas_por_materia": 6},
                  "figurinhas": {"palavras": ["Pago", "Guardei", "Sem delivery", "Dia de contas", "Viagem"],
@@ -368,6 +409,7 @@ EXEMPLOS = [
       "texto": "Meu cachorro se chama Paçoca, é um vira-lata de 3 anos. Quero lembrar das vacinas, vermífugo, banho e "
                "passeios. Ama ossinho! Quero patinhas no planner todo."},
      {"obs": "O Paçoca ganhou ficha com espaço pra colar a foto dele e patinhas em todas as páginas.",
+      "nichos_exemplo": ["mae_casa"],
       "extras": {"caderno": {"materias": ["Saúde do Paçoca", "Passeios", "Anotações"], "estilo": "pautada",
                              "paginas_por_materia": 6},
                  "figurinhas": {"palavras": ["Banho", "Vacina", "Vermífugo", "Passeio", "Petisco", "Tosa"],
@@ -405,6 +447,7 @@ def _receita_exemplo(arquivo, extra, resp=None):
     rec["observacoes_para_a_cliente"] = extra["obs"]; rec["extras"] = extra["extras"]
     for p in rec["paginas"]: p["_motivo"] = motivo_auto(p["bloco"], resp.get("texto"), resp.get("nichos")) or "base de todo planner"
     rec["_materias_citadas"] = extra.get("materias_citadas", [])
+    rec["nichos_exemplo"] = extra.get("nichos_exemplo", ["estudante"])
     return para_ia(rec)
 
 

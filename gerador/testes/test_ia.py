@@ -283,7 +283,39 @@ class TesteRegrasDoPedido(unittest.TestCase):
         from plannita.checagem import checar_pedido
         rec = {"paginas": [{"bloco": "cornell", "params": {"materias": ["Tipografia", "Fotografia"]}}]}
         pr = checar_pedido(rec, "aulas", ["faculdade"], ["Tipografia", "Fotografia", "História da Arte"])
-        self.assertEqual(len(pr), 1); self.assertIn("História da Arte", pr[0])
+        self.assertTrue(any("História da Arte" in p for p in pr))
+        self.assertTrue(any("bloco materias" in p for p in pr))    # qualidade 3: matéria citada ganha aba (bloco materias)
+
+    def test_pedido_da_ana_vira_materias_e_loja(self):
+        from plannita.checagem import checar_pedido
+        from plannita.planner import contar_paginas, montar
+        from plannita.receita import Receita
+        texto = ("Faço faculdade de biomedicina, estou indo pro terceiro período e quero organizar uma rotina de estudos não "
+                 "muito puxada. Tenho uma loja de roupa online e também gostaria de focar nela. Matérias do ano que vem: "
+                 "morfologia, biotecnologia, farmacologia, parasitologia, patologia, reprodução humana.")
+        mats = ["Morfologia", "Biotecnologia", "Farmacologia", "Parasitologia", "Patologia", "Reprodução humana"]
+        rec = {"paginas": [{"bloco": "cornell", "titulo": "Aulas", "quantidade": 18}]}
+        pr = checar_pedido(rec, texto, ["faculdade"], mats)
+        self.assertTrue(any("bloco materias" in p for p in pr)); self.assertTrue(any("bloco negocio" in p for p in pr))
+        rec = {"versao": 1, "nome": "Ana", "ano": 2027, "tema": {"base": "livre"}, "capa": {"titulo": "Biomedicina e loja"},
+               "paginas": [{"bloco": "mes", "repetir": "mensal"}, {"bloco": "materias", "params": {"materias": mats}},
+                           {"bloco": "negocio", "params": {"nome": "Minha loja", "tipo": "loja_roupas"}}]}
+        self.assertEqual(checar_pedido(rec, texto, ["faculdade"], mats), [])
+        P = montar(Receita.model_validate(rec))
+        abas = [s for s in P.secoes if s[0] in mats]
+        self.assertEqual(len(abas), 6)                          # N matérias = N abas, cada uma com a sua cor
+        self.assertEqual(len({P.cor_materia(m) for m in mats}), 6)
+        self.assertTrue(any("Pedidos" in s[0] or "Estoque" in s[0] for s in P.secoes))
+
+    def test_ia_nao_manda_ignorar(self):
+        from plannita import ia
+        r = ia.Respostas.model_validate({"nichos": ["faculdade"], "estetica": "deixa", "texto": "começo em março"})
+        d = {"tema": {"base": "livre"}, "capa": {"titulo": "Oi"}, "paginas": [{"bloco": "mes", "repetir": "mensal"}],
+             "mes_inicio": 3, "nichos_exemplo": ["estudante"],
+             "observacoes_para_a_cliente": "Começa em janeiro, é só ignorar janeiro e fevereiro."}
+        rec, problemas = ia.da_ia(d, r, None)
+        self.assertEqual(rec["mes_inicio"], 3); self.assertEqual(rec["nichos_exemplo"], ["estudante"])
+        self.assertTrue(any("ignorar" in p for p in problemas))
 
     def test_contagem_com_mes_citado(self):
         from plannita.checagem import checar_pedido

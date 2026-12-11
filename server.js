@@ -8,45 +8,26 @@ const meta = require('./lib/meta');
 const gerador = require('./lib/gerador');
 const PERGUNTAS = require('./content/perguntas.json');
 
+const eventos = require('./lib/eventos');
+const v2 = require('./lib/rotas-v2');
+const rotinas = require('./lib/rotinas');
+
 const app = express();
 app.set('trust proxy', 1); // Railway na frente: req.protocol vira https
 app.disable('x-powered-by');
-app.use(express.json({ limit: '32kb' }));
+// o webhook do Stripe precisa do corpo cru (assinatura): o JSON fica para as outras rotas
+const json = express.json({ limit: '32kb' });
+app.use((req, res, next) => (req.path === '/api/stripe/webhook' ? next() : json(req, res, next)));
 
 const PORT = Number(process.env.PORT || 4310);
 const AMBIENTE = process.env.AMBIENTE || 'teste';
 // Trava: checkout só liga com CHECKOUT_ATIVO=true (depois do texto da advogada + aval do Raul).
 const CHECKOUT_ATIVO = process.env.CHECKOUT_ATIVO === 'true';
 
-// Nomes exatos do plano do Bruno (Shared/planner-personalizado/metricas-v1.md, seção 2).
-// planner_email_ok, planner_checkout_iniciado e planner_pagou só o servidor grava.
-const EVENTOS_NAVEGADOR = new Set([
-  'planner_visita', 'planner_nicho_clique', 'planner_form_inicio', 'planner_pergunta', 'planner_form_fim',
-  'planner_previa_vista', 'planner_preco_visto', 'planner_quero_clique', 'planner_caderno_opcao',
-]);
-// Só estes dados entram num evento. Nunca resposta, nome ou e-mail.
-const PROPS = ['onde', 'etapa', 'total', 'pergunta_id', 'pulou', 'marcado', 'caderno', 'valor'];
-const NAVEGADORES = new Set(['instagram', 'facebook', 'outro']);
-const UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
-
-function limpo(v, max) { return String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max); }
-function utmDe(obj) {
-  const out = {};
-  for (const k of UTM) if (obj && obj[k]) out[k] = limpo(obj[k], 100);
-  return out;
-}
-function attrDe(a) { return { first: utmDe(a && a.first), last: utmDe(a && a.last) }; }
-function nichoDe(n) { return PERGUNTAS.nichos[n] ? n : null; }
-function gravarEvento(name, { visitor_id, nicho, attr, navegador, path: p, props } = {}) {
-  const pr = {};
-  for (const k of PROPS) if (props && props[k] !== undefined && props[k] !== '') pr[k] = limpo(props[k], 40);
-  store.add('events', {
-    name, visitor_id: visitante(visitor_id), nicho: nichoDe(nicho), attr: attrDe(attr),
-    navegador: NAVEGADORES.has(navegador) ? navegador : 'outro', path: limpo(p, 60), props: pr,
-  });
-}
+// Eventos: nomes fixos e propriedades numa lista branca (lib/eventos.js). Nunca resposta, nome ou e-mail.
+const { limpo, attrDe, visitante } = eventos;
+const gravarEvento = eventos.gravar;
 function urlDe(req, p) { return `${process.env.BASE_URL || `${req.protocol}://${req.get('host')}`}${String(p || '').startsWith('/') ? p : '/'}`; }
-function visitante(v) { return /^[a-f0-9-]{8,40}$/i.test(String(v || '')) ? v : null; }
 
 // Valida as respostas contra o arquivo de perguntas. Campo desconhecido é descartado.
 function validarRespostas(nicho, respostas) {
@@ -91,12 +72,12 @@ app.post('/api/respostas', (req, res) => {
   res.json({ id, respostas: r.respostas });
 });
 
-app.post('/api/lista', (req, res) => {
+app.post('/api/lista', async (req, res) => {
   const { email, nicho, consentimento, visitor_id, respostas_id, attr, navegador, eventId, fbp, fbc } = req.body || {};
   const e = limpo(email, 120).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return res.status(400).json({ erro: 'e-mail inválido' });
   if (consentimento !== true) return res.status(400).json({ erro: 'consentimento obrigatório' });
-  const ja = store.list('lista').some((x) => x.email === e);
+  const ja = (await store.listar('lista')).some((x) => x.email === e);
   if (!ja) {
     store.add('lista', {
       email: e,
@@ -114,7 +95,7 @@ app.post('/api/lista', (req, res) => {
 
 app.post('/api/events', (req, res) => {
   const b = req.body || {};
-  if (!EVENTOS_NAVEGADOR.has(b.name)) return res.status(400).json({ erro: 'evento desconhecido' });
+  if (!eventos.NOMES_NAVEGADOR.has(b.name)) return res.status(400).json({ erro: 'evento desconhecido' });
   gravarEvento(b.name, b);
   res.json({ ok: true });
 });
@@ -177,13 +158,20 @@ app.post('/api/checkout', async (req, res) => {
 });
 
 const pagina = (arq) => (req, res) => res.sendFile(path.join(__dirname, 'public', arq));
-app.get('/', pagina('index.html'));
-app.get('/comecar', pagina('comecar.html'));
-app.get('/previa', pagina('previa.html'));
-app.get('/checkout', pagina('checkout.html'));
+// v2: página de venda nova (textos em content/pagina-de-venda.json) e o fluxo em /montar.
+// As páginas da fase 1 (/comecar, /previa, /checkout) levam para o fluxo novo, mantendo nicho e utm.
+const paginaVenda = require('./lib/pagina-venda');
+app.get('/', (req, res) => res.type('html').send(paginaVenda.render()));
+const paraMontar = (req, res) => res.redirect(302, `/montar${req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : ''}`);
+app.get(['/comecar', '/previa', '/checkout', '/index.html'], paraMontar);
 app.get('/privacidade', pagina('privacidade.html'));
 app.get('/termos', pagina('termos.html'));
+app.get('/montar', pagina('montar.html'));
+app.get('/prontinho', pagina('prontinho.html'));
+app.get('/entrar', pagina('entrar.html'));
+app.get('/meus-planners', pagina('meus-planners.html'));
 app.get('/healthz', (req, res) => res.send('ok'));
+app.use(v2.router);
 // ---------------------------------------------------------------- admin: palavras pedidas sem enfeite
 // Desligada (404) enquanto ADMIN_SENHA não existir. Login: usuário qualquer, senha = ADMIN_SENHA (HTTP Basic).
 function senhaAdminOk(req) {
@@ -275,5 +263,6 @@ app.use(express.static(path.join(__dirname, 'public'), { maxAge: AMBIENTE === 't
 
 if (require.main === module) {
   app.listen(PORT, () => console.log(`plannita (${AMBIENTE}) em http://localhost:${PORT} · checkout ${CHECKOUT_ATIVO ? 'LIGADO' : 'desligado'}`));
+  rotinas.agendar(); // limpeza de 30 dias e "falta pagar", uma vez por dia
 }
 module.exports = { app, validarRespostas };

@@ -153,6 +153,16 @@ class TesteIA(unittest.TestCase):
         self.assertIn("treino", [p["bloco"] for p in s.receita["paginas"]])
         self.assertEqual(s.enfeites_registrados, [])   # registro de enfeite é só quando a receita nasce
 
+    def test_ajuste_pode_trazer_secao_que_o_texto_original_nao_citava(self):
+        # RESP não fala de livro; o ajuste "põe leitura" é o motivo da seção nova
+        anterior = ia.criar_receita(RESP, cliente=ClienteFalso(boa()))
+        novo = boa(); novo["paginas"].insert(3, {"bloco": "leitura", "titulo": "Leituras", "rotulo": "", "repetir": "",
+                                                 "quantidade": 1, "params_json": "{}", "motivo": "ela pediu no ajuste"})
+        s = ia.gerar_receita(RESP, receita_anterior=anterior, ajuste="põe uma página de controle de leitura dos livros",
+                             cliente=ClienteFalso(novo))
+        self.assertEqual(s.origem, "ajuste", s.problemas)
+        self.assertIn("leitura", [p["bloco"] for p in s.receita["paginas"]])
+
     def test_ajuste_que_falha_mantem_a_previa(self):
         anterior = ia.criar_receita(RESP, cliente=ClienteFalso(boa()))
         ruim = boa(); ruim["paginas"][0]["bloco"] = "horoscopo"

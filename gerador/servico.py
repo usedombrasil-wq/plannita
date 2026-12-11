@@ -3,6 +3,9 @@
 POST /gerar        {"receita": {...}, "produto": "planner"|"caderno"|"figurinhas", "previa": true, "registrar_enfeites": false}
                    -> 200 {arquivo, paginas, arquivo_base64, previa_png_base64: [...], info}
                    -> 422 {problemas: [...]}   (receita reprovada na checagem: frases em português)
+POST /receita      {"respostas": {...}, "receita_anterior": {...}?, "ajuste": "..."?, "desenhar_enfeites": true}
+                   -> {receita, origem, segundos, modelo, custo_usd, enfeites_ia: [...], custo_enfeites_usd, versao}
+                   (chama a IA; nunca falha: plano B. A chave ANTHROPIC_API_KEY fica só neste serviço)
 POST /checar       {"receita": {...}} -> {ok, problemas, avisos}
 POST /padrao       {"nicho", "estetica", "nome", "ano", "formato"} -> {receita}   (plano B)
 GET  /saude        -> {ok: true}
@@ -27,6 +30,7 @@ from plannita.planner import ErroReceita, gerar_planner
 from plannita.relatorio_enfeites import relatorio
 from plannita.verificar import links_quebrados, png_paginas
 
+VERSAO = (os.environ.get("RAILWAY_GIT_COMMIT_SHA") or os.environ.get("GERADOR_VERSAO") or "dev")[:12]
 app = FastAPI(title="Plannita · gerador", docs_url=None, redoc_url=None, openapi_url=None)
 
 
@@ -55,7 +59,26 @@ def _b64(b): return base64.b64encode(b).decode()
 
 
 @app.get("/saude")
-def saude(): return {"ok": True}
+def saude(): return {"ok": True, "versao": VERSAO}
+
+
+class PedidoReceita(BaseModel):
+    respostas: dict
+    receita_anterior: Optional[dict] = None
+    ajuste: Optional[str] = None
+    desenhar_enfeites: bool = True
+
+
+@app.post("/receita", dependencies=[Depends(_token)])
+def rota_receita(p: PedidoReceita):
+    from plannita.ia import gerar_receita
+    s = gerar_receita(p.respostas, p.receita_anterior, p.ajuste, desenhar_enfeites=p.desenhar_enfeites)
+    enf = [{k: x.get(k) for k in ("palavra", "aceito", "nome", "custo_usd", "segundos", "motivo", "reaproveitado")}
+           for x in s.enfeites_ia]
+    return {"receita": s.receita, "origem": s.origem, "segundos": s.segundos,
+            "modelo": s.chamadas[0].modelo if s.chamadas else None, "custo_usd": s.custo_usd,
+            "enfeites_ia": enf, "custo_enfeites_usd": round(sum(x.get("custo_usd") or 0 for x in enf), 6),
+            "n_problemas": len(s.problemas), "versao": VERSAO}
 
 
 @app.post("/checar", dependencies=[Depends(_token)])
@@ -87,7 +110,7 @@ def rota_gerar(p: PedidoGerar):
     previas = []
     if p.previa: previas = [_b64(x) for x in png_paginas(pdf, info.get("previa") or [0, 1, 2, 3] if p.produto == "planner" else [0, 1, 2, 3], 0.8)]
     return {"arquivo": info.get("arquivo"), "paginas": info.get("paginas") or info.get("folha_paginas"),
-            "arquivo_base64": _b64(dado), "previa_png_base64": previas, "info": info}
+            "arquivo_base64": _b64(dado), "previa_png_base64": previas, "info": info, "versao": VERSAO}
 
 
 class Decisao(BaseModel):

@@ -1,0 +1,405 @@
+// v2: pedido com prévia, limites, ajustes, fonte, teto de IA, compra em modo de teste, login por código, guarda de 30 dias,
+// eventos e webhook do Stripe. Usa o Postgres local de teste (DATABASE_URL_TESTE, padrão postgres://localhost/plannita_teste)
+// e um gerador falso (nenhuma chamada de IA). Sem Postgres, os testes são pulados.
+const { test, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert');
+const http = require('node:http');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plannita-v2-'));
+process.env.DATA_DIR = tmp;
+process.env.EMAILS_DIR = path.join(tmp, 'emails');
+process.env.DATABASE_URL = process.env.DATABASE_URL_TESTE || 'postgres://localhost/plannita_teste';
+process.env.PAGAMENTO_TESTE = 'true';
+process.env.AMBIENTE = 'teste';
+process.env.SEGREDO_SESSAO = 'segredo-dos-testes';
+process.env.STRIPE_WEBHOOK_SECRET = 'whsec_teste';
+process.env.ALERTAS_EMAIL = 'equipe@exemplo.com';
+process.env.IA_TETO_DIARIO_USD = '20';
+delete process.env.OPENAI_API_KEY;
+delete process.env.RESEND_API_KEY;
+delete process.env.CHECKOUT_ATIVO;
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const RECEITA = { versao: 1, nome: 'Ana', ano: 2027, formato: 'deitado', tema: { base: 'livre', enfeites_pedidos: ['girassol'] },
+  capa: { titulo: 'Rumo à posse' }, paginas: [{ bloco: 'calendario_ano' }], observacoes_para_a_cliente: 'Separei o edital.' };
+
+// ------------------------------------------------------------------ gerador falso
+const chamadas = [];
+let receitaAjuste = null;
+const gerador = http.createServer((req, res) => {
+  let corpo = '';
+  req.on('data', (c) => { corpo += c; });
+  req.on('end', () => {
+    const b = corpo ? JSON.parse(corpo) : {};
+    chamadas.push({ rota: req.url, corpo: b });
+    const json = (o) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(o)); };
+    if (req.url === '/receita') {
+      if (b.ajuste) return json({ receita: receitaAjuste || { ...b.receita_anterior, paginas: [...b.receita_anterior.paginas, { bloco: 'leitura' }] }, origem: 'ajuste', custo_usd: 0.05, custo_enfeites_usd: 0 });
+      return json({ receita: RECEITA, origem: 'ia', modelo: 'claude-sonnet-5-5', custo_usd: 0.07, custo_enfeites_usd: 0.02 });
+    }
+    if (req.url === '/padrao') return json({ receita: { ...RECEITA, capa: { titulo: 'Planner padrão' } } });
+    if (req.url === '/gerar') {
+      return json({ arquivo: `plannita-${b.produto}.${b.produto === 'figurinhas' ? 'zip' : 'pdf'}`, paginas: 12, arquivo_base64: Buffer.from(`%PDF ${b.produto}`).toString('base64'),
+        previa_png_base64: b.previa ? [PNG.toString('base64'), PNG.toString('base64')] : [], info: { secoes_detalhe: [{ rotulo: 'Ano', descricao: '', paginas: 1 }] }, versao: 'teste' });
+    }
+    res.statusCode = 404; res.end('{}');
+  });
+});
+
+let base; let srv; let db; let ok = false;
+const conta = (rota) => chamadas.filter((c) => c.rota === rota).length;
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function req(metodo, url, corpo, { chave, cookie, ip, cabecalhos = {} } = {}) {
+  const h = { 'Content-Type': 'application/json', ...cabecalhos };
+  if (chave) h['X-Pedido-Chave'] = chave;
+  if (cookie) h.Cookie = cookie;
+  if (ip) h['X-Forwarded-For'] = ip;
+  const r = await fetch(base + url, { method: metodo, headers: h, body: corpo === undefined ? undefined : (typeof corpo === 'string' ? corpo : JSON.stringify(corpo)), redirect: 'manual' });
+  const tipo = r.headers.get('content-type') || '';
+  return { status: r.status, h: r.headers, json: tipo.includes('json') ? await r.json() : null, bytes: tipo.includes('json') ? null : Buffer.from(await r.arrayBuffer()) };
+}
+
+const RESP = { nichos: ['concurso'], nome: 'Ana', ano: 2027, mes_inicio: 1, semana_comeca: 'segunda', aparelho: 'ipad', texto: 'Estudo pro INSS. Amo girassol.' };
+let ipSeq = 1;
+async function novoPedido(email = 'ana@exemplo.com', extra = {}) {
+  const ip = `10.0.0.${ipSeq++}`;
+  const r = await req('POST', '/api/pedido', { email, aceite: true, respostas: RESP, ...extra }, { ip });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  return { ...r.json, ip };
+}
+async function ate(id, chave, cond, max = 80) {
+  for (let i = 0; i < max; i++) {
+    const r = await req('GET', `/api/pedido/${id}`, undefined, { chave });
+    if (cond(r.json)) return r.json;
+    await espera(50);
+  }
+  throw new Error('demorou');
+}
+async function comPrevia(email, opcoes = {}) {
+  const p = await novoPedido(email);
+  const g = await req('POST', `/api/pedido/${p.id}/gerar`, { estetica: 'Zen', formato: 'em_pe', fonte: opcoes.fonte || null }, { chave: p.chave, ip: p.ip });
+  assert.equal(g.status, 200, JSON.stringify(g.json));
+  await ate(p.id, p.chave, (x) => x.status === 'previa');
+  return p;
+}
+const emails = () => (fs.existsSync(process.env.EMAILS_DIR) ? fs.readdirSync(process.env.EMAILS_DIR).filter((f) => f.endsWith('.json'))
+  .map((f) => JSON.parse(fs.readFileSync(path.join(process.env.EMAILS_DIR, f), 'utf8'))) : []);
+
+before(async () => {
+  await new Promise((r) => gerador.listen(0, r));
+  process.env.GERADOR_URL = `http://127.0.0.1:${gerador.address().port}`;
+  db = require('../lib/db');
+  try {
+    await db.q('select 1');
+    await require('../scripts/migrar').migrar(process.env.DATABASE_URL);
+    ok = true;
+  } catch (e) { ok = false; }
+  const { app } = require('../server');
+  srv = app.listen(0);
+  base = `http://127.0.0.1:${srv.address().port}`;
+});
+
+beforeEach(async () => {
+  if (!ok) return;
+  chamadas.length = 0; receitaAjuste = null;
+  await db.q(`truncate contas, codigos_login, sessoes, pedidos, previa_imagens, gasto_ia, alertas_teto, eventos, registros, rotinas,
+    stripe_eventos restart identity cascade`);
+  fs.rmSync(process.env.EMAILS_DIR, { recursive: true, force: true });
+});
+
+after(async () => { srv && srv.close(); gerador.close(); if (db) await db.fechar(); });
+
+const t2 = (nome, fn) => test(nome, async (t) => { if (!ok) return t.skip('sem Postgres local de teste'); await fn(t); });
+
+// ------------------------------------------------------------------ pedido e prévia
+t2('pedido: e-mail e caixa da Política obrigatórios; respostas validadas', async () => {
+  assert.equal((await req('POST', '/api/pedido', { email: 'ana@exemplo.com', respostas: RESP })).status, 400);
+  assert.equal((await req('POST', '/api/pedido', { email: 'ana@', aceite: true, respostas: RESP })).status, 400);
+  assert.equal((await req('POST', '/api/pedido', { email: 'ana@exemplo.com', aceite: true, respostas: { nichos: ['xyz'] } })).status, 400);
+  const p = await novoPedido('Ana@Exemplo.com', { lista: true });
+  const c = await db.um('select email, lista from contas');
+  assert.deepEqual(c, { email: 'ana@exemplo.com', lista: true });
+  assert.ok(p.chave.length > 30);
+  assert.ok(!(await db.um('select chave_hash from pedidos')).chave_hash.includes(p.chave)); // só o hash fica no banco
+});
+
+t2('prévia: IA no gerador, imagens só com a chave do aparelho, sem respostas nem e-mail na resposta', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  assert.equal(conta('/receita'), 1);
+  const r = await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave });
+  assert.equal(r.json.titulo, 'Rumo à posse'); assert.equal(r.json.n_imagens, 2); assert.equal(r.json.ajustes_restantes, 3);
+  assert.equal(r.json.formato, 'em_pe'); assert.deepEqual(r.json.secoes, [{ rotulo: 'Ano', paginas: 1 }]);
+  assert.ok(!JSON.stringify(r.json).includes('ana@exemplo.com')); assert.ok(!JSON.stringify(r.json).includes('INSS. Amo'));
+  assert.equal((await req('GET', `/api/pedido/${p.id}`)).status, 404);
+  assert.equal((await req('GET', `/api/pedido/${p.id}`, undefined, { chave: 'outra' })).status, 404);
+  const img = await req('GET', `/api/pedido/${p.id}/previa/0.png?chave=${encodeURIComponent(p.chave)}`);
+  assert.equal(img.status, 200); assert.deepEqual(img.bytes, PNG);
+  // gasto registrado (receita + enfeites) e evento do servidor, sem texto da cliente
+  assert.equal((await db.um('select round(sum(custo_usd)::numeric, 2) as t from gasto_ia')).t, 0.09);
+  const ev = await db.um("select nicho, dados from eventos where nome = 'planner_previa_gerada'");
+  assert.equal(ev.nicho, 'concurso'); assert.equal(ev.dados.props.modelo, 'claude-sonnet-5-5'); assert.equal(ev.dados.props.estetica, 'Zen');
+  // miniaturas do caderno e das figurinhas ficam prontas para a tela de finalizar
+  await espera(150);
+  assert.equal((await db.um('select count(*)::int as n from previa_imagens where pedido_id = $1 and ordem >= 100', [p.id])).n, 2);
+  // prévia pronta não é gerada de novo (para mudar: ajuste)
+  assert.equal((await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave })).status, 409);
+});
+
+t2('limite: até 3 prévias por e-mail por dia', async () => {
+  for (let i = 0; i < 3; i++) await comPrevia('bia@exemplo.com');
+  const p = await novoPedido('bia@exemplo.com');
+  const g = await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: p.ip });
+  assert.equal(g.status, 429); assert.match(g.json.erro, /3 prévias hoje/);
+  assert.equal((await db.um("select dados from eventos where nome = 'planner_limite_pessoa'")).dados.props.tipo, 'previas_email');
+  await comPrevia('outra@exemplo.com'); // outro e-mail segue normal
+});
+
+t2('limite: prévias por IP', async () => {
+  for (let i = 0; i < 10; i++) {
+    const p = await novoPedido(`p${i}@exemplo.com`);
+    await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: '10.9.9.9' });
+    await ate(p.id, p.chave, (x) => x.status === 'previa');
+  }
+  const p = await novoPedido('p11@exemplo.com');
+  assert.equal((await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: '10.9.9.9' })).status, 429);
+});
+
+// ------------------------------------------------------------------ ajustes e fonte
+t2('ajustes: até 3; ajuste que não muda nada não conta; trocar a fonte não chama a IA nem conta', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  const f = await req('POST', `/api/pedido/${p.id}/fonte`, { fonte: 'elegante' }, { chave: p.chave });
+  assert.equal(f.status, 200);
+  let x = await ate(p.id, p.chave, (y) => y.status === 'previa' && y.fonte === 'elegante');
+  assert.equal(x.ajustes_restantes, 3); assert.equal(conta('/receita'), 1);
+  assert.equal(chamadas.filter((c) => c.rota === '/gerar').pop().corpo.receita.tema.fontes, 'elegante');
+  // ajuste sem mudança: não desconta
+  receitaAjuste = { ...RECEITA, observacoes_para_a_cliente: 'Não deu para colocar isso.' };
+  await req('POST', `/api/pedido/${p.id}/ajuste`, { texto: 'põe horóscopo' }, { chave: p.chave });
+  x = await ate(p.id, p.chave, (y) => y.status === 'previa' && /não foi descontado/.test(y.erro || ''));
+  assert.equal(x.ajustes_restantes, 3);
+  receitaAjuste = null;
+  for (let i = 0; i < 3; i++) {
+    assert.equal((await req('POST', `/api/pedido/${p.id}/ajuste`, { texto: `põe leitura ${i}` }, { chave: p.chave })).status, 200);
+    x = await ate(p.id, p.chave, (y) => y.status === 'previa' && y.ajustes_restantes === 2 - i);
+  }
+  assert.equal(chamadas.filter((c) => c.rota === '/gerar').pop().corpo.receita.tema.fontes, 'elegante'); // a fonte escolhida continua
+  const r = await req('POST', `/api/pedido/${p.id}/ajuste`, { texto: 'mais uma' }, { chave: p.chave });
+  assert.equal(r.status, 429);
+  assert.equal(await db.um("select count(*)::int as n from eventos where nome = 'planner_ajuste_pedido'").then((y) => y.n), 3);
+});
+
+// ------------------------------------------------------------------ teto de IA
+t2('teto: alertas em 50/80/100% uma vez por dia; no teto a prévia sai do planner padrão e a voz desliga', async () => {
+  const teto = require('../lib/teto');
+  await teto.registrar('anthropic', 'receita', 10.5);
+  await teto.registrar('openai', 'voz', 6);
+  await teto.registrar('anthropic', 'enfeite', 0.1);
+  let al = (await db.q('select nivel from alertas_teto order by nivel')).map((a) => a.nivel);
+  assert.deepEqual(al, [50, 80]);
+  await teto.registrar('anthropic', 'receita', 4);
+  al = (await db.q('select nivel from alertas_teto order by nivel')).map((a) => a.nivel);
+  assert.deepEqual(al, [50, 80, 100]);
+  await espera(100);
+  const alertas = emails().filter((e) => e.modelo === 'alerta-teto');
+  assert.equal(alertas.length, 3); assert.ok(alertas.every((e) => /alertas@/.test(e.de) && e.para === 'equipe@exemplo.com'));
+  assert.equal((await db.um("select dados from eventos where nome = 'planner_teto_ia'")).dados.interno, true);
+
+  const p = await comPrevia('ana@exemplo.com');
+  assert.equal(conta('/receita'), 0); assert.equal(conta('/padrao'), 1);
+  assert.equal((await db.um('select origem from pedidos')).origem, 'plano_b');
+  assert.equal((await db.um("select dados from eventos where nome = 'planner_plano_b'")).dados.props.motivo, 'teto');
+  assert.equal((await req('POST', `/api/pedido/${p.id}/ajuste`, { texto: 'põe treino' }, { chave: p.chave })).status, 503);
+  process.env.OPENAI_API_KEY = 'falsa';
+  const v = await req('POST', '/api/voz', 'x', { cabecalhos: { 'Content-Type': 'audio/webm' } });
+  delete process.env.OPENAI_API_KEY;
+  assert.equal(v.status, 503);
+  assert.equal((await req('GET', '/api/v2/config')).json.voz, false);
+});
+
+t2('teto: o dia vira à meia-noite de Brasília', async () => {
+  const { hojeBR } = require('../lib/datas');
+  assert.equal(hojeBR(new Date('2026-12-11T02:59:00Z')), '2026-12-10'); // 23h59 em Brasília
+  assert.equal(hojeBR(new Date('2026-12-11T03:00:00Z')), '2026-12-11'); // meia-noite em Brasília
+});
+
+// ------------------------------------------------------------------ compra e download
+t2('compra: aceite obrigatório, extras nunca marcados, modo de teste aprova; PDF só depois de pago; e-mail de entrega', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  assert.equal((await req('GET', `/api/pedido/${p.id}/baixar/planner`, undefined, { chave: p.chave })).status, 403);
+  assert.equal((await req('POST', `/api/pedido/${p.id}/comprar`, {}, { chave: p.chave })).status, 400);
+  const c = await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true, figurinhas: true }, { chave: p.chave });
+  assert.equal(c.status, 200); assert.equal(c.json.teste, true);
+  const ped = await db.um('select status, caderno, figurinhas from pedidos');
+  assert.deepEqual(ped, { status: 'pago', caderno: false, figurinhas: true });
+  const pdf = await req('GET', `/api/pedido/${p.id}/baixar/planner`, undefined, { chave: p.chave });
+  assert.equal(pdf.status, 200); assert.match(pdf.h.get('content-disposition'), /attachment/); assert.equal(pdf.bytes.toString(), '%PDF planner');
+  assert.equal((await req('GET', `/api/pedido/${p.id}/baixar/caderno`, undefined, { chave: p.chave })).status, 403);
+  assert.equal((await req('GET', `/api/pedido/${p.id}/baixar/figurinhas`, undefined, { chave: p.chave })).status, 200);
+  await espera(200);
+  const entrega = emails().find((e) => e.modelo === 'entrega');
+  assert.ok(entrega); assert.match(entrega.texto, /\/meus-planners/); assert.deepEqual(entrega.anexos, ['plannita-planner.pdf']);
+  const pagou = await db.um("select dados from eventos where nome = 'planner_pagou'");
+  assert.equal(pagou.dados.props.valor, '49.80');
+});
+
+t2('compra: com o checkout desligado e sem modo de teste, 403', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  process.env.PAGAMENTO_TESTE = 'false';
+  const r = await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true }, { chave: p.chave });
+  process.env.PAGAMENTO_TESTE = 'true';
+  assert.equal(r.status, 403);
+  assert.equal((await db.um('select status from pedidos')).status, 'previa');
+});
+
+t2('webhook do Stripe: assinatura conferida, marca pago uma vez só', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  const ev = { id: 'evt_1', type: 'checkout.session.completed', data: { object: { payment_status: 'paid', metadata: { pedido_id: p.id, itens: 'planner,caderno' } } } };
+  const cru = JSON.stringify(ev);
+  const t = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac('sha256', 'whsec_teste').update(`${t}.${cru}`).digest('hex');
+  assert.equal((await req('POST', '/api/stripe/webhook', cru, { cabecalhos: { 'Stripe-Signature': `t=${t},v1=${'0'.repeat(64)}` } })).status, 400);
+  assert.equal((await req('POST', '/api/stripe/webhook', cru, { cabecalhos: { 'Stripe-Signature': `t=${t},v1=${sig}` } })).status, 200);
+  assert.equal((await req('POST', '/api/stripe/webhook', cru, { cabecalhos: { 'Stripe-Signature': `t=${t},v1=${sig}` } })).status, 200);
+  assert.deepEqual(await db.um('select status, caderno from pedidos'), { status: 'pago', caderno: true });
+  assert.equal((await db.um("select count(*)::int as n from eventos where nome = 'planner_pagou'")).n, 1);
+});
+
+// ------------------------------------------------------------------ login por código
+async function entrar(email, ip = '10.1.1.1') {
+  await req('POST', '/api/entrar', { email }, { ip });
+  const m = emails().filter((e) => e.modelo === 'codigo' && e.para === email).pop();
+  return m && /(\d{6})/.exec(m.assunto)[1];
+}
+
+t2('login: resposta igual com ou sem conta; só quem tem conta recebe o código', async () => {
+  await comPrevia('ana@exemplo.com');
+  const a = await req('POST', '/api/entrar', { email: 'ana@exemplo.com' });
+  const b = await req('POST', '/api/entrar', { email: 'ninguem@exemplo.com' });
+  assert.equal(a.status, 200); assert.equal(b.status, 200); assert.deepEqual(a.json, b.json);
+  assert.equal(emails().filter((e) => e.modelo === 'codigo').length, 1);
+  assert.ok(!(await db.um("select codigo_hash from codigos_login where email = 'ana@exemplo.com'")).codigo_hash.match(/^\d{6}$/));
+});
+
+t2('login: código errado conta tentativas; 5 erradas bloqueiam; certo entra uma vez só; cookie seguro de 30 dias', async () => {
+  await comPrevia('ana@exemplo.com');
+  const cod = await entrar('ana@exemplo.com');
+  const errado = cod === '000000' ? '111111' : '000000';
+  const r1 = await req('POST', '/api/entrar/codigo', { email: 'ana@exemplo.com', codigo: errado });
+  assert.equal(r1.status, 400); assert.equal(r1.json.restantes, 4); assert.match(r1.json.erro, /mais 4 tentativas/);
+  const ok1 = await req('POST', '/api/entrar/codigo', { email: 'ana@exemplo.com', codigo: cod });
+  assert.equal(ok1.status, 200);
+  const sc = ok1.h.get('set-cookie');
+  assert.match(sc, /plannita_sessao=/); assert.match(sc, /HttpOnly/); assert.match(sc, /SameSite=Lax/); assert.match(sc, /Max-Age=2592000/);
+  assert.equal((await req('POST', '/api/entrar/codigo', { email: 'ana@exemplo.com', codigo: cod })).status, 400); // uso único
+  const cookie = sc.split(';')[0];
+  const eu = await req('GET', '/api/eu', undefined, { cookie });
+  assert.equal(eu.status, 200); assert.equal(eu.json.planners.length, 1); assert.equal(eu.json.respostas.nome, 'Ana');
+  // a dona logada vê a prévia sem a chave do aparelho
+  assert.equal((await req('GET', `/api/pedido/${eu.json.planners[0].id}`, undefined, { cookie })).status, 200);
+  await req('POST', '/api/sair', {}, { cookie });
+  assert.equal((await req('GET', '/api/eu', undefined, { cookie })).status, 401);
+
+  const cod2 = await entrar('ana@exemplo.com', '10.1.1.2');
+  const errado2 = cod2 === '000000' ? '111111' : '000000';
+  for (let i = 0; i < 5; i++) await req('POST', '/api/entrar/codigo', { email: 'ana@exemplo.com', codigo: errado2 });
+  const bloqueado = await req('POST', '/api/entrar/codigo', { email: 'ana@exemplo.com', codigo: cod2 });
+  assert.equal(bloqueado.status, 400); assert.match(bloqueado.json.erro, /Pede um novo/);
+});
+
+t2('login: código vence em 10 minutos; limites por e-mail e por IP', async () => {
+  await comPrevia('ana@exemplo.com');
+  const cod = await entrar('ana@exemplo.com');
+  await db.q("update codigos_login set expira_em = now() - interval '1 second'");
+  assert.equal((await req('POST', '/api/entrar/codigo', { email: 'ana@exemplo.com', codigo: cod })).status, 400);
+  for (let i = 0; i < 4; i++) await req('POST', '/api/entrar', { email: 'ana@exemplo.com' }, { ip: `10.2.0.${i}` });
+  assert.equal(emails().filter((e) => e.modelo === 'codigo').length, 3); // 3 por 15 minutos
+  for (let i = 0; i < 10; i++) await req('POST', '/api/entrar', { email: `x${i}@exemplo.com` }, { ip: '10.3.3.3' });
+  assert.equal((await req('POST', '/api/entrar', { email: 'y@exemplo.com' }, { ip: '10.3.3.3' })).status, 429);
+});
+
+t2('Meus planners: compra de extra de um planner já pago e "montar outro" com a conta', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true }, { chave: p.chave });
+  const cod = await entrar('ana@exemplo.com');
+  const cookie = (await req('POST', '/api/entrar/codigo', { email: 'ana@exemplo.com', codigo: cod })).h.get('set-cookie').split(';')[0];
+  const c = await req('POST', `/api/pedido/${p.id}/comprar`, { caderno: true }, { cookie });
+  assert.equal(c.status, 200);
+  assert.equal((await db.um('select caderno from pedidos')).caderno, true);
+  assert.equal((await db.um("select dados from eventos where nome = 'planner_recompra'")).dados.props.tipo, 'caderno');
+  const n = await req('POST', '/api/eu/novo', { respostas: RESP }, { cookie });
+  assert.equal(n.status, 200);
+  assert.equal((await db.um('select count(distinct conta_id)::int as c, count(*)::int as n from pedidos')).n, 2);
+  assert.equal((await req('POST', '/api/eu/novo', { respostas: RESP })).status, 401);
+});
+
+// ------------------------------------------------------------------ guarda de dados
+t2('rotina diária: apaga prévias não compradas com mais de 30 dias (com imagens), mantém as pagas; roda uma vez por dia', async () => {
+  const velha = await comPrevia('ana@exemplo.com');
+  const paga = await comPrevia('bia@exemplo.com');
+  await req('POST', `/api/pedido/${paga.id}/comprar`, { aceite: true }, { chave: paga.chave });
+  const nova = await comPrevia('cris@exemplo.com');
+  await db.q("update pedidos set criado_em = now() - interval '31 days' where id = any($1)", [[velha.id, paga.id]]);
+  await db.q("insert into codigos_login (email, codigo_hash, expira_em, criado_em) values ('a@b.com', '-', now(), now() - interval '3 days')");
+  const rotinas = require('../lib/rotinas');
+  const r = await rotinas.diaria();
+  assert.equal(r.previas, 1); assert.equal(r.codigos, 1);
+  const ids = (await db.q('select id from pedidos')).map((x) => x.id).sort();
+  assert.deepEqual(ids, [paga.id, nova.id].sort());
+  assert.equal((await db.um('select count(*)::int as n from previa_imagens where pedido_id = $1', [velha.id])).n, 0);
+  assert.equal(await rotinas.diaria(), null); // já rodou hoje
+});
+
+t2('lembrete "falta pagar": 1 dia depois da prévia, uma vez, só para quem aceitou a lista', async () => {
+  const sim = await novoPedido('sim@exemplo.com', { lista: true });
+  const nao = await novoPedido('nao@exemplo.com');
+  for (const p of [sim, nao]) {
+    await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: p.ip });
+    await ate(p.id, p.chave, (x) => x.status === 'previa');
+  }
+  await db.q("update pedidos set gerado_em = now() - interval '25 hours'");
+  const rotinas = require('../lib/rotinas');
+  assert.equal(await rotinas.lembrarQuemNaoPagou('http://site'), 1);
+  assert.equal(await rotinas.lembrarQuemNaoPagou('http://site'), 0);
+  const m = emails().filter((e) => e.modelo === 'falta-pagar');
+  assert.deepEqual(m.map((e) => e.para), ['sim@exemplo.com']);
+});
+
+// ------------------------------------------------------------------ eventos, páginas e voz
+t2('eventos v2: lista branca de propriedades; nunca e-mail, nome ou texto', async () => {
+  const eventos = require('../lib/eventos');
+  eventos.gravar('planner_ajuste_pedido', { nicho: 'pet', props: { n_ajuste: 2, email: 'a@b.com', nome: 'Ana', texto: 'meu gato', valor: 9 } });
+  await espera(50);
+  const ev = await db.um("select dados from eventos where nome = 'planner_ajuste_pedido'");
+  assert.deepEqual(ev.dados.props, { n_ajuste: '2' });
+  assert.equal((await req('POST', '/api/events', { name: 'planner_figurinhas_marcado', props: { tipo: 'sim' } })).status, 200);
+  assert.equal((await req('POST', '/api/events', { name: 'planner_previa_gerada' })).status, 400); // só o servidor grava
+  const p = await comPrevia('ana@exemplo.com');
+  void p;
+  const tudo = JSON.stringify(await db.q('select * from eventos'));
+  assert.ok(!tudo.includes('ana@exemplo.com')); assert.ok(!tudo.includes('Amo girassol'));
+});
+
+t2('página de venda: textos do arquivo, preço de lib/precos.js, sem colchetes; fluxo antigo leva ao novo', async () => {
+  const h = (await req('GET', '/')).bytes.toString();
+  assert.match(h, /Um planner que só existe pra você/); assert.match(h, /R\$ 29,90/);
+  assert.ok(!/\[[^\]]*\]/.test(h.replace(/<script[\s\S]*?<\/script>/g, '')));
+  const r = await req('GET', '/comecar?nicho=pet&utm_source=meta');
+  assert.equal(r.status, 302); assert.equal(r.h.get('location'), '/montar?nicho=pet&utm_source=meta');
+  for (const pg of ['/montar', '/prontinho', '/entrar', '/meus-planners']) {
+    const x = (await req('GET', pg)).bytes.toString();
+    assert.ok(!/\[[^\]]*\]/.test(x.replace(/<script[\s\S]*?<\/script>/g, '')), pg);
+  }
+  assert.equal(require('../lib/precos').figurinhas.centavos, 1990);
+});
+
+t2('voz: sem chave da OpenAI fica desligada; formato estranho recusado; nada de áudio salvo', async () => {
+  assert.equal((await req('POST', '/api/voz', 'x', { cabecalhos: { 'Content-Type': 'audio/webm' } })).status, 503);
+  const voz = require('../lib/voz');
+  await assert.rejects(voz.transcrever(Buffer.from('x'), 'video/mp4'), /formato/);
+  assert.equal((await db.um('select count(*)::int as n from registros')).n, 0);
+});

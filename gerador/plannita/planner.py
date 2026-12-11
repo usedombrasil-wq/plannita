@@ -133,7 +133,9 @@ def gerar_planner(receita):
     return buf.getvalue(), {
         "paginas": paginas, "arquivo": nome_arquivo(rec), "segundos": round(time.time() - inicio, 2),
         "formato": rec.formato, "tema": P.t.resumo(), "ajustes": P.t.ajustes, "pedido_id": rec.pedido_id or "",
-        "secoes": [s[0] for s in P.secoes], "avisos": res.avisos, "previa": paginas_previa(P)}
+        "secoes": [s[0] for s in P.secoes], "avisos": res.avisos, "previa": paginas_previa(P),
+        "secoes_detalhe": [{"rotulo": s[0], "descricao": s[2] if len(s) > 2 else "", "paginas": s[3] if len(s) > 3 else 1}
+                           for s in P.secoes]}
 
 
 COMUNS = {"Ano", "Mês", "Semana", "Notas"}

@@ -1,0 +1,43 @@
+/* Página de venda (tela 1). */
+.venda { max-width: 560px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; font-family: var(--font-body); color: var(--ink); }
+.v-topo { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; }
+.v-topo img { width: 112px; height: auto; display: block; }
+.v-topo .pl-btn { width: auto; min-height: 44px; padding: 0 16px; }
+.v-hero { padding: 16px 20px 32px; display: flex; flex-direction: column; gap: 16px; }
+.v-selo { align-self: flex-start; background: var(--brand-tint); color: var(--brand-deep); font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 999px; }
+.v-hero h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 40px; line-height: 44px; }
+.v-hero p { margin: 0; font-size: 17px; line-height: 26px; color: var(--ink-muted); }
+.v-nota { font-size: 13px; color: var(--ink-muted); text-align: center; }
+.v-exemplos { padding: 0 20px 40px; display: flex; flex-direction: column; gap: 12px; }
+.v-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.v-ex { display: flex; flex-direction: column; gap: 8px; }
+.v-capa { position: relative; height: 220px; border-radius: 14px; box-shadow: var(--shadow-card); overflow: hidden; }
+.v-abas { position: absolute; right: 0; top: 18px; display: flex; flex-direction: column; gap: 4px; }
+.v-abas span { width: 12px; height: 26px; border-radius: 4px 0 0 4px; }
+.v-capa-txt { position: absolute; left: 12px; right: 20px; bottom: 22px; text-align: center; }
+.v-capa-txt div { font-family: var(--font-display); font-weight: 600; font-size: 16px; line-height: 20px; }
+.v-capa-txt small { font-size: 11px; }
+.v-pedido { font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.v-legenda { margin: 0; font-size: 14px; text-align: center; color: var(--ink-muted); }
+.v-como { background: var(--surface); padding: 40px 20px; display: flex; flex-direction: column; gap: 20px; }
+.venda h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 28px; line-height: 34px; }
+.v-passo { display: flex; gap: 14px; align-items: flex-start; }
+.v-passo > span { flex: none; width: 36px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 600; }
+.v-passo b { font-size: 16px; }
+.v-passo div div { font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.v-vem { padding: 40px 20px; display: flex; flex-direction: column; gap: 14px; }
+.v-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.v-chips span { padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.v-chips .v-chip-borda { background: var(--surface); border: 2px solid var(--border); padding: 6px 12px; }
+.v-vem p { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.v-preco { margin: 0 20px; padding: 28px 24px; background: var(--surface); border-radius: 24px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; }
+.v-rot { font-size: 14px; font-weight: 700; color: var(--ink-muted); }
+.v-valor { font-family: var(--font-display); font-weight: 600; font-size: 40px; }
+.v-rot2 { font-size: 14px; color: var(--ink-muted); }
+.v-duvidas { padding: 40px 20px; display: flex; flex-direction: column; gap: 16px; }
+.v-duvidas h2 { font-size: 24px; }
+.v-duvidas div div { font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.v-rodape { margin-top: auto; padding: 24px 20px; border-top: 1px solid var(--border); font-size: 12px; color: var(--ink-muted); display: flex; justify-content: space-between; }
+.v-rodape a { color: inherit; }
+@media (min-width: 700px) { .v-hero h1 { font-size: 48px; line-height: 54px; } }
+.v-arte { position: absolute; left: 50%; top: 36px; transform: translateX(-55%); }

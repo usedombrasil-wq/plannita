@@ -14,6 +14,12 @@ from .enfeites import REGISTRO, reconhecer
 
 
 def _ler(caminho):
+    from . import banco
+    if caminho is None and banco.ativo():
+        for l in banco.executar("select data, palavra, usado from palavras_sem_enfeite order by id", todos=True):
+            yield l["data"], l["palavra"], l["usado"] or "só cores"
+        return
+    caminho = caminho or REGISTRO
     if not os.path.exists(caminho): return
     with open(caminho, encoding="utf-8") as f:
         for linha in f:
@@ -37,7 +43,7 @@ def relatorio(caminho=None, dias=7, hoje=None):
     dias=None conta o registro inteiro. Palavras que entraram na biblioteca depois de registradas somem do relatório."""
     hoje = hoje or datetime.date.today()
     desde = hoje - datetime.timedelta(days=dias - 1) if dias else datetime.date.min
-    linhas = [(d, p, u) for d, p, u in _ler(caminho or REGISTRO) if desde <= d <= hoje and not reconhecer(p)]
+    linhas = [(d, p, u) for d, p, u in _ler(caminho) if desde <= d <= hoje and not reconhecer(p)]
     todas = {p for _, p, _ in linhas}
     cont, ultima, usado = collections.Counter(), {}, collections.defaultdict(collections.Counter)
     for d, p, u in linhas:

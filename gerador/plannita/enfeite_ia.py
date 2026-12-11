@@ -1,6 +1,8 @@
 """Experimento: enfeite desenhado pelo Claude na hora, quando a palavra pedida não existe na biblioteca.
 
-Desligado por padrão. Liga com ENFEITE_IA_ATIVO=1.
+Desligado por padrão. Liga com ENFEITE_IA_ATIVO=1 (no lançamento: ligado em produção).
+Antes de desenhar, a biblioteca é consultada por semelhança (enfeites.reconhecer: sinônimo, plural, diminutivo,
+palavra contida, erro de digitação); só desenha se nada servir.
 
 Fluxo de `desenhar_palavra(palavra, tema)`:
   1. já desenhada antes (aprovada ou pendente)? reaproveita, sem chamar a API;
@@ -12,13 +14,14 @@ Fluxo de `desenhar_palavra(palavra, tema)`:
      (nome "ia:<id>" em tema.enfeites); reprovado: quem chamou usa o mais parecido, como antes.
 Aprovado no admin (`aprovar`), vira parte fixa da biblioteca: a palavra passa a ser reconhecida para todo mundo.
 
-Guardado em ENFEITES_IA_DIR (padrão gerador/registros/enfeites_ia/), um JSON por enfeite. Nada da cliente é guardado:
+Guardado no Postgres (tabela enfeites_ia) quando existe DATABASE_URL; senão em ENFEITES_IA_DIR
+(padrão gerador/registros/enfeites_ia/), um JSON por enfeite (desenvolvimento e testes). Nada da cliente é guardado:
 só a palavra (curta, sem números, como no registro de faltantes), o desenho, as notas, o custo e o tempo.
 """
 import base64, datetime, hashlib, io, json, os, re, threading, time
 
-from . import svg_enfeite
-from .enfeites import CATALOGO, desenhar, palavra_registravel, _normal
+from . import banco, svg_enfeite
+from .enfeites import CATALOGO, _VAZIAS, _formas, desenhar, palavra_registravel, _normal
 
 ATIVO_VAR = "ENFEITE_IA_ATIVO"
 MODELO = os.environ.get("ENFEITE_IA_MODELO", "claude-sonnet-5-5")
@@ -41,14 +44,28 @@ def pasta(status=""):
     return p
 
 
-# ===================================================================== guarda (arquivos; vai para o Postgres na tarefa 3)
+# ===================================================================== guarda (Postgres; arquivos sem DATABASE_URL)
 def _id(palavra): return hashlib.sha1(_normal(palavra).encode()).hexdigest()[:10]
+
+
+_COLUNAS = "id, palavra, status, svg, modelo, nota, desenhos, png_base64, custo_usd, criado_em, decidido_em"
+
+
+def _do_banco(l):
+    if not l: return None
+    return {"id": l["id"], "palavra": l["palavra"], "status": l["status"], "svg": l["svg"], "modelo": l["modelo"],
+            "nota": l["nota"], "desenhos": l["desenhos"], "png_base64": l["png_base64"],
+            "custo_usd": float(l["custo_usd"] or 0),
+            "criado": l["criado_em"].isoformat(timespec="seconds") if l["criado_em"] else None,
+            "decidido": l["decidido_em"].isoformat(timespec="seconds") if l["decidido_em"] else None}
 
 
 def _caminho(status, id_): return os.path.join(pasta(status), f"{id_}.json")
 
 
 def ler(id_):
+    if banco.ativo():
+        return _do_banco(banco.executar(f"select {_COLUNAS} from enfeites_ia where id = %s", (id_,), um=True))
     for st in ("aprovados", "pendentes", "recusados"):
         p = _caminho(st, id_)
         if os.path.exists(p):
@@ -57,6 +74,9 @@ def ler(id_):
 
 
 def listar(status="pendentes"):
+    if banco.ativo():
+        return [_do_banco(l) for l in banco.executar(
+            f"select {_COLUNAS} from enfeites_ia where status = %s order by criado_em desc limit 500", (status,), todos=True)]
     out = []
     for nome in sorted(os.listdir(pasta(status))):
         if nome.endswith(".json"):
@@ -65,6 +85,17 @@ def listar(status="pendentes"):
 
 
 def _salvar(item):
+    if banco.ativo():
+        from psycopg.types.json import Jsonb
+        banco.executar(
+            "insert into enfeites_ia (id, palavra, status, svg, modelo, nota, desenhos, png_base64, custo_usd, decidido_em) "
+            "values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) on conflict (id) do update set status = excluded.status, "
+            "decidido_em = excluded.decidido_em",
+            (item["id"], item["palavra"], item["status"], item["svg"], Jsonb(item["modelo"]), Jsonb(item.get("nota")),
+             item.get("desenhos"), item.get("png_base64"), item.get("custo_usd"),
+             item.get("decidido")))
+        _carregar_aprovados.cache = None
+        return
     with _trava:
         for st in ("aprovados", "pendentes", "recusados"):
             p = _caminho(st, item["id"])
@@ -83,21 +114,43 @@ def decidir(id_, aprovar):
 
 
 def _carregar_aprovados():
-    if getattr(_carregar_aprovados, "cache", None) is None:
-        _carregar_aprovados.cache = {_normal(e["palavra"]): e["id"] for e in listar("aprovados")}
-    return _carregar_aprovados.cache
+    """palavra -> id dos aprovados. Guardado por 60 s (o admin pode aprovar em outro processo)."""
+    cache = getattr(_carregar_aprovados, "cache", None)
+    if cache is None or time.monotonic() - cache[0] > 60:
+        _carregar_aprovados.cache = cache = (time.monotonic(), {_normal(e["palavra"]): e["id"] for e in listar("aprovados")})
+    return cache[1]
+
+
+def _candidatas(palavra):
+    """a palavra, as formas dela e cada palavra de uma expressão ("capivara de chapéu" -> capivara)"""
+    p = _normal(palavra)
+    partes = [w for w in p.replace("-", " ").split() if w not in _VAZIAS and len(w) >= 3]
+    out = []
+    for w in [p] + partes: out += _formas(w)
+    return list(dict.fromkeys(out))
 
 
 def reconhecer_ia(palavra):
-    """palavra -> 'ia:<id>' se já existe um enfeite aprovado para ela (parte fixa da biblioteca)"""
-    id_ = _carregar_aprovados().get(_normal(palavra))
+    """palavra -> 'ia:<id>' se já existe um enfeite aprovado para ela (parte fixa da biblioteca), também por plural,
+    diminutivo ou palavra contida"""
+    aprovados = _carregar_aprovados()
+    id_ = next((aprovados[c] for c in _candidatas(palavra) if c in aprovados), None)
     return f"ia:{id_}" if id_ else None
 
 
+_MODELOS = {}
+
+
 def modelo_de(nome):
-    """'ia:<id>' -> modelo sanitizado (para desenhar) ou None"""
-    item = ler(nome.split(":", 1)[1]) if nome.startswith("ia:") else None
-    return item["modelo"] if item and item["status"] != "recusados" else None
+    """'ia:<id>' -> modelo sanitizado (para desenhar) ou None. Recusado no admin continua desenhando nas receitas que
+    já o usam (prévia = PDF final); só deixa de ser oferecido para pedidos novos."""
+    if not nome.startswith("ia:"): return None
+    id_ = nome.split(":", 1)[1]
+    if id_ not in _MODELOS:
+        item = ler(id_)
+        if not item: return None
+        _MODELOS[id_] = item["modelo"]
+    return _MODELOS[id_]
 
 
 # ===================================================================== imagens
@@ -241,7 +294,7 @@ def desenhar_palavra(palavra, tema, cliente=None, prazo=PRAZO, forcar=False):
         r["custo_usd"] += gasto; r["notas"].append(nota or {"erro": "nota ilegível"}); r["png"] = png
         if _aprovado(nota):
             item = {"id": id_, "palavra": _normal(palavra), "status": "pendentes", "svg": svg, "modelo": modelo,
-                    "nota": nota, "desenhos": r["desenhos"], "criado": datetime.datetime.now().isoformat(timespec="seconds"),
+                    "nota": nota, "desenhos": r["desenhos"], "custo_usd": round(r["custo_usd"], 4), "criado": datetime.datetime.now().isoformat(timespec="seconds"),
                     "png_base64": base64.b64encode(png_modelo(modelo, None, 240)).decode()}
             _salvar(item); r.update(aceito=True, nome=f"ia:{id_}", motivo="aceito")
             break
@@ -251,26 +304,105 @@ def desenhar_palavra(palavra, tema, cliente=None, prazo=PRAZO, forcar=False):
     return r
 
 
-def completar_receita(receita, cliente=None):
-    """Com o recurso ligado: para cada palavra pedida sem enfeite (até 2), tenta desenhar. Aceita entra na frente de
-    tema.enfeites (máx. 3). Devolve a lista de Resultados. Nunca falha: se não der, a receita fica como estava."""
+def palavras_faltando(pedidas):
+    """palavras pedidas que nem a biblioteca (por semelhança) nem os aprovados da IA cobrem: as que vale desenhar (até 2)"""
     from .enfeites import resolver
+    _, falta = resolver(pedidas or [])
+    out, vistas = [], set()
+    for w in falta:   # "capivara" e "capivaras" são uma palavra só
+        formas = set(_candidatas(w))
+        if formas & vistas or reconhecer_ia(w) or not palavra_registravel(w): continue
+        out.append(w); vistas |= formas
+    return out[:2]
+
+
+def _desenhar_seguro(w, tema, cliente):
+    try:
+        return desenhar_palavra(w, tema, cliente)
+    except Exception as e:  # nunca derruba o pedido
+        return Resultado(aceito=False, nome=None, palavra=w, motivo=f"erro: {type(e).__name__}", custo_usd=0.0)
+
+
+def _tema_parcial(texto):
+    """Do JSON da receita ainda chegando (streaming), o objeto "tema" assim que a lista enfeites_pedidos fecha.
+    O schema põe o tema primeiro e enfeites_pedidos perto do fim dele. None enquanto não deu para ler."""
+    m = re.search(r'"enfeites_pedidos"\s*:\s*\[', texto)
+    if not m: return None
+    dentro, esc = False, False
+    for i in range(m.end(), len(texto)):
+        ch = texto[i]
+        if esc: esc = False; continue
+        if ch == "\\": esc = True; continue
+        if ch == '"': dentro = not dentro; continue
+        if ch == "]" and not dentro:
+            try:
+                return (json.loads(texto[: i + 1] + "}}") or {}).get("tema")
+            except ValueError:
+                return None
+    return None
+
+
+class Antecipado:
+    """Desenha os enfeites que faltam ENQUANTO a receita ainda está sendo escrita (ia.gerar_receita chama ver_texto a
+    cada pedaço do streaming). Assim o tempo do desenho não se soma ao da receita. O prazo de cada palavra continua."""
+
+    def __init__(self, cliente=None, prazo=PRAZO):
+        self.cliente, self.prazo, self.futuros, self.t0, self._visto = cliente, prazo, {}, None, False
+
+    def ver_texto(self, texto):
+        if self._visto or not ativo(): return
+        tm = _tema_parcial(texto)
+        if tm is None: return
+        self._visto = True
+        self.comecar(tm.get("enfeites_pedidos") or [], tm)
+
+    def comecar(self, pedidas, tema_ia=None):
+        from concurrent.futures import ThreadPoolExecutor
+        from .tema import tema_da_receita
+        falta = palavras_faltando(pedidas)
+        if not falta: return
+        limpo = {k: v for k, v in (tema_ia or {}).items() if v not in ("", [], None) and k not in ("enfeites_pedidos", "enfeites")}
+        try:
+            tema = tema_da_receita(limpo or {"base": "plannita"})
+        except Exception:
+            tema = tema_da_receita({"base": "plannita"})
+        self.t0 = time.monotonic()
+        ex = ThreadPoolExecutor(max_workers=2, thread_name_prefix="enfeite")
+        for w in falta: self.futuros[w] = ex.submit(_desenhar_seguro, w, tema, self.cliente)
+        ex.shutdown(wait=False)
+
+    def resultados(self):
+        """espera o que começou, até o prazo. Palavra que passou do prazo fica de fora (o desenho termina sozinho e cai
+        na fila, para a próxima cliente)."""
+        from concurrent.futures import TimeoutError as Esgotado
+        out = {}
+        for w, f in self.futuros.items():
+            resto = max(0.1, self.prazo + 2 - (time.monotonic() - (self.t0 or time.monotonic())))
+            try:
+                out[w] = f.result(timeout=resto)
+            except Esgotado:
+                out[w] = Resultado(aceito=False, nome=None, palavra=w, motivo="passou do prazo", custo_usd=0.0)
+        return out
+
+
+def completar_receita(receita, cliente=None, antecipado=None):
+    """Com o recurso ligado: para cada palavra pedida sem enfeite (até 2), usa o desenho que já começou em paralelo
+    (antecipado) ou desenha agora. Aceito entra na frente de tema.enfeites (máx. 3). Devolve a lista de Resultados
+    (inclui o custo de tudo o que foi desenhado). Nunca falha: se não der, a receita fica como estava."""
     from .tema import tema_da_receita
     if not ativo(): return []
     tm = receita.setdefault("tema", {})
-    _, falta = resolver(tm.get("enfeites_pedidos") or [])
-    falta = [w for w in falta if not reconhecer_ia(w)][:2]
+    falta = palavras_faltando(tm.get("enfeites_pedidos") or [])
     novos = [reconhecer_ia(w) for w in (tm.get("enfeites_pedidos") or []) if reconhecer_ia(w)]
-    res = []
-    if falta:
-        tema = tema_da_receita(tm)
-        for w in falta:
-            try:
-                x = desenhar_palavra(w, tema, cliente)
-            except Exception as e:  # nunca derruba o pedido
-                x = Resultado(aceito=False, nome=None, palavra=w, motivo=f"erro: {type(e).__name__}")
-            res.append(x)
-            if x.get("aceito"): novos.append(x["nome"])
+    prontos = antecipado.resultados() if antecipado else {}
+    res = list(prontos.values())
+    tema = None
+    for w in falta:
+        x = prontos.get(w)
+        if x is None:
+            tema = tema or tema_da_receita(tm)
+            x = _desenhar_seguro(w, tema, cliente); res.append(x)
+        if x.get("aceito"): novos.append(x["nome"])
     if novos:
         tm["enfeites"] = list(dict.fromkeys(novos + list(tm.get("enfeites") or [])))[:3]
     return res

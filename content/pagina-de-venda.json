@@ -1,0 +1,41 @@
+{
+  "_leia": "Textos da página de venda (/). O Theo edita só os textos. O preço vem de lib/precos.js: escreva {{preco_planner}} onde ele deve aparecer. Sem colchetes e sem prazo de entrega em horas. arte: girassol ou estrela (ou deixe vazio).",
+  "titulo_aba": "Plannita · Um planner que só existe pra você",
+  "selo": "Planner digital {{ano}} · iPad e tablet",
+  "titulo": "Um planner que só existe pra você",
+  "subtitulo": "Conta como é a sua rotina e do que você gosta. A gente monta as páginas, as cores e os textos na hora, e você vê antes de pagar.",
+  "botao": "Criar o meu planner",
+  "nota_botao": "Leva uns 3 minutos · funciona no GoodNotes, Notability e Noteshelf",
+  "exemplos": [
+    { "titulo": "Plantões & residência", "nome": "Júlia · {{ano}}", "pedido": "Trabalho 12x36, estudo pra residência e amo girassol",
+      "arte": "girassol", "fundo": "#FBF3DC", "cor_titulo": "#5A4A1E", "cor_nome": "#7C6A3A", "abas": ["#E8B83A", "#7FA35B", "#F2D98A", "#B9CF8E"] },
+    { "titulo": "Vestibular de medicina", "nome": "Bia · {{ano}}", "pedido": "Terceirão, quero passar em medicina e estudo à noite",
+      "arte": "estrela", "fundo": "#2E2A3F", "cor_titulo": "#F3EEFF", "cor_nome": "#CFC6EA", "abas": ["#B9A6E8", "#A9CFE8", "#FF9DB5", "#9ED9C7"] }
+  ],
+  "exemplos_legenda": "Duas pessoas, dois planners que não se repetem. Exemplos ilustrativos.",
+  "como_funciona": {
+    "titulo": "Como funciona",
+    "passos": [
+      { "titulo": "Você conta do seu jeito", "texto": "Rotina, o que quer controlar, cores e coisas que ama." },
+      { "titulo": "A gente monta na hora", "texto": "Páginas, abas e enfeites pensados pra você. Você vê a prévia e pode pedir ajustes." },
+      { "titulo": "Baixa e começa a usar", "texto": "PDF com links clicáveis no seu e-mail e aqui no site." }
+    ]
+  },
+  "o_que_vem": {
+    "titulo": "O que pode vir no seu",
+    "itens": ["Escala de plantões", "Edital verticalizado", "Revisão espaçada", "Hábitos e água", "Orçamento do mês", "Vacinas do pet"],
+    "ultimo": "e o que você pedir",
+    "rodape": "Sempre com calendário do ano, 12 meses, semanas e abas laterais que levam pra qualquer página."
+  },
+  "preco": { "rotulo": "Planner personalizado {{ano}}", "valor": "{{preco_planner}}", "nota": "Pagamento único · Pix ou cartão" },
+  "duvidas": {
+    "titulo": "Dúvidas",
+    "itens": [
+      { "pergunta": "Funciona em quais apps?", "resposta": "GoodNotes, Notability, Noteful, Noteshelf e Xodo. No Samsung Notes, os links funcionam no modo leitura." },
+      { "pergunta": "Preciso mandar foto?", "resposta": "Não. O planner vem com um espaço pra você colar a sua foto direto no app." },
+      { "pergunta": "E se eu não gostar da prévia?", "resposta": "Você pede até 3 ajustes antes de pagar." },
+      { "pergunta": "Já comprei. Como baixo de novo?", "resposta": "Entra em Meus planners com o seu e-mail. A gente manda um código, sem senha." }
+    ]
+  },
+  "rodape": "Plannita · {{ano_atual}}"
+}

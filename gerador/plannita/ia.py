@@ -422,8 +422,10 @@ def _cliente_padrao():
     return anthropic.Anthropic(max_retries=0)   # sem novas tentativas: o prazo de 30 s manda
 
 
-def _chamar(cliente, modelo, mensagens, etapa, restante):
-    """Uma chamada. Devolve (dict da IA ou None, conteúdo da resposta para a conversa, Chamada)."""
+def _chamar(cliente, modelo, mensagens, etapa, restante, ao_texto=None):
+    """Uma chamada. Devolve (dict da IA ou None, conteúdo da resposta para a conversa, Chamada).
+    Com ao_texto, a resposta vem por streaming e ao_texto(texto_até_agora) é chamado a cada pedaço (para começar os
+    enfeites antes de a receita terminar)."""
     import anthropic
     ch = Chamada(modelo, etapa); t0 = time.monotonic()
     kw = dict(model=modelo, max_tokens=MAX_TOKENS,
@@ -432,7 +434,18 @@ def _chamar(cliente, modelo, mensagens, etapa, restante):
               output_config={"effort": ESFORCO, "format": {"type": "json_schema", "schema": schema_ia()}},
               timeout=max(1.0, restante))
     try:
-        if modelo in COM_FALLBACK:
+        if ao_texto is not None:
+            ctx = (cliente.beta.messages.stream(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kw)
+                   if modelo in COM_FALLBACK else cliente.messages.stream(**kw))
+            with ctx as fluxo:
+                for ev in fluxo:
+                    if getattr(ev, "type", "") == "text":
+                        try:
+                            ao_texto(ev.snapshot)
+                        except Exception:  # o enfeite nunca derruba a receita
+                            log.exception("enfeite antecipado")
+                resp = fluxo.get_final_message()
+        elif modelo in COM_FALLBACK:
             resp = cliente.beta.messages.create(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kw)
         else:
             resp = cliente.messages.create(**kw)
@@ -506,7 +519,8 @@ def _avaliar(d, r, base_fixa):
 
 
 def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cliente=None, prazo=PRAZO,
-                  registrar_enfeites=True):
+                  registrar_enfeites=True, desenhar_enfeites=True, cliente_enfeite=None):
+    """desenhar_enfeites=False desliga o enfeite desenhado neste pedido (teto diário de IA batido)."""
     r = respostas if isinstance(respostas, Respostas) else Respostas.model_validate(respostas or {})
     modelo = modelo or MODELO_PADRAO; t0 = time.monotonic(); chamadas = []
     ajustando = receita_anterior is not None and bool((ajuste or "").strip())
@@ -514,10 +528,13 @@ def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cl
     if ajustando:  # num ajuste, a base é a que já está na prévia (ela pode ter pedido outra no próprio ajuste)
         base_fixa = None
         pedido = sem_dados_pessoais(ajuste.strip()[:400])
+        # o que ela pede no ajuste também justifica seção nova (ex.: "põe leitura" -> bloco leitura)
+        r_checagem = r.model_copy(update={"texto": ((r.texto or "") + "\n" + pedido).strip()})
         texto = (mensagem_respostas(r) + "\n\nReceita atual:\n"
                  + json.dumps(para_ia(receita_anterior), ensure_ascii=False, separators=(",", ":"))
                  + f"\n\nPedido de ajuste da cliente:\n<<<\n{pedido}\n>>>\nDevolva a receita inteira com só esse ajuste.")
     else:
+        r_checagem = r
         texto = mensagem_respostas(r) + "\n\nMonte a receita deste planner."
     mensagens = [{"role": "user", "content": texto}]
     try:
@@ -525,11 +542,19 @@ def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cl
     except Exception as e:  # sem SDK ou sem credencial: plano B, sem a cliente perceber
         log.warning("ia indisponível: %s", e); cliente = None
 
+    from . import enfeite_ia
+    antecipado = (enfeite_ia.Antecipado(cliente_enfeite)
+                  if desenhar_enfeites and not ajustando and enfeite_ia.ativo() else None)
+
     def fim(rec, origem, de_primeira, problemas=(), avisos=()):
+        if antecipado and not ajustando and origem in ("ia", "ia_corrigida"):
+            # desenhos que começaram durante a receita (ou agora, se o streaming não deu para ler a tempo)
+            feitos = enfeite_ia.completar_receita(rec, cliente_enfeite, antecipado)
+        else:
+            feitos = []
         s = Saida(rec, origem, de_primeira, round(time.monotonic() - t0, 2), chamadas, list(problemas), list(avisos))
-        if not ajustando and origem in ("ia", "ia_corrigida"):
-            from .enfeite_ia import completar_receita    # desligado por padrão (ENFEITE_IA_ATIVO)
-            s.enfeites_ia = [{k: v for k, v in x.items() if k != "png"} for x in completar_receita(rec)]
+        if feitos:
+            s.enfeites_ia = [{k: v for k, v in x.items() if k != "png"} for x in feitos]
         if registrar_enfeites and not ajustando and origem in ("ia", "ia_corrigida"):
             tm = rec.get("tema") or {}
             s.enfeites_registrados = registrar_pedido(tm.get("enfeites_pedidos") or [], tm.get("enfeites") or [])
@@ -546,10 +571,11 @@ def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cl
         if restante < 2: problemas_todos.append("passou de 30 s"); break
         etapa = ("ajuste" if ajustando else "primeira") + ("_correcao" if tentativa else "")
         etapa = etapa.replace("primeira_correcao", "correcao")
-        d, conteudo, ch = _chamar(cliente, modelo, mensagens, etapa, restante)
+        d, conteudo, ch = _chamar(cliente, modelo, mensagens, etapa, restante,
+                                  ao_texto=antecipado.ver_texto if antecipado and tentativa == 0 else None)
         chamadas.append(ch); _registrar(ch, r.pedido_id)
         if d is None: problemas_todos.append(ch.erro); break
-        rec, problemas, avisos = _avaliar(d, r, base_fixa)
+        rec, problemas, avisos = _avaliar(d, r_checagem, base_fixa)
         if not problemas:
             origem = ("ajuste" if ajustando else "ia") + ("_corrigida" if tentativa else "")
             origem = origem.replace("ajuste_corrigida", "ajuste_corrigido")

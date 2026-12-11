@@ -97,8 +97,10 @@ class TesteFluxo(unittest.TestCase):
         self.assertEqual(enfeite_ia.reconhecer_ia("pipocas"[:-1]), r["nome"])
         self.assertIn(r["nome"], tema_da_receita({"base": "livre", "enfeites": ["pipoca"]}).enfeites)
         enfeite_ia.decidir(r["nome"][3:], False)
-        self.assertIsNone(enfeite_ia.modelo_de(r["nome"]))
-        self.assertNotIn(r["nome"], tema_da_receita({"base": "livre", "enfeites": [r["nome"]]}).enfeites)
+        self.assertIsNone(enfeite_ia.reconhecer_ia("pipoca"))                       # não é oferecido para ninguém novo
+        self.assertNotIn(r["nome"], tema_da_receita({"base": "livre", "enfeites": ["pipoca"]}).enfeites)
+        self.assertIsNotNone(enfeite_ia.modelo_de(r["nome"]))                       # mas a receita que já usa continua igual
+        self.assertIsNone(enfeite_ia.desenhar_palavra("pipoca", self.tema, Falso())["nome"])  # e não é redesenhada
 
     def test_completar_receita_poe_o_novo_na_frente(self):
         rec = {"tema": {"base": "livre", "enfeites": ["estrela", "brilho", "folha"], "enfeites_pedidos": ["capivara", "estrelinhas"]}}
@@ -125,3 +127,101 @@ class TestePdfiumEmThreads(unittest.TestCase):
             fut = [ex.submit(png_paginas, pdf, [0, 1, 2], 0.3) for _ in range(6)] + \
                   [ex.submit(enfeite_ia.png_biblioteca, "gatinho", tema, 80) for _ in range(6)]
             self.assertTrue(all(f.result() for f in fut))
+
+
+class TesteSemelhanca(unittest.TestCase):
+    def test_biblioteca_por_semelhanca_antes_de_desenhar(self):
+        from plannita.enfeites import reconhecer
+        casos = {"cacto em vaso": "cacto", "cactos": "cacto", "florzinhas": "flor", "estrelinha": "estrela",
+                 "corações": "coracao", "girasol": "girassol", "gato preto": "gatinho", "livros de romance": "livro"}
+        for palavra, enfeite in casos.items():
+            self.assertEqual(reconhecer(palavra), enfeite, palavra)
+        for palavra in ("capivara", "lhama", "foguete", "pato"):
+            self.assertIsNone(reconhecer(palavra), palavra)
+        self.assertEqual(enfeite_ia.palavras_faltando(["cacto em vaso", "capivara", "Capivaras"]), ["capivara"])
+
+
+def _sse(texto, passo=25):
+    """eventos de texto como o SDK entrega no streaming (snapshot = tudo o que chegou até agora)"""
+    return [SimpleNamespace(type="text", text=texto[i:i + passo], snapshot=texto[: i + passo]) for i in range(0, len(texto), passo)]
+
+
+class TesteDesenhoEmParalelo(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.env = mock.patch.dict(os.environ, {"ENFEITES_IA_DIR": self.dir, "ENFEITE_IA_ATIVO": "1"}); self.env.start()
+        enfeite_ia._carregar_aprovados.cache = None
+
+    def tearDown(self): self.env.stop(); enfeite_ia._carregar_aprovados.cache = None
+
+    def test_enfeite_comeca_antes_da_receita_terminar(self):
+        import threading
+        from plannita import ia
+        from testes.test_ia import RESP, boa
+        d = boa(); d["tema"]["enfeites_pedidos"] = ["capivara", "cacto em vaso"]
+        texto = json.dumps(d, ensure_ascii=False)
+        comecou_durante = threading.Event(); ordem = []
+
+        class Fluxo:
+            def __init__(s, kw): s.kw = kw
+            def __enter__(s): return s
+            def __exit__(s, *a): return False
+            def __iter__(s):
+                for ev in _sse(texto):
+                    ordem.append("pedaco")
+                    yield ev
+                    if any(t.name.startswith("enfeite") for t in threading.enumerate()): comecou_durante.set()
+            def get_final_message(s):
+                ordem.append("fim")
+                u = SimpleNamespace(input_tokens=1000, output_tokens=900, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+                return SimpleNamespace(content=[SimpleNamespace(type="text", text=texto)], stop_reason="end_turn", usage=u)
+
+        class CliReceita:
+            def __init__(s):
+                s.beta = SimpleNamespace(messages=SimpleNamespace(stream=lambda **kw: Fluxo(kw), create=None))
+                s.messages = s.beta.messages
+
+        class Lento(Falso):
+            def _create(s, **kw):
+                import time; time.sleep(0.3); return super()._create(**kw)
+
+        s = ia.gerar_receita(RESP | {"texto": RESP["texto"] + " Quero capivara e cacto em vaso."},
+                             cliente=CliReceita(), cliente_enfeite=Lento(SVG_BOM, nota()))
+        self.assertEqual(s.origem, "ia", s.problemas)
+        self.assertTrue(comecou_durante.is_set(), "o desenho só começou depois da receita")
+        self.assertEqual([e["palavra"] for e in s.enfeites_ia], ["capivara"])      # cacto veio da biblioteca
+        self.assertTrue(s.receita["tema"]["enfeites"][0].startswith("ia:"))
+
+    def test_teto_desliga_o_desenho(self):
+        from plannita import ia
+        from testes.test_ia import RESP, ClienteFalso, boa
+        d = boa(); d["tema"]["enfeites_pedidos"] = ["capivara"]
+        s = ia.gerar_receita(RESP, cliente=ClienteFalso(d), desenhar_enfeites=False, cliente_enfeite=Falso())
+        self.assertEqual(s.origem, "ia", s.problemas)
+        self.assertEqual(s.enfeites_ia, []); self.assertFalse(any(str(e).startswith("ia:") for e in s.receita["tema"].get("enfeites", [])))
+
+
+@unittest.skipUnless(os.environ.get("DATABASE_URL_TESTE"), "sem Postgres de teste (DATABASE_URL_TESTE)")
+class TesteFilaNoPostgres(unittest.TestCase):
+    def setUp(self):
+        from plannita import banco
+        self.env = mock.patch.dict(os.environ, {"DATABASE_URL": os.environ["DATABASE_URL_TESTE"], "ENFEITE_IA_ATIVO": "1"})
+        self.env.start(); enfeite_ia._carregar_aprovados.cache = None; enfeite_ia._MODELOS.clear()
+        banco.executar("delete from enfeites_ia"); banco.executar("delete from palavras_sem_enfeite")
+
+    def tearDown(self): self.env.stop(); enfeite_ia._carregar_aprovados.cache = None
+
+    def test_fila_e_palavras_no_banco(self):
+        from plannita import banco
+        from plannita.enfeites import registrar_faltante
+        from plannita.relatorio_enfeites import relatorio
+        tema = tema_da_receita({"base": "plannita"})
+        r = enfeite_ia.desenhar_palavra("capivara", tema, Falso(SVG_BOM, nota()))
+        self.assertTrue(r["aceito"])
+        self.assertEqual([e["palavra"] for e in enfeite_ia.listar("pendentes")], ["capivara"])
+        self.assertEqual(enfeite_ia.desenhar_palavra("capivaras", tema, Falso())["reaproveitado"], False)  # outra palavra
+        enfeite_ia.decidir(r["nome"][3:], True)
+        self.assertEqual(enfeite_ia.reconhecer_ia("capivarinha"), r["nome"])
+        self.assertEqual(banco.executar("select status from enfeites_ia where id=%s", (r["nome"][3:],), um=True)["status"], "aprovados")
+        registrar_faltante("lhama", "estrela"); registrar_faltante("lhama", None)
+        self.assertEqual(relatorio(dias=1)[0]["palavra"], "lhama"); self.assertEqual(relatorio(dias=1)[0]["pedidos"], 2)

@@ -4,7 +4,17 @@
   "private": true,
   "description": "Plannita: planner personalizado (fase 1: página, formulário, prévia fixa, lista de espera, checkout desligado)",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "test": "node --test testes/*.test.js" },
-  "engines": { "node": ">=20" },
-  "dependencies": { "express": "^4.21.2" }
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test testes/*.test.js",
+    "migrar": "node scripts/migrar.js",
+    "rotinas": "node lib/rotinas.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.23.1"
+  }
 }

@@ -941,12 +941,50 @@ for _n, _v in CATALOGO.items():
         _PALAVRAS[_normal(_p)] = _n
 
 
-def reconhecer(palavra):
-    """Nome do enfeite para a palavra que a cliente usou, ou None se não temos."""
-    p = _normal(palavra)
+# palavras que não dizem o objeto: "cacto em vaso" -> procura "cacto" e "vaso"
+_VAZIAS = {"de", "da", "do", "das", "dos", "em", "no", "na", "nos", "nas", "com", "e", "o", "a", "os", "as", "um", "uma",
+           "meu", "minha", "meus", "minhas", "pra", "para", "por", "bem", "muito", "muitos", "muitas", "tipo", "estilo",
+           "fofo", "fofa", "fofinho", "fofinha", "pequeno", "pequena", "grande", "rosa", "azul", "verde", "lilas", "amarelo"}
+
+
+def _formas(p):
+    """a palavra e as formas dela que valem procurar: plural, diminutivo e aumentativo simples."""
+    out = [p]
+    for fim, trocas in (("zinhos", ("",)), ("zinhas", ("",)), ("zinho", ("",)), ("zinha", ("",)),
+                        ("inhos", ("o",)), ("inhas", ("a",)), ("inho", ("o",)), ("inha", ("a",)),
+                        ("oes", ("ao",)), ("aes", ("ao",)), ("ais", ("al",)), ("eis", ("el",)), ("ns", ("m",)),
+                        ("es", ("", "e")), ("s", ("",)), ("ao", ("",))):
+        if p.endswith(fim) and len(p) - len(fim) >= 3:
+            out += [p[: -len(fim)] + t for t in trocas]
+    return list(dict.fromkeys(out))
+
+
+def _direto(p):
     if p in CATALOGO: return p
-    if p in _PALAVRAS: return _PALAVRAS[p]
-    if p.endswith("s") and p[:-1] in _PALAVRAS: return _PALAVRAS[p[:-1]]
+    for f in _formas(p):
+        if f in _PALAVRAS: return _PALAVRAS[f]
+    return None
+
+
+def reconhecer(palavra, parecida=True):
+    """Nome do enfeite da biblioteca para a palavra que a cliente usou, ou None se não temos.
+    Procura, nesta ordem: a palavra (e os sinônimos do catálogo), plural/diminutivo, cada palavra de uma expressão
+    ("cacto em vaso" -> cacto) e, com parecida=True, um erro de digitação ("girasol" -> girassol)."""
+    p = _normal(palavra)
+    if not p: return None
+    n = _direto(p)
+    if n: return n
+    partes = [w for w in p.replace("-", " ").split() if w not in _VAZIAS and len(w) >= 3]
+    if len(partes) > 1 or (partes and partes[0] != p):
+        for w in partes:          # a primeira palavra costuma ser o objeto ("cacto em vaso", "gato preto")
+            n = _direto(w)
+            if n: return n
+    if parecida:
+        import difflib
+        for w in partes or [p]:
+            if len(w) < 5: continue
+            perto = difflib.get_close_matches(w, list(_PALAVRAS), n=1, cutoff=0.86)
+            if perto: return _PALAVRAS[perto[0]]
     return None
 
 
@@ -962,6 +1000,11 @@ def palavra_registravel(palavra):
 def registrar_faltante(palavra, usado):
     """Enfeite pedido que não existe: anota (data, palavra, o que foi usado) para sabermos quais criar."""
     if not palavra_registravel(palavra): return False
+    from . import banco
+    if banco.ativo():
+        banco.executar("insert into palavras_sem_enfeite (data, palavra, usado) values (%s, %s, %s)",
+                       (datetime.date.today(), _normal(palavra), usado or "só cores"))
+        return True
     os.makedirs(os.path.dirname(REGISTRO), exist_ok=True)
     with open(REGISTRO, "a", encoding="utf-8") as f:
         f.write(json.dumps({"data": datetime.date.today().isoformat(), "palavra": _normal(palavra), "usado": usado or "só cores"}, ensure_ascii=False) + "\n")

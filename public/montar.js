@@ -1,0 +1,472 @@
+// Fluxo "Montar o meu planner": pra que é -> sobre você -> conta do seu jeito -> visual -> e-mail -> montando -> prévia -> finalizar.
+(function () {
+  const { api, url, chaves, ICONE, formatoTxt } = window.V2;
+  const $ = (id) => document.getElementById(id);
+  const esc = PL.esc;
+  const app = $('app');
+  const LS = 'plannita_montar';
+
+  const NICHOS = [
+    { id: 'faculdade', t: 'Faculdade', h: 'matérias, provas', cor: 'var(--lilac)', svg: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M7 9v5c2 2 8 2 10 0V9"/>' },
+    { id: 'concurso', t: 'Concurso', h: 'edital, questões', cor: 'var(--sky)', svg: '<path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h3"/>' },
+    { id: 'financas', t: 'Metas e grana', h: 'orçamento, sonhos', cor: 'var(--mint)', svg: '<circle cx="12" cy="12" r="8"/><path d="M12 7v10M9.5 9.5c0-1 1-1.5 2.5-1.5s2.5.7 2.5 1.8-1 1.5-2.5 1.7-2.5.7-2.5 1.8 1 1.7 2.5 1.7 2.5-.5 2.5-1.5"/>' },
+    { id: 'bemestar', t: 'Bem-estar', h: 'hábitos, humor', cor: 'var(--peach)', svg: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>' },
+    { id: 'pet', t: 'Pet', h: 'vacinas, rotina', cor: 'var(--butter)', svg: '<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5c0 2-8 2-8 0z"/>' },
+    { id: 'outro', t: 'Outra coisa', h: 'conta no passo 3', cor: 'var(--brand-tint)', svg: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>' },
+  ];
+  const ESTETICAS = [
+    { nome: 'Zen', img: '/exemplos/v4/estetica-zen.jpg' },
+    { nome: 'Visão', img: '/exemplos/v4/estetica-visao.jpg' },
+    { nome: 'Dark Pastel', img: '/exemplos/v4/estetica-dark-pastel.jpg' },
+    { nome: 'Syllabus', img: '/exemplos/v4/estetica-syllabus.jpg' },
+    { nome: 'Plannita 2027', img: '/exemplos/v4/estetica-plannita-2027.jpg' },
+  ];
+  const FONTES = [
+    { id: '', nome: 'Automática', amostra: 'A gente escolhe', cls: 'f-auto' },
+    { id: 'fofa', nome: 'Redondinha', amostra: 'Meu planner', cls: 'f-fofa' },
+    { id: 'elegante', nome: 'Elegante', amostra: 'Meu planner', cls: 'f-elegante' },
+    { id: 'caderno', nome: 'Escrita à mão', amostra: 'Meu planner', cls: 'f-caderno' },
+  ];
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const ATALHOS = [
+    ['+ minha rotina de trabalho', 'Minha rotina: '], ['+ o que eu estudo', 'Eu estudo: '], ['+ cores que eu gosto', 'Cores que eu amo: '],
+    ['+ hábitos', 'Hábitos que quero acompanhar: '], ['+ meu pet', 'Meu pet: '],
+  ];
+  const COR_SECAO = ['var(--butter)', 'var(--mint)', 'var(--lilac)', 'var(--sky)', 'var(--peach)', 'var(--heart)'];
+  const hoje = new Date();
+  const ANO = hoje.getFullYear() + (hoje.getMonth() >= 9 ? 1 : 0);
+
+  // ------------------------------------------------------------------ estado (fica no aparelho)
+  let est = (() => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } })();
+  est.respostas = Object.assign({ nichos: [], nome: '', ano: ANO, mes_inicio: 1, semana_comeca: 'segunda', aparelho: 'nao_sei', texto: '' }, est.respostas || {});
+  est.estetica = est.estetica || 'Deixa com a gente';
+  est.formato = est.formato || 'deitado';
+  if (est.fonte === undefined) est.fonte = '';
+  const salvar = () => localStorage.setItem(LS, JSON.stringify(est));
+  let config = { precos: { planner: { centavos: 2990 }, caderno: { centavos: 990 }, figurinhas: { centavos: 1990 } }, voz: false, limites: { ajustes: 3 } };
+  let pedido = null; // o que /api/pedido/:id devolve
+  let timer = null;
+
+  const preco = (k) => PL.brl(config.precos[k].centavos);
+  const chave = () => (est.pedido ? chaves.de(est.pedido) : null);
+  const img = (n, v) => url(est.pedido, `previa/${n}.png`, v ? { v } : null);
+
+  function topo(n, voltar) {
+    return `<div class="topo-passo"><button class="voltar" type="button" aria-label="Voltar" data-voltar="${voltar}">${ICONE.voltar}</button>
+      <div class="progresso"><div style="width:${n * 20}%"></div></div><span class="passo-n">${n} de 5</span></div>`;
+  }
+  function mostrar(html, tela) {
+    clearTimeout(timer);
+    app.innerHTML = `<section class="tela" data-tela="${tela}">${html}</section>`;
+    window.scrollTo(0, 0);
+    app.querySelectorAll('[data-voltar]').forEach((b) => b.addEventListener('click', () => ir(b.dataset.voltar)));
+    const h1 = app.querySelector('h1'); if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+  }
+
+  function ir(tela, empurrar = true) {
+    if (empurrar && history.state?.tela !== tela) history.pushState({ tela }, '', location.pathname + location.search);
+    if (tela === 'sair') { location.href = '/'; return; }
+    ({ pra, sobre, conta, visual, email, montando, previa, finalizar }[tela] || pra)();
+  }
+  window.addEventListener('popstate', (e) => ir((e.state && e.state.tela) || 'pra', false));
+
+  // ------------------------------------------------------------------ 1 de 5: pra que é
+  function pra() {
+    mostrar(`${topo(1, 'sair')}
+      <h1 class="t1">Pra que é o seu planner?</h1>
+      <p class="sub">Pode marcar mais de um. Isso só dá o ponto de partida.</p>
+      <div class="escolhas">${NICHOS.map((n) => `<button type="button" class="pl-choice" data-n="${n.id}" aria-pressed="${est.respostas.nichos.includes(n.id)}">
+        <span class="pl-choice__check">${ICONE.check}</span>
+        <span class="pl-choice__art" style="background:${n.cor}"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3D2B33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${n.svg}</svg></span>
+        <span class="pl-choice__title">${n.t}</span><span class="pl-choice__hint">${n.h}</span></button>`).join('')}</div>
+      <p class="erro" id="erro" role="alert"></p>
+      <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button></div>`, 'pra');
+    app.querySelector('[data-voltar]').onclick = () => { location.href = '/'; };
+    app.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => {
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      b.setAttribute('aria-pressed', on);
+      est.respostas.nichos = [...app.querySelectorAll('[data-n][aria-pressed="true"]')].map((x) => x.dataset.n);
+      salvar(); $('erro').textContent = '';
+    }));
+    $('seguir').onclick = () => {
+      if (!est.respostas.nichos.length) { $('erro').textContent = 'Escolhe pelo menos uma opção.'; return; }
+      PL.evento('planner_form_inicio', {}, est.respostas.nichos[0]);
+      ir('sobre');
+    };
+  }
+
+  // ------------------------------------------------------------------ 2 de 5: sobre você
+  function sobre() {
+    const r = est.respostas;
+    const escolar = r.mes_inicio === 8 && r.ano === ANO - 1;
+    mostrar(`${topo(2, 'pra')}
+      <h1 class="t1">Agora um pouquinho sobre você</h1>
+      <p class="sub">O nome vai na capa. O resto arruma o calendário.</p>
+      <div class="campo"><label for="nome">Como você quer ser chamada?</label>
+        <input class="entrada" id="nome" maxlength="40" autocomplete="given-name" value="${esc(r.nome)}" placeholder="Seu nome ou apelido"></div>
+      <div class="campo"><span class="rot">Ano do planner</span><div class="pilulas" data-grupo="ano">
+        <button type="button" class="pilula" data-v="normal" aria-pressed="${!escolar}">${ANO}</button>
+        <button type="button" class="pilula" data-v="escolar" aria-pressed="${escolar}">${ANO - 1}/${String(ANO).slice(2)} (ago–jul)</button></div></div>
+      <div class="campo"><label for="mes">Começa em qual mês?</label>
+        <select class="entrada" id="mes">${MESES.map((m, i) => `<option value="${i + 1}"${r.mes_inicio === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select></div>
+      <div class="campo"><span class="rot">Sua semana começa…</span><div class="pilulas" data-grupo="semana">
+        <button type="button" class="pilula" data-v="segunda" aria-pressed="${r.semana_comeca === 'segunda'}">na segunda</button>
+        <button type="button" class="pilula" data-v="domingo" aria-pressed="${r.semana_comeca === 'domingo'}">no domingo</button></div></div>
+      <div class="campo"><span class="rot">Onde você vai usar?</span><div class="pilulas" data-grupo="aparelho">
+        <button type="button" class="pilula" data-v="ipad" aria-pressed="${r.aparelho === 'ipad'}">iPad</button>
+        <button type="button" class="pilula" data-v="android" aria-pressed="${r.aparelho === 'android'}">Tablet Android</button>
+        <button type="button" class="pilula" data-v="nao_sei" aria-pressed="${r.aparelho === 'nao_sei'}">Ainda não sei</button></div></div>
+      <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button></div>`, 'sobre');
+    app.querySelectorAll('[data-grupo]').forEach((g) => g.addEventListener('click', (e) => {
+      const b = e.target.closest('.pilula'); if (!b) return;
+      g.querySelectorAll('.pilula').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      const v = b.dataset.v;
+      if (g.dataset.grupo === 'ano') {
+        if (v === 'escolar') { r.ano = ANO - 1; r.mes_inicio = 8; } else { r.ano = ANO; if (r.mes_inicio === 8) r.mes_inicio = 1; }
+        $('mes').value = r.mes_inicio;
+      } else if (g.dataset.grupo === 'semana') r.semana_comeca = v; else r.aparelho = v;
+      salvar();
+    }));
+    $('mes').onchange = (e) => { r.mes_inicio = Number(e.target.value); salvar(); };
+    $('nome').oninput = (e) => { r.nome = e.target.value; salvar(); };
+    $('seguir').onclick = () => { r.nome = $('nome').value.trim(); salvar(); ir('conta'); };
+  }
+
+  // ------------------------------------------------------------------ 3 de 5: conta do seu jeito (com voz)
+  const NAVEGADOR_APP = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|BytedanceWebview|trill/i.test(navigator.userAgent || '');
+  const podeGravar = () => config.voz && !NAVEGADOR_APP && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+
+  function conta() {
+    const r = est.respostas;
+    mostrar(`${topo(3, 'sobre')}
+      <h1 class="t1">Conta como você quer o seu planner</h1>
+      <p class="sub">Escreve do seu jeito: sua rotina, o que quer controlar, cores e coisas que você ama.</p>
+      <label for="pedido" class="rot" style="font-size:14px;font-weight:700;margin-bottom:8px">Seu pedido</label>
+      <div class="caixa-texto"><textarea id="pedido" maxlength="600" placeholder="Ex.: Trabalho de manhã e estudo à noite pra prova da OAB. Quero controlar as matérias e a água. Amo lilás e flores.">${esc(r.texto)}</textarea>
+        <span class="contador" id="contador">${r.texto.length} / 600</span></div>
+      <div><button type="button" class="voz" id="voz" hidden>${ICONE.mic}<span id="voz-txt">Falar em vez de digitar</span></button></div>
+      <p class="erro" id="erro" role="alert"></p>
+      <span class="atalhos-rot">Sem ideia? Toca pra adicionar</span>
+      <div class="atalhos">${ATALHOS.map(([t], i) => `<button type="button" class="atalho" data-a="${i}">${t}</button>`).join('')}</div>
+      <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button>
+        <button class="pl-btn pl-btn--ghost" id="pular" type="button">Pular, quero o básico</button></div>`, 'conta');
+    const ta = $('pedido');
+    const atualizar = () => { r.texto = ta.value.slice(0, 600); $('contador').textContent = `${r.texto.length} / 600`; salvar(); };
+    ta.oninput = atualizar;
+    app.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
+      const t = ATALHOS[b.dataset.a][1];
+      ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + t;
+      atualizar(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    }));
+    $('seguir').onclick = () => { atualizar(); ir('visual'); };
+    $('pular').onclick = () => { ta.value = ''; atualizar(); ir('visual'); };
+    if (podeGravar()) { $('voz').hidden = false; $('voz').onclick = () => gravar(ta, atualizar); }
+  }
+
+  let gravador = null;
+  async function gravar(ta, atualizar) {
+    const bt = $('voz'); const txt = $('voz-txt');
+    if (gravador) { gravador.stop(); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) {
+      bt.hidden = true; $('erro').textContent = 'O navegador não deixou gravar. Pode digitar?'; return;
+    }
+    const tipo = ['audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    const partes = []; const t0 = Date.now();
+    gravador = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined);
+    gravador.ondataavailable = (e) => e.data.size && partes.push(e.data);
+    const relogio = setInterval(() => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      txt.textContent = `Gravando ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · toque pra parar`;
+      if (s >= 90) gravador && gravador.stop();
+    }, 250);
+    gravador.onstop = async () => {
+      clearInterval(relogio); stream.getTracks().forEach((t) => t.stop());
+      const segundos = Math.round((Date.now() - t0) / 1000);
+      const blob = new Blob(partes, { type: (gravador.mimeType || tipo || 'audio/webm').split(';')[0] });
+      gravador = null; partes.length = 0;
+      bt.dataset.gravando = 'false'; txt.textContent = 'Entendendo o que você falou…'; bt.disabled = true;
+      try {
+        const r = await fetch('/api/voz', { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Segundos': String(segundos) }, body: blob });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.erro);
+        if (j.texto) { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + j.texto; atualizar(); }
+        if (r.status === 503) bt.hidden = true;
+      } catch (e) { $('erro').textContent = e.message || 'Não deu para entender o áudio. Tenta de novo ou digita?'; }
+      bt.disabled = false; txt.textContent = 'Falar em vez de digitar';
+    };
+    gravador.start(1000);
+    bt.dataset.gravando = 'true';
+  }
+
+  // ------------------------------------------------------------------ 4 de 5: visual (estética, formato e letra dos títulos)
+  function blocoFontes(atual) {
+    return `<div class="fontes" id="fontes">${FONTES.map((f) => `<button type="button" class="fonte ${f.cls}" data-f="${f.id}" aria-pressed="${(atual || '') === f.id}">
+      <span class="amostra">${f.amostra}</span><span class="nome">${f.nome}</span></button>`).join('')}</div>`;
+  }
+  function visual() {
+    mostrar(`${topo(4, 'conta')}
+      <h1 class="t1">E o visual?</h1>
+      <p class="sub">Escolhe um ponto de partida. A gente ajusta pelo que você contou.</p>
+      <button type="button" class="deixa" data-e="Deixa com a gente" aria-pressed="${est.estetica === 'Deixa com a gente'}">
+        <span class="cores"><span style="background:var(--heart)"></span><span style="background:var(--mint)"></span><span style="background:var(--butter)"></span><span style="background:var(--lilac)"></span></span>
+        <span><b>Deixa com a gente</b><small>Cores e enfeites saem do que você contou</small></span>
+        <span class="pl-choice__check" style="display:${est.estetica === 'Deixa com a gente' ? 'flex' : 'none'}">${ICONE.check}</span></button>
+      <span class="ou">ou começa de uma destas</span>
+      <div class="esteticas">${ESTETICAS.map((e) => `<button type="button" class="est" data-e="${e.nome}" aria-pressed="${est.estetica === e.nome}">
+        <img src="${e.img}" alt="" loading="lazy" width="200" height="104"><span>${e.nome}</span></button>`).join('')}</div>
+      <div class="campo" style="margin-top:16px"><span class="rot">Formato da página</span><div class="pilulas" id="formato">
+        <button type="button" class="pilula" data-v="deitado" aria-pressed="${est.formato === 'deitado'}">Deitado</button>
+        <button type="button" class="pilula" data-v="em_pe" aria-pressed="${est.formato === 'em_pe'}">Em pé</button></div></div>
+      <div class="campo"><span class="rot">Letra dos títulos</span>${blocoFontes(est.fonte)}</div>
+      <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button></div>`, 'visual');
+    app.querySelectorAll('[data-e]').forEach((b) => b.addEventListener('click', () => {
+      est.estetica = b.dataset.e; salvar();
+      app.querySelectorAll('[data-e]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      app.querySelector('.deixa .pl-choice__check').style.display = est.estetica === 'Deixa com a gente' ? 'flex' : 'none';
+    }));
+    $('formato').addEventListener('click', (e) => {
+      const b = e.target.closest('.pilula'); if (!b) return;
+      est.formato = b.dataset.v; salvar();
+      $('formato').querySelectorAll('.pilula').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    });
+    $('fontes').addEventListener('click', (e) => {
+      const b = e.target.closest('.fonte'); if (!b) return;
+      est.fonte = b.dataset.f; salvar();
+      $('fontes').querySelectorAll('.fonte').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    });
+    $('seguir').onclick = () => (est.logada ? criarPedido() : ir('email'));
+  }
+
+  // ------------------------------------------------------------------ 5 de 5: e-mail (antes da prévia)
+  function email() {
+    mostrar(`${topo(5, 'visual')}
+      <h1 class="t1">Pra onde a gente manda?</h1>
+      <p class="sub">Sua prévia fica salva nesse e-mail. Depois é só entrar com ele, sem senha.</p>
+      <div class="campo"><label for="email">Seu e-mail</label>
+        <input class="entrada" id="email" type="email" inputmode="email" autocomplete="email" maxlength="120" value="${esc(est.email || '')}" placeholder="voce@email.com"></div>
+      <label class="check"><input type="checkbox" id="aceite"><span>Concordo que a Plannita use minhas respostas e meu e-mail para montar e entregar o meu planner, conforme a <a href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>
+      <label class="check"><input type="checkbox" id="lista"><span>Quero receber e-mails sobre o lançamento e novidades da Plannita. Posso cancelar a qualquer momento pelo link no e-mail. <a href="/privacidade" target="_blank">Política de Privacidade</a></span></label>
+      <p class="erro" id="erro" role="alert"></p>
+      <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="seguir" type="button">Montar o meu planner</button>
+        <span class="nota">Ver a prévia não custa nada. Você só paga se gostar.</span></div>`, 'email');
+    $('seguir').onclick = async () => {
+      const e = $('email').value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { $('erro').textContent = 'Confere o e-mail? Parece que faltou alguma coisa.'; return; }
+      if (!$('aceite').checked) { $('erro').textContent = 'Marca a caixa da Política de Privacidade para continuar.'; return; }
+      est.email = e; salvar();
+      await criarPedido({ email: e, aceite: true, lista: $('lista').checked });
+    };
+  }
+
+  async function criarPedido(extra) {
+    const bt = $('seguir'); bt.disabled = true; $('erro') && ($('erro').textContent = '');
+    try {
+      PL.evento('planner_form_fim', {}, est.respostas.nichos[0]);
+      let ped;
+      if (est.logada) ped = await api('/api/eu/novo', { respostas: est.respostas, visitor_id: PL.vid }).catch((e) => {
+        if (e.status === 401) { est.logada = false; salvar(); ir('email'); return null; }
+        throw e;
+      });
+      else {
+        const eventId = await PL.meta('Lead');
+        ped = await api('/api/pedido', { ...extra, respostas: est.respostas, visitor_id: PL.vid, attr: PL.attr, navegador: PL.navegador,
+          eventId, ...PL.metaIds() });
+      }
+      if (!ped) return;
+      chaves.guardar(ped.id, ped.chave);
+      est.pedido = ped.id; salvar();
+      history.replaceState(history.state, '', `/montar?pedido=${ped.id}`);
+      await api(`/api/pedido/${ped.id}/gerar`, { estetica: est.estetica, formato: est.formato, fonte: est.fonte || null }, { chave: ped.chave });
+      ir('montando');
+    } catch (e) {
+      bt.disabled = false;
+      const erro = $('erro') || app.querySelector('.sub');
+      if (erro) erro.textContent = e.message;
+    }
+  }
+
+  // ------------------------------------------------------------------ montando
+  const ORDEM = ['lendo', 'cores', 'paginas', 'enfeites'];
+  async function buscar() { pedido = await api(`/api/pedido/${est.pedido}`, null, { chave: chave() }); return pedido; }
+
+  function montando() {
+    const nome = est.respostas.nome;
+    mostrar(`<div class="tela montando" style="padding:0;min-height:auto;flex:1">
+      <div class="circulo"><img src="/ds/logos/plannita-coracao.svg" alt=""></div>
+      <h1 class="t1" style="margin:32px 0 8px;font-size:28px;line-height:34px">Montando o seu planner${nome ? ', ' + esc(nome) : ''}</h1>
+      <p class="sub" style="margin:0">Leva menos de um minuto. Pode deixar essa tela aberta.</p>
+      <div class="barra-larga"><div id="barra" style="width:8%"></div></div>
+      <ul class="etapas" id="etapas"></ul>
+      <p class="erro" id="erro" role="alert"></p>
+      <div id="acoes" style="width:100%"></div></div>`, 'montando');
+    const t0 = Date.now();
+    const passo = async () => {
+      let p;
+      try { p = await buscar(); } catch (e) { timer = setTimeout(passo, 2500); return; }
+      if (p.status === 'previa' || p.status === 'pago') { ir('previa'); return; }
+      const textos = Object.assign({ lendo: 'Lendo o que você contou', cores: 'Escolhendo as cores', paginas: 'Criando as páginas', enfeites: 'Colando os enfeites' }, p.etapas || {});
+      const i = Math.max(0, ORDEM.indexOf(p.etapa));
+      $('etapas').innerHTML = ORDEM.map((k, j) => `<li class="${j < i ? 'feita' : j === i && p.status === 'gerando' ? 'agora' : ''}">
+        <span class="bola">${j < i ? ICONE.check : ''}</span>${esc(textos[k])}</li>`).join('');
+      const s = (Date.now() - t0) / 1000;
+      $('barra').style.width = `${Math.min(95, Math.max((i + 1) * 22, s * 1.6))}%`;
+      if (p.status === 'falhou' || p.status === 'rascunho') {
+        $('erro').textContent = p.erro || 'Não deu para montar agora.';
+        $('acoes').innerHTML = '<button class="pl-btn pl-btn--primary" id="denovo" type="button" style="margin-top:20px">Tentar de novo</button>';
+        $('denovo').onclick = async () => {
+          try { await api(`/api/pedido/${est.pedido}/gerar`, { estetica: est.estetica, formato: est.formato, fonte: est.fonte || null }, { chave: chave() }); montando(); }
+          catch (e) { $('erro').textContent = e.message; }
+        };
+        return;
+      }
+      timer = setTimeout(passo, 1500);
+    };
+    passo();
+  }
+
+  // ------------------------------------------------------------------ prévia
+  let previaVista = false;
+  function previa() {
+    const p = pedido;
+    if (!p) { buscar().then(previa).catch(() => ir('pra')); return; }
+    if (p.status === 'gerando') { ir('montando', false); return; }
+    const n = Math.max(1, p.n_imagens || 4);
+    const nome = p.nome || est.respostas.nome;
+    const restam = p.ajustes_restantes;
+    mostrar(`<div class="topo-passo" style="justify-content:space-between"><button class="voltar" type="button" aria-label="Voltar" data-voltar="sair">${ICONE.voltar}</button>
+        <span class="selo">Feito só pra você</span></div>
+      <h1 class="t1 menor">Olha o seu planner${nome ? ', ' + esc(nome) : ''}</h1>
+      <div class="carrossel" id="carrossel">${Array.from({ length: n }, (_, i) => `<img src="${img(i, p.v)}" alt="Página ${i + 1} da prévia" ${i ? 'loading="lazy"' : ''}>`).join('')}</div>
+      <div class="pontos" id="pontos">${Array.from({ length: n }, (_, i) => `<span class="${i ? '' : 'on'}"></span>`).join('')}</div>
+      ${p.observacao ? `<p class="observacao">${esc(p.observacao)}</p>` : ''}
+      <h2 class="t2">O que vem dentro</h2>
+      <ul class="lista-secoes">${(p.secoes || []).map((s, i) => `<li><span><span class="bolinha" style="background:${COR_SECAO[i % COR_SECAO.length]}"></span>${esc(s.rotulo)}</span>
+        <span class="pg">${s.paginas} ${s.paginas === 1 ? 'página' : 'páginas'}</span></li>`).join('')}
+        <li class="sempre"><span>${p.paginas || ''} páginas no total, com abas e links</span><span>${formatoTxt(p.formato)}</span></li></ul>
+      <h2 class="t2">Letra dos títulos</h2>
+      ${blocoFontes(p.fonte)}
+      <p class="nota" style="text-align:left;margin:6px 0 0">Trocar a letra é na hora e não gasta ajuste.</p>
+      <h2 class="t2" style="margin-bottom:6px">Quer mudar alguma coisa?</h2>
+      <p class="sub" style="font-size:14px;line-height:20px;margin-bottom:10px">${restam > 0 ? `Escreve aqui e a gente refaz a prévia. Você ainda tem ${restam} ${restam === 1 ? 'ajuste' : 'ajustes'}.` : 'Você já usou os 3 ajustes deste planner.'}</p>
+      ${restam > 0 ? `<div class="ajuste"><label for="ajuste" style="position:absolute;width:1px;height:1px;overflow:hidden">Seu ajuste</label>
+        <input class="entrada" id="ajuste" maxlength="400" placeholder="Ex.: tira a água e põe treino">
+        <button type="button" class="pl-btn pl-btn--secondary" id="ajustar">Ajustar</button></div>` : ''}
+      <p class="erro" id="erro" role="alert">${p.erro ? esc(p.erro) : ''}</p>
+      <div class="rodape-botoes">
+        <button class="pl-btn pl-btn--primary" id="quero" type="button">${p.pago ? 'Ver meus arquivos' : `Quero o meu planner · ${preco('planner')}`}</button>
+        <span class="nota">O PDF final é igualzinho a esta prévia.</span></div>`, 'previa');
+    if (!previaVista) { previaVista = true; PL.evento('planner_previa_vista', {}, p.nicho); }
+    const car = $('carrossel');
+    car.addEventListener('scroll', () => {
+      const i = Math.round(car.scrollLeft / car.clientWidth);
+      $('pontos').querySelectorAll('span').forEach((s, j) => s.classList.toggle('on', j === i));
+    }, { passive: true });
+    PL.quandoVisivel($('quero'), () => PL.evento('planner_preco_visto', {}, p.nicho));
+    $('fontes').addEventListener('click', async (e) => {
+      const b = e.target.closest('.fonte'); if (!b || b.getAttribute('aria-pressed') === 'true' || p.pago) return;
+      est.fonte = b.dataset.f; salvar();
+      try { await api(`/api/pedido/${est.pedido}/fonte`, { fonte: est.fonte || null }, { chave: chave() }); esperarRefazer('Trocando a letra…'); }
+      catch (er) { $('erro').textContent = er.message; }
+    });
+    if ($('ajustar')) $('ajustar').onclick = async () => {
+      const texto = $('ajuste').value.trim();
+      if (texto.length < 3) { $('erro').textContent = 'Conta o que você quer mudar.'; return; }
+      try { await api(`/api/pedido/${est.pedido}/ajuste`, { texto }, { chave: chave() }); esperarRefazer('Refazendo a sua prévia…'); }
+      catch (er) { $('erro').textContent = er.message; }
+    };
+    $('quero').onclick = () => {
+      if (p.pago) { location.href = `/prontinho?pedido=${est.pedido}`; return; }
+      PL.evento('planner_quero_clique', { onde: 'previa' }, p.nicho);
+      ir('finalizar');
+    };
+  }
+
+  function esperarRefazer(msg) {
+    app.querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
+    $('erro').outerHTML = `<p class="refazendo" id="erro">${msg}</p>`;
+    const passo = async () => {
+      try { const p = await buscar(); if (p.status !== 'gerando') { previa(); return; } } catch (e) { /* tenta de novo */ }
+      timer = setTimeout(passo, 1500);
+    };
+    timer = setTimeout(passo, 1200);
+  }
+
+  // ------------------------------------------------------------------ finalizar (extras nunca vêm marcados)
+  function finalizar() {
+    const p = pedido;
+    if (!p) { ir('pra'); return; }
+    const marcados = { caderno: false, figurinhas: false };
+    const bump = (k, nome, desc) => `<div class="pl-bump" data-checked="false" data-k="${k}">
+      <div class="pl-bump__body"><div class="pl-bump__thumb"><img src="${img(k)}" alt="" loading="lazy"></div><div>
+        <div class="pl-bump__name">${nome}</div><div class="pl-bump__prices"><span class="pl-bump__new">${preco(k)}</span></div>
+        <div class="pl-bump__desc">${desc}</div></div></div>
+      <label class="pl-bump__toggle"><input type="checkbox" data-k="${k}"><span>Quero adicionar</span></label></div>`;
+    mostrar(`<div class="topo-passo" style="gap:8px"><button class="voltar" type="button" aria-label="Voltar" data-voltar="previa">${ICONE.voltar}</button>
+        <h1 style="margin:0;font-family:var(--font-display);font-weight:600;font-size:24px">Finalizar pedido</h1></div>
+      <div class="pilha" style="margin-top:12px">
+      <div class="resumo-planner"><img src="${img(0, p.v)}" alt="">
+        <div style="flex:1"><div class="nome">Planner personalizado ${p.ano || ''}</div><div class="det">${esc(p.nome || 'Seu planner')} · ${formatoTxt(p.formato)} · PDF com links</div></div>
+        <b>${preco('planner')}</b></div>
+      <div style="display:flex;flex-direction:column;gap:10px"><span style="font-family:var(--font-display);font-weight:600;font-size:18px">Combina com o seu planner</span>
+        ${bump('caderno', 'Caderno digital combinando', 'Mesmas cores e abas, pra anotar aulas, ideias e o que mais precisar.')}
+        ${bump('figurinhas', 'Figurinhas digitais', 'Pacote de figurinhas pra colar no app, no estilo do seu planner.')}</div>
+      ${est.email ? `<div class="campo" style="margin:0"><span class="rot">O PDF chega no e-mail</span><span style="font-weight:600">${esc(est.email)}</span></div>` : ''}
+      <div class="totais" id="totais"></div>
+      <label class="check" style="margin:0"><input type="checkbox" id="aceite"><span>Li e aceito os <a href="/termos" target="_blank">Termos</a> e a <a href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>
+      </div>
+      <p class="erro" id="erro" role="alert"></p>
+      <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="pagar" type="button">Ir para o pagamento</button>
+        <span class="nota">Pagamento seguro · Pix ou cartão · PDF no e-mail assim que aprovar</span></div>`, 'finalizar');
+    const totais = () => {
+      const itens = ['planner', ...Object.keys(marcados).filter((k) => marcados[k])];
+      const nomes = { planner: 'Planner personalizado', caderno: 'Caderno combinando', figurinhas: 'Figurinhas digitais' };
+      $('totais').innerHTML = itens.map((k) => `<div><span>${nomes[k]}</span><span>${preco(k)}</span></div>`).join('')
+        + `<div class="total"><span>Total</span><span>${PL.brl(itens.reduce((t, k) => t + config.precos[k].centavos, 0))}</span></div>`;
+    };
+    totais();
+    app.querySelectorAll('input[data-k]').forEach((c) => c.addEventListener('change', () => {
+      const k = c.dataset.k; marcados[k] = c.checked;
+      c.closest('.pl-bump').dataset.checked = c.checked;
+      if (k === 'figurinhas') PL.evento('planner_figurinhas_marcado', { tipo: c.checked ? 'sim' : 'nao' }, p.nicho);
+      else PL.evento('planner_caderno_opcao', { marcado: c.checked ? 'sim' : 'nao' }, p.nicho);
+      totais();
+    }));
+    $('pagar').onclick = async () => {
+      if (!$('aceite').checked) { $('erro').textContent = 'Marca a caixa dos Termos e da Política para continuar.'; return; }
+      $('pagar').disabled = true; $('erro').textContent = '';
+      try {
+        const eventId = await PL.meta('InitiateCheckout');
+        const r = await api(`/api/pedido/${est.pedido}/comprar`, { aceite: true, caderno: marcados.caderno, figurinhas: marcados.figurinhas,
+          visitor_id: PL.vid, attr: PL.attr, navegador: PL.navegador, eventId, ...PL.metaIds() }, { chave: chave() });
+        location.href = r.url;
+      } catch (e) {
+        $('pagar').disabled = false;
+        $('erro').textContent = e.status === 403 ? 'As vendas abrem em breve. Sua prévia fica salva em Meus planners, com este e-mail.' : e.message;
+      }
+    };
+  }
+
+  // ------------------------------------------------------------------ início
+  (async () => {
+    try { config = Object.assign(config, await api('/api/v2/config')); } catch (e) { /* segue com o padrão */ }
+    const q = new URLSearchParams(location.search);
+    const id = q.get('pedido');
+    if (id) {
+      est.pedido = id; salvar();
+      try {
+        const p = await buscar();
+        if (p.nome && !est.respostas.nome) est.respostas.nome = p.nome;
+        history.replaceState({ tela: p.status === 'gerando' ? 'montando' : 'previa' }, '');
+        if (p.status === 'gerando') return montando();
+        if (p.status === 'previa' || p.status === 'pago') return previa();
+      } catch (e) { /* pedido de outro aparelho sem login: começa de novo */ }
+      est.pedido = null; salvar();
+      history.replaceState(null, '', '/montar');
+    }
+    const n = q.get('nicho');
+    if (n && NICHOS.some((x) => x.id === n) && !est.respostas.nichos.length) { est.respostas.nichos = [n]; salvar(); }
+    history.replaceState({ tela: 'pra' }, '');
+    pra();
+  })();
+})();

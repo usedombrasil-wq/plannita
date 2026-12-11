@@ -1,0 +1,10 @@
+{
+  "assunto": "Prontinho, {{nome}}! Seu planner chegou",
+  "titulo": "Seu planner está te esperando",
+  "paragrafos": [
+    "O {{titulo}} já está pronto. O PDF vai anexado neste e-mail e também fica salvo em Meus planners, para baixar de novo quando quiser.",
+    "Para usar: abra o PDF no GoodNotes, Notability ou Samsung Notes, importe como documento novo e use no modo leitura para tocar nas abas e nos links."
+  ],
+  "botao": { "texto": "Abrir Meus planners", "link": "{{link}}" },
+  "rodape": "Plannita · planners que são a sua cara"
+}

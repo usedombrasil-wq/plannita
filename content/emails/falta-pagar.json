@@ -1,0 +1,10 @@
+{
+  "assunto": "{{nome}}, seu planner ainda está te esperando",
+  "titulo": "A prévia do seu planner continua salva",
+  "paragrafos": [
+    "Você montou o {{titulo}} e ele ficou com a sua cara. A prévia fica guardada por 30 dias.",
+    "Se quiser mudar alguma coisa antes de comprar, ainda dá para pedir ajustes."
+  ],
+  "botao": { "texto": "Ver minha prévia", "link": "{{link}}" },
+  "rodape": "Você recebeu este e-mail porque aceitou receber novidades da Plannita. Para sair da lista, responda com SAIR."
+}

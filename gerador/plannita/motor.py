@@ -147,7 +147,8 @@ class Planner:
             x = bx + k * 96
             if t.familia == "A": caixa(c, x, f.y1 - 48, 88, 26, 13, stroke=t.tinta, lw=0.6)
             else: caixa(c, x, f.y1 - 48, 88, 28, 14, fill=t.tinto(t.forte, 0.14), stroke=t.forte, lw=1)
-            txt(c, x + 44, f.y1 - 38, r, t.f_negrito, 10.5, t.forte if not t.escuro else t.tinta, "center"); link(c, chave, x, f.y1 - 48, 88, 28)
+            cor = t.tinta if (t.escuro or t.familia == "A") else t.forte
+            txt(c, x + 44, f.y1 - 38, r, t.f_negrito, 10.5, cor, "center"); link(c, chave, x, f.y1 - 48, 88, 28)
 
     def pilulas(self, c, itens, x, y, xmax, tam=10):
         """botões pequenos (atalhos); devolve até onde foi"""
@@ -163,7 +164,8 @@ class Planner:
     def pauta(self, fundo):
         """cor das linhas de escrever sobre `fundo`: visível, mas discreta"""
         t = self.t; cor = t.linha; k = 0.0
-        while contraste(cor, fundo) < 1.35 and k < 1: k += 0.05; cor = misturar(t.linha, t.tinta, k)
+        alvo = 4.5 if t.familia == "A" else 1.35            # família A: linhas finas, mas com contraste de leitura
+        while contraste(cor, fundo) < alvo and k < 1: k += 0.05; cor = misturar(t.linha, t.tinta, k)
         return cor
 
     def fita(self, c, x, y, w, k=0, forcar=False):
@@ -197,12 +199,12 @@ class Planner:
         e o título numa etiqueta pequena arredondada"""
         from .tema import espacado
         t = self.t
-        caixa(c, x, y, w, h, 4, fill=t.papel, stroke=misturar(t.papel, t.tinta, 0.35), lw=0.6)
-        caixa(c, x, y, 5, h, 0, fill=t.tinto(cor, 0.7))
-        ss = cortar(c, titulo.upper(), t.f_negrito, 9.5, w - 50)
-        ew = sum(c.stringWidth(ch, t.f_negrito, 9.5) for ch in ss) + 1.6 * max(0, len(ss) - 1) + 22
-        caixa(c, x + 14, y + h - 27, ew, 19, 9.5, fill=t.tinto(cor, 0.45))
-        espacado(c, x + 14 + ew / 2, y + h - 21, ss, t.f_negrito, 9.5, t.tinta, 1.6)
+        caixa(c, x, y, w, h, 4, fill=t.papel, stroke=t.linha_forte, lw=0.6)
+        caixa(c, x, y, 6, h, 0, fill=t.tinto(cor, 0.85))
+        ss = cortar(c, titulo.upper(), t.f_negrito, 10.5, w - 50)
+        ew = sum(c.stringWidth(ch, t.f_negrito, 10.5) for ch in ss) + 1.6 * max(0, len(ss) - 1) + 22
+        caixa(c, x + 14, y + h - 28, ew, 21, 10.5, fill=t.tinto(cor, 0.6))
+        espacado(c, x + 14 + ew / 2, y + h - 21.5, ss, t.f_negrito, 10.5, t.tinta, 1.6)
         topo = y + h - 34; pt = self.pauta(t.papel)
         if tipo == "linhas": linhas(c, x + 14, y + 4, topo, w - 26, gap, pt)
         elif tipo == "checks":
@@ -232,7 +234,7 @@ class Planner:
         t = self.t; xx = x; nl = n + (1 if total else 0)
         if ybase is not None: rh = (ytopo - 30 - ybase) / nl
         fim = ytopo - 30 - nl * rh; listra = t.tinto(t.acentos[0], 0.13)
-        caixa(c, x, fim - 4, w, ytopo - fim + 4, 12, fill=t.papel if not t.escuro else t.caixa, stroke=None if t.escuro else misturar(t.papel, t.acentos[0], 0.7), lw=0.9)
+        caixa(c, x, fim - 4, w, ytopo - fim + 4, 12, fill=t.papel if not t.escuro else t.caixa, stroke=None if t.escuro else (t.linha_forte if t.familia == "A" else misturar(t.papel, t.acentos[0], 0.7)), lw=0.6 if t.familia == "A" else 0.9)
         for k, (tit, fr) in enumerate(colunas):
             cw = w * fr
             if sobrio:

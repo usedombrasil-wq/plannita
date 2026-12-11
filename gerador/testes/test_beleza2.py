@@ -81,6 +81,57 @@ class TestFamilias(unittest.TestCase):
         gerar_planner(r)
 
 
+class TestCapasEContraste(unittest.TestCase):
+    def test_familia_a_contraste_de_leitura(self):
+        from plannita.cores import contraste
+        from plannita.motor import Planner
+        from plannita.formato import de as formato_de
+        for rt in ({"base": "zen"}, {"base": "syllabus"}, {"base": "livre", "familia": "A"},
+                   {"base": "visao", "familia": "A"}):
+            t = tema_da_receita(rt)
+            P = Planner(t, formato_de("deitado"), 2027)
+            for fundo in (t.fundo, t.papel):
+                self.assertGreaterEqual(contraste(t.tinta, fundo), 4.5, rt)
+                self.assertGreaterEqual(contraste(t.suave, fundo), 4.5, rt)
+                self.assertGreaterEqual(contraste(P.pauta(fundo), fundo), 4.5, rt)
+                self.assertGreaterEqual(contraste(t.linha_forte, fundo), 4.5, rt)
+            for cor in t.acentos:   # etiqueta de seção e abas: texto sobre o tom suave
+                for k in (0.5, 0.6, 0.85):
+                    self.assertGreaterEqual(contraste(t.txt_acento, t.tinto(cor, k)), 4.5, (rt, k))
+
+    def test_titulo_da_capa_ano_tem_um_terco_do_ano(self):
+        """mede no desenho: tamanho da fonte do título >= 1/3 do tamanho dos algarismos do ano"""
+        from plannita import tema as tm
+        tamanhos = []
+        orig = tm.txt
+        def espiao(c, x, y, s, f, tam, *a, **k):
+            tamanhos.append((s, tam)); return orig(c, x, y, s, f, tam, *a, **k)
+        tm.txt = espiao
+        try:
+            for titulo in ("Rumo ao INSS", "Quitando minhas dívidas uma por uma", "Rotina calma"):
+                for fmt in ("deitado", "em_pe"):
+                    tamanhos.clear()
+                    r = _receita(formato=fmt); r["tema"] = {"base": "syllabus", "capa": "ano"}
+                    r["capa"] = {"titulo": titulo}; r["paginas"] = r["paginas"][:2]
+                    gerar_planner(r)
+                    ano = max(tam for s, tam in tamanhos if s in ("20", "27"))
+                    tit = max(tam for s, tam in tamanhos if s and s in titulo and s not in ("20", "27"))
+                    self.assertGreaterEqual(tit, ano / 3, (titulo, fmt, tit, ano))
+        finally:
+            tm.txt = orig
+
+    def test_tres_capas_da_familia_a_e_b_sem_caixinha(self):
+        vistas = {tema_da_receita({"base": "livre", "familia": "A", "acentos": [a]}).capa_estilo
+                  for a in ("#C9A98C", "#A7B89A", "#D9B8B0", "#B7C4CF", "#E3CFA6", "#BFA6B8", "#AAB0C0", "#C0B0A0")}
+        self.assertEqual(vistas, {"ano", "arcos", "editorial"})
+        b = {tema_da_receita({"base": "livre", "familia": "B", "acentos": [a]}).capa_estilo
+             for a in ("#F4A6B8", "#9ED9C7", "#B9A6E8", "#A9CFE8", "#F7C59F", "#F9D77E")}
+        self.assertTrue(b <= {"washi", "moldura"}, b)
+        for capa in ("editorial",):
+            for fmt in ("deitado", "em_pe"):
+                r = _receita(formato=fmt); r["tema"] = {"base": "zen", "capa": capa}; gerar_planner(r)
+
+
 class TestKit(unittest.TestCase):
     def test_quebra_equilibrada(self):
         c = canvas.Canvas(io.BytesIO()); f = fontes.titulo("Fredoka")[0]

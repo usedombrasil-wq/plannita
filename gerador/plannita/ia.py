@@ -118,7 +118,7 @@ def schema_ia():
         "fontes": _enum([""] + list(fontes.COMBINACOES), "combinação pronta de fontes; vazio usa fonte_titulo/fonte_texto ou as da base"),
         "enfeites": _lista(_enum(DA_CLIENTE), "0 a 3 enfeites do catálogo"),
         "enfeites_pedidos": _lista({"type": "string"}, "as coisas que a cliente pediu de enfeite, como ela escreveu (0 a 8)"),
-        "capa": _enum([""] + CAPAS_LIVRE, "composição da capa; 'ano' e 'arcos' valem em qualquer base (família A); "
+        "capa": _enum([""] + CAPAS_LIVRE, "composição da capa; 'ano', 'arcos' e 'editorial' valem em qualquer base (família A); "
                       "as outras só na base livre; vazio escolhe sozinho"),
         "familia": _enum(["", "A", "B"], "A = limpo e editorial (creme, serifa, quase sem enfeite); B = fofo ilustrado; "
                          "vazio segue a estética"),
@@ -276,7 +276,13 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
 - Família visual: "A" (limpo editorial: creme, tinta marrom-escuro, títulos em serifa, linhas finas, quase sem
   enfeite) para quem pede algo clean, minimalista, elegante, bege, aesthetic, "estilo caderno de faculdade"; "B" (fofo
   ilustrado, cores e enfeites) para quem pede fofo, colorido, kawaii, divertido. Zen e Syllabus já são A; Visão vai para
-  A se ela pedir algo clean. Na família A, use no máximo 1 enfeite e prefira a capa "ano" ou "arcos".
+  A se ela pedir algo clean. Na família A, use no máximo 1 enfeite.
+- Capa (campo tema.capa), escolhida pelo texto dela, nunca sempre a mesma:
+  família A: "ano" (o ano gigante) quando é contagem até uma data marcada: prova, concurso, vestibular, residência,
+  formatura, casamento; "arcos" quando o texto é afetivo ou de memórias: família, filhos, pet, viagens, fotos,
+  diário; "editorial" (faixa larga com o título) para rotina, finanças e dívidas, trabalho, casa, minimalismo.
+  família B (base livre): "faixa" (faixa diagonal com o título) para estudo, trabalho, metas; "padrao" (moldura
+  cheia de enfeites) para casa, pet, fofura, kawaii, hobbies; "canto" e "selo" só se ela pedir algo bem delicado ou de etiqueta.
 - fontes: escolha a combinação que conversa com ela: elegante, editorial ou romantica (família A, serifadas),
   caderno (letra à mão), fofa ou retro (família B). Vazio deixa a da estética.
 - frases: 4 a 12 frases curtas para o canto das semanas, no tom dela e no assunto dela (estudo, casa, dinheiro...),

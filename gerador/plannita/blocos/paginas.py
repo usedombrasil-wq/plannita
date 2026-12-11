@@ -257,6 +257,7 @@ def cor_pauta(t, fundo, alvo):
     """cor das linhas/pontos de escrever: parte da linha do tema e escurece (ou clareia, no escuro) até ter contraste
     `alvo` com o fundo. Sem isso, temas claros (girassol, nuvens) ficavam com a pauta quase invisível."""
     from ..cores import contraste
+    if t.familia == "A": alvo = max(alvo, 4.5)          # família A: pauta legível no creme (4,5:1)
     cor = t.linha; k = 0.0
     while contraste(cor, fundo) < alvo and k < 1: k += 0.05; cor = misturar(t.linha, t.tinta, k)
     return cor

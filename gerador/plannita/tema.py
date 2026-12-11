@@ -17,8 +17,8 @@ from .base import caixa, txt, caber, cortar, grade
 SITE = {"Zen": "zen", "Visão": "visao", "Dark Pastel": "dark_pastel", "Syllabus": "syllabus", "Plannita 2027": "plannita_2027",
         "Deixa com a gente": "livre"}
 BASES = ["livre", "zen", "visao", "dark_pastel", "syllabus", "plannita_2027", "plannita", "cachorrinhos"]
-CAPAS_LIVRE = ["canto", "padrao", "faixa", "selo", "ano", "arcos"]   # nomes que a receita aceita (a IA escolhe entre eles)
-CAPAS_A = ("ano", "arcos")           # composições da família A: valem em qualquer base
+CAPAS_LIVRE = ["canto", "padrao", "faixa", "selo", "ano", "arcos", "editorial"]   # nomes que a receita aceita (a IA escolhe entre eles)
+CAPAS_A = ("ano", "arcos", "editorial")           # composições da família A: valem em qualquer base
 FAMILIA_BASE = {"zen": "A", "syllabus": "A"}   # as outras estéticas são B (Visão pode ir para A se ela pedir)
 # família A ("Deixa com a gente"): creme, tinta marrom-escuro, serifa; a IA ainda pode trocar as cores
 PADRAO_A = dict(fundo="#FAF7F2", papel="#FFFDF9", tinta="#3B332E", caixa="#F5F1EA", botao="#3B332E", marca="#B08968",
@@ -28,10 +28,11 @@ DESCRICAO_CAPAS = {"canto": "buquê de enfeites num canto, cartão do título ao
                    "faixa": "título escrito numa faixa larga de washi tape, com varal de enfeites",
                    "selo": "título numa etiqueta central, fileiras de enfeites em círculos, fundo xadrez",
                    "ano": "família A: o ano gigante empilhado (20/27) em serifa, título menor e uma faixa de cor",
-                   "arcos": "família A: 3 molduras em arco vazias (cole aqui suas fotos) com o título embaixo"}
+                   "arcos": "família A: 3 molduras em arco vazias (cole aqui suas fotos) com o título embaixo",
+                   "editorial": "família A: faixa larga de cor atravessando a capa com o título grande em serifa"}
 # composições desenhadas: os nomes da receita apontam para elas; sem escolha, o código sorteia (fixo por tema)
 COMPOSICAO = {"canto": "buque", "padrao": "moldura", "faixa": "washi", "buque": "buque", "moldura": "moldura",
-              "washi": "washi", "selo": "selo", "ano": "ano", "arcos": "arcos"}
+              "washi": "washi", "selo": "selo", "ano": "ano", "arcos": "arcos", "editorial": "editorial"}
 COMPOSICOES = ["buque", "moldura", "washi", "selo"]
 
 
@@ -108,6 +109,13 @@ def _sat(cor):
 def _saturar(cor, minimo):
     h, l, sat = colorsys.rgb_to_hls(cor.red, cor.green, cor.blue)
     return cor if sat >= minimo else Color(*colorsys.hls_to_rgb(h, l, minimo))
+
+
+def no_contraste(cor, alvo_cor, fundos, minimo):
+    """puxa `cor` para `alvo_cor` até ter contraste `minimo` com todos os `fundos`"""
+    k = 0.0; base = cor
+    while min(contraste(cor, f) for f in fundos) < minimo and k < 1: k += 0.04; cor = misturar(base, alvo_cor, k)
+    return cor
 
 
 def _firmar(a, ref, papel):
@@ -198,7 +206,8 @@ def tema_da_receita(rt=None):
         else:   # vazio: escolha estável (mesmo tema -> mesma capa; prévia = PDF final)
             import zlib
             k = zlib.crc32(("|".join(enfeites) + "|".join(hexa(a) for a in acentos)).encode())
-            capa_estilo = CAPAS_A[k % 2] if familia == "A" else COMPOSICOES[k % 4]
+            # família B: a faixa diagonal ou a moldura cheia (mais fortes que a caixinha no meio)
+            capa_estilo = CAPAS_A[k % 3] if familia == "A" else ("washi", "moldura")[k % 2]
 
     t = Tema(base=base, estilo=base, fundo=fundo, papel=papel, tinta=tinta, suave=suave, linha=linha, caixa=caixa_,
              marca=marca, marca_txt=marca_txt, forte=forte, forte_txt=forte_txt, botao=botao, botao_txt=botao_txt, acentos=acentos, txt_acento=txt_acento,
@@ -207,7 +216,12 @@ def tema_da_receita(rt=None):
              ornamento=p.get("ornamento", "coracao"), padrao={k: H(v) for k, v in p.get("padrao", {}).items()},
              capa_estilo=capa_estilo, ajustes=ajustes, familia=familia, ornados=0, ano=None)
     if base == "livre" and not t.enfeites: t.enfeites = []
-    if familia == "A": t.enfeites = t.enfeites[:1]       # enfeite mínimo: um só motivo, pequeno
+    if familia == "A":
+        t.enfeites = t.enfeites[:1]                       # enfeite mínimo: um só motivo, pequeno
+        # contraste de leitura (WCAG AA, 4,5:1) no creme: texto suave, linhas e texto sobre as cores suaves
+        t.suave = no_contraste(t.suave, t.tinta, (t.fundo, t.papel), 4.5)
+        t.linha_forte = no_contraste(t.linha, t.tinta, (t.fundo, t.papel), 4.5)
+        t.txt_acento = t.tinta if not t.escuro else t.txt_acento
     # texto também sobre os fundos tingidos das caixas e cartões (até tinto 0,4): 4,5:1
     tingidos = [t.tinto(a, k) for a in acentos for k in (0.16, 0.34, 0.4)]
     t.tinta = ajustar(t.tinta, [fundo, papel, caixa_] + tingidos, 4.5)
@@ -592,33 +606,100 @@ def _etiqueta_nome(c, t, cx, y, nome):
     espacado(c, cx, y, s, t.f_negrito, tam, t.tinta, esp=2)
 
 
+def _fundo_estetica(c, t, x, y, w, h):
+    """a padronagem/cor da estética num retângulo (metade do número na capa Ano gigante, faixa editorial).
+    Devolve a cor de fundo dominante, para escolher a cor do texto por cima."""
+    pd = t.padrao or {}
+    c.saveState(); pth = c.beginPath(); pth.rect(x, y, w, h); c.clipPath(pth, stroke=0, fill=0)
+    if t.base == "syllabus":
+        xadrez(c, x, y, w, h, pd["risco"], fundo=t.papel); dom = misturar(t.papel, pd["risco"], 0.25)
+    elif t.base == "visao":
+        zebra(c, x, y, w, h, pd["fundo"], pd["risco"], 3); dom = pd["fundo"]
+    elif t.base == "dark_pastel":
+        c.setFillColor(t.fundo); c.rect(x, y, w, h, fill=1, stroke=0); grade(c, x, y, w, h, 22, pd.get("risco", t.linha), 0.5); dom = t.fundo
+    elif t.base in ("cachorrinhos", "plannita_2027") and pd.get("fundo") is not None:
+        c.setFillColor(pd["fundo"]); c.rect(x, y, w, h, fill=1, stroke=0); dom = pd["fundo"]
+    else:
+        dom = t.tinto(t.acentos[0], 0.55); c.setFillColor(dom); c.rect(x, y, w, h, fill=1, stroke=0)
+    c.restoreState()
+    return dom
+
+
+def _cor_sobre(t, fundo):
+    return t.tinta if contraste(t.tinta, fundo) >= contraste(t.papel, fundo) else t.papel
+
+
+def _caber_titulo(c, t, titulo, larg, alto, tmax, tmin, linhas_max=3):
+    """maior tamanho (de tmax até tmin) em que o título cabe em até `linhas_max` linhas equilibradas na caixa"""
+    from .base import quebrar, quebrar_equilibrado
+    tam = tmax
+    while tam >= tmin:
+        ls = quebrar_equilibrado(c, titulo, t.f_titulo, tam, larg)
+        if len(ls) > 2: ls = quebrar(c, titulo, t.f_titulo, tam, larg)
+        sozinha = len(ls) > 2 and any(len(l) <= 3 for l in ls)      # "Rumo / ao / INSS": prefere 2 linhas menores
+        if (not sozinha and len(ls) <= linhas_max and all(c.stringWidth(l, t.f_titulo, tam) <= larg for l in ls)
+                and tam * (0.95 + 1.05 * (len(ls) - 1)) <= alto): return ls, tam
+        tam -= 2
+    return None, tmin
+
+
 def capa_ano(c, t, f, titulo, sub, nome):
-    """"Ano gigante": o ano empilhado (20 / 27) em serifa enorme, faixa de cor, título menor embaixo"""
+    """"Ano gigante": metade com o ano empilhado (20 / 27) sobre a padronagem da estética; a outra metade é do
+    título, grande (no mínimo 1/3 da altura dos algarismos do ano), legível em miniatura"""
     w, h = f.w, f.h; ano = str(t.ano or datetime.date.today().year)
     c.setFillColor(t.fundo); c.rect(0, 0, w, h, fill=1, stroke=0)
-    cor = t.acentos[0]
     if not f.em_pe:
-        fx = w * 0.42                                                   # faixa vertical de cor à esquerda
-        c.setFillColor(t.tinto(cor, 0.55)); c.rect(0, 0, fx, h, fill=1, stroke=0)
-        tam = min(h * 0.4, caber(c, ano[:2], t.f_titulo, 400, fx * 0.8, minimo=120))
-        for k, par in enumerate((ano[:2], ano[2:])):
-            txt(c, fx / 2, h / 2 + (0.08 if k == 0 else -0.74) * tam, par, t.f_titulo, tam, t.tinta, "center")
-        cx, larg = fx + (w - fx) / 2, (w - fx) * 0.78
-        ls, tt = _titulo_grande(c, t, titulo, larg, 64, 34)
-        yl = _escrever_titulo(c, t, cx, h / 2 + 70, ls, tt, t.tinta)
+        nx, ny, nw, nh = 0, 0, w * 0.42, h
+        tx, ty, tw, th = nw, 0, w - nw - 30, h
     else:
-        fy = h * 0.5                                                    # faixa horizontal em cima
-        c.setFillColor(t.tinto(cor, 0.55)); c.rect(0, h - fy, w, fy, fill=1, stroke=0)
-        tam = min(fy * 0.42, caber(c, ano[:2], t.f_titulo, 400, w * 0.6, minimo=120))
-        for k, par in enumerate((ano[:2], ano[2:])):
-            txt(c, w / 2, h - fy / 2 + (0.1 if k == 0 else -0.72) * tam, par, t.f_titulo, tam, t.tinta, "center")
-        cx, larg = w / 2, w * 0.78
-        ls, tt = _titulo_grande(c, t, titulo, larg, 64, 34)
-        yl = _escrever_titulo(c, t, cx, h - fy - 70, ls, tt, t.tinta)
-    c.setStrokeColor(t.tinta); c.setLineWidth(0.75); c.line(cx - 40, yl - 26, cx + 40, yl - 26)
-    if sub: espacado(c, cx, yl - 56, cortar(c, sub, t.f_negrito, 11, larg * 0.75), t.f_negrito, 11, t.suave, 2.4)
-    t.ornar(c, cx, yl - 108, 14)
-    _etiqueta_nome(c, t, cx, 70, nome)
+        nx, ny, nw, nh = 0, h * 0.5, w, h * 0.5
+        tx, ty, tw, th = 0, 0, w - 30, h * 0.5
+    dom = _fundo_estetica(c, t, nx, ny, nw, nh); cor_num = _cor_sobre(t, dom)
+    T = min(nh * (0.4 if not f.em_pe else 0.42), caber(c, ano[:2], t.f_titulo, 400, nw * 0.78, minimo=100))
+    larg, alto = tw * 0.86, th * 0.66
+    nmax = 4 if len(titulo.split()) > 4 else 3
+    while True:   # o título manda: se não couber com 1/3 do ano, o ano diminui
+        ls, tt = _caber_titulo(c, t, titulo, larg, alto, T * 0.62, T * 0.36, nmax)
+        if ls or T < 80: break
+        T *= 0.92
+    if not ls: ls, tt = _titulo_grande(c, t, titulo, larg, 60, 30)
+    for k, par in enumerate((ano[:2], ano[2:])):
+        txt(c, nx + nw / 2, ny + nh / 2 + (0.06 if k == 0 else -0.76) * T, par, t.f_titulo, T, cor_num, "center")
+    cx = tx + tw / 2
+    bloco = tt * (0.95 + 1.05 * (len(ls) - 1)) + (70 if sub else 30)
+    ytop = ty + th / 2 + bloco / 2 + 10
+    y = ytop - tt * 0.8
+    for ln in ls: txt(c, cx, y, ln, t.f_titulo, tt, t.tinta, "center"); y -= tt * 1.05
+    yl = y + tt * 1.05
+    c.setStrokeColor(t.tinta); c.setLineWidth(0.9); c.line(cx - 50, yl - 30, cx + 50, yl - 30)
+    if sub: espacado(c, cx, yl - 62, cortar(c, sub, t.f_negrito, 14, larg * 0.7), t.f_negrito, 14, t.tinta, 2.6)
+    _etiqueta_nome(c, t, cx, ty + 48, nome)
+    _abas_capa(c, t, w, h)
+
+
+def capa_editorial(c, t, f, titulo, sub, nome):
+    """"Faixa editorial": faixa larga de cor (ou a padronagem da estética) atravessando a capa, com o título grande
+    em serifa por cima; ano pequeno em caixa-alta espaçada no alto, subtítulo e nome embaixo"""
+    w, h = f.w, f.h; ano = str(t.ano or datetime.date.today().year)
+    c.setFillColor(t.fundo); c.rect(0, 0, w, h, fill=1, stroke=0)
+    fh = h * (0.42 if not f.em_pe else 0.34); fy = h * 0.5 - fh / 2 + (0 if not f.em_pe else h * 0.04)
+    dom = _fundo_estetica(c, t, 0, fy, w, fh)
+    larg = w * 0.8; alto = fh * 0.82
+    ls, tt = _caber_titulo(c, t, titulo, larg, alto, fh * 0.5, 34)
+    if not ls: ls, tt = _titulo_grande(c, t, titulo, larg, 60, 30)
+    if t.base in ("syllabus", "visao"):          # padronagem forte: cartão de papel atrás do título
+        lw = max(c.stringWidth(l, t.f_titulo, tt) for l in ls) + 70
+        bh = tt * (0.95 + 1.05 * (len(ls) - 1)) + 50
+        caixa(c, w / 2 - lw / 2, h * 0.5 - bh / 2 + (fy + fh / 2 - h * 0.5), lw, bh, 6, fill=t.papel); dom = t.papel
+    cor = _cor_sobre(t, dom)
+    bloco = tt * (0.95 + 1.05 * (len(ls) - 1)); y = fy + fh / 2 + bloco / 2 - tt * 0.8
+    for ln in ls: txt(c, w / 2, y, ln, t.f_titulo, tt, cor, "center"); y -= tt * 1.05
+    c.setStrokeColor(t.tinta); c.setLineWidth(0.9)
+    c.line(w * 0.1, fy + fh + 18, w * 0.9, fy + fh + 18); c.line(w * 0.1, fy - 18, w * 0.9, fy - 18)
+    espacado(c, w / 2, fy + fh + 44, f"planner {ano}", t.f_negrito, 15, t.tinta, 4)
+    if sub: espacado(c, w / 2, fy - 52, cortar(c, sub, t.f_negrito, 14, w * 0.7), t.f_negrito, 14, t.tinta, 2.6)
+    t.ornar(c, w / 2, fy - 96, 13)
+    _etiqueta_nome(c, t, w / 2, 56, nome)
     _abas_capa(c, t, w, h)
 
 
@@ -634,9 +715,9 @@ def capa_arcos(c, t, f, titulo, sub, nome):
         alto = ah * (1.12 if k == 1 else 1)                            # o do meio mais alto, todos na mesma base
         arco_foto(c, t, x0 + k * (aw + gap), yb, aw, alto,
                   "cole aqui sua foto" if k == 1 else "", fill=t.tinto(t.acentos[k % len(t.acentos)], 0.28))
-    ls, tt = _titulo_grande(c, t, titulo, w * 0.8, 76 if not f.em_pe else 66, 36)
-    yl = _escrever_titulo(c, t, w / 2, yb - 40, ls, tt, t.tinta)
-    if sub: espacado(c, w / 2, yl - 40, cortar(c, sub, t.f_negrito, 11, w * 0.6), t.f_negrito, 11, t.suave, 2.4)
+    ls, tt = _titulo_grande(c, t, titulo, w * 0.84, 96 if not f.em_pe else 84, 46)
+    yl = _escrever_titulo(c, t, w / 2, yb - 26, ls, tt, t.tinta)
+    if sub: espacado(c, w / 2, yl - 44, cortar(c, sub, t.f_negrito, 13, w * 0.6), t.f_negrito, 13, t.tinta, 2.6)
     ano = str(t.ano or "")
     if ano: txt(c, w / 2, h - 70, ano, t.f_titulo, 22, t.tinta, "center")
     _etiqueta_nome(c, t, w / 2, 64, nome)
@@ -649,5 +730,6 @@ CAPAS = {"livre": capa_livre, "plannita": capa_plannita, "cachorrinhos": capa_ca
 
 def desenhar_capa(c, t, f, titulo, sub, nome, ano=None):
     t.ano = ano
-    if t.capa_estilo in CAPAS_A: return (capa_ano if t.capa_estilo == "ano" else capa_arcos)(c, t, f, titulo, sub, nome)
+    if t.capa_estilo in CAPAS_A:
+        return {"ano": capa_ano, "arcos": capa_arcos, "editorial": capa_editorial}[t.capa_estilo](c, t, f, titulo, sub, nome)
     CAPAS[t.base](c, t, f, titulo, sub, nome)

@@ -7,6 +7,8 @@ POST /checar       {"receita": {...}} -> {ok, problemas, avisos}
 POST /padrao       {"nicho", "estetica", "nome", "ano", "formato"} -> {receita}   (plano B)
 GET  /saude        -> {ok: true}
 GET  /relatorio/enfeites?dias=7&top=30  -> palavras mais pedidas sem enfeite (precisa de GERADOR_TOKEN)
+GET  /enfeites/ia?status=pendentes      -> enfeites desenhados pela IA (experimento) para o admin revisar
+POST /enfeites/ia/{id}                  {"aprovar": true|false} -> aprovado vira parte fixa da biblioteca
 
 Se a variável GERADOR_TOKEN existir, toda rota (menos /saude) exige o cabeçalho X-Gerador-Token igual a ela.
 Rodar: .venv/bin/uvicorn servico:app --host 0.0.0.0 --port ${PORT:-8000}"""
@@ -86,6 +88,28 @@ def rota_gerar(p: PedidoGerar):
     if p.previa: previas = [_b64(x) for x in png_paginas(pdf, info.get("previa") or [0, 1, 2, 3] if p.produto == "planner" else [0, 1, 2, 3], 0.8)]
     return {"arquivo": info.get("arquivo"), "paginas": info.get("paginas") or info.get("folha_paginas"),
             "arquivo_base64": _b64(dado), "previa_png_base64": previas, "info": info}
+
+
+class Decisao(BaseModel):
+    aprovar: bool
+
+
+@app.get("/enfeites/ia", dependencies=[Depends(_token)])
+def rota_enfeites_ia(status: Literal["pendentes", "aprovados", "recusados"] = "pendentes"):
+    if not os.environ.get("GERADOR_TOKEN"): raise HTTPException(503, "admin desligado: falta GERADOR_TOKEN")
+    from plannita import enfeite_ia
+    campos = ("id", "palavra", "status", "nota", "desenhos", "criado", "decidido", "png_base64")
+    return {"ativo": enfeite_ia.ativo(), "itens": [{k: e.get(k) for k in campos} for e in enfeite_ia.listar(status)][:200]}
+
+
+@app.post("/enfeites/ia/{id_}", dependencies=[Depends(_token)])
+def rota_decidir(id_: str, d: Decisao):
+    if not os.environ.get("GERADOR_TOKEN"): raise HTTPException(503, "admin desligado: falta GERADOR_TOKEN")
+    from plannita import enfeite_ia
+    if not id_.isalnum(): raise HTTPException(400, "id inválido")
+    item = enfeite_ia.decidir(id_, d.aprovar)
+    if not item: raise HTTPException(404, "não encontrado")
+    return {"id": item["id"], "status": item["status"]}
 
 
 @app.get("/relatorio/enfeites", dependencies=[Depends(_token)])

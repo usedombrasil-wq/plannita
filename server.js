@@ -226,6 +226,51 @@ ${linhas.map((l) => `<tr><td>${esc(l.palavra)}</td><td>${esc(l.pedidos)}</td><td
 </tbody></table></body></html>`);
 });
 
+// ---------------------------------------------------------------- admin: enfeites desenhados pela IA (experimento)
+// Mesma senha do admin. Aprovado vira parte fixa da biblioteca; recusado nunca mais é usado.
+function admin(req, res) {
+  const ok = senhaAdminOk(req);
+  if (ok === null) { res.status(404).send('Não encontrado'); return false; }
+  res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
+  if (!ok) { res.set('WWW-Authenticate', 'Basic realm="Plannita admin"').status(401).send('Senha necessária'); return false; }
+  return true;
+}
+const STATUS_IA = { pendentes: 'Pendentes', aprovados: 'Aprovados', recusados: 'Recusados' };
+
+app.get('/admin/enfeites/novos', async (req, res) => {
+  if (!admin(req, res)) return;
+  const status = STATUS_IA[req.query.status] ? req.query.status : 'pendentes';
+  let r;
+  try { r = await gerador.enfeitesIa(status); } catch (e) { r = { status: 502, json: {} }; }
+  if (r.status !== 200) return res.status(502).send('O gerador não respondeu. Tente de novo em instantes.');
+  const itens = r.json.itens || [];
+  const nota = (n) => n ? `parece ${esc(n.parece_o_objeto)} · estilo ${esc(n.no_estilo)} · sem marca ${esc(n.livre_de_personagem_e_marca)}` : '';
+  res.type('html').send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Enfeites novos · Plannita</title>
+<style>body{font-family:system-ui,sans-serif;max-width:900px;margin:40px auto;padding:0 16px;color:#3D2B33}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.card{border:1px solid #eee;border-radius:16px;padding:12px;text-align:center}.card img{width:160px;height:160px}
+.card b{display:block;font-size:18px;margin:4px 0}.card small{color:#8a7a80;display:block;margin-bottom:8px}
+button{border:0;border-radius:999px;padding:8px 14px;margin:2px;cursor:pointer;font-weight:600}
+.sim{background:#1A8F5A;color:#fff}.nao{background:#f1e4e8;color:#8a2140}nav a{margin-right:12px}</style></head><body>
+<h1>Enfeites desenhados pela IA</h1>
+<p>O recurso está <b>${r.json.ativo ? 'ligado' : 'desligado'}</b> (ENFEITE_IA_ATIVO). Aprovado vira parte fixa da biblioteca.</p>
+<nav>${Object.entries(STATUS_IA).map(([k, v]) => `<a href="?status=${k}">${k === status ? '<b>' + v + '</b>' : v}</a>`).join('')}<a href="/admin/enfeites">Palavras pedidas</a></nav>
+<div class="grade">${itens.map((e) => `<div class="card"><img alt="${esc(e.palavra)}" src="data:image/png;base64,${esc(e.png_base64)}">
+<b>${esc(e.palavra)}</b><small>${nota(e.nota)}<br>${esc((e.criado || '').slice(0, 10))}</small>
+${status === 'pendentes' ? `<form method="post" action="/admin/enfeites/novos/${esc(e.id)}"><button class="sim" name="aprovar" value="1">Aprovar</button><button class="nao" name="aprovar" value="0">Recusar</button></form>` : ''}</div>`).join('')
+  || '<p>Nada por aqui.</p>'}</div></body></html>`);
+});
+
+app.post('/admin/enfeites/novos/:id', express.urlencoded({ extended: false }), async (req, res) => {
+  if (!admin(req, res)) return;
+  if (!/^[a-z0-9]{1,40}$/i.test(req.params.id)) return res.status(400).send('id inválido');
+  let r;
+  try { r = await gerador.decidirEnfeite(req.params.id, req.body.aprovar === '1'); } catch (e) { r = { status: 502 }; }
+  if (r.status !== 200) return res.status(r.status === 404 ? 404 : 502).send('Não deu para salvar. Tente de novo.');
+  res.redirect(303, '/admin/enfeites/novos');
+});
+
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: AMBIENTE === 'teste' ? 0 : '1h' }));
 
 if (require.main === module) {

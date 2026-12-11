@@ -170,9 +170,14 @@ def _pdf_soltas(figs, margem=10):
 
 def _pngs(pdf, figs, escala=4):
     import pypdfium2 as pdfium
-    doc = pdfium.PdfDocument(pdf); saida = []
-    for i, g in enumerate(figs):
-        img = doc[i].render(scale=escala, fill_color=(255, 255, 255, 0), may_draw_forms=False).to_pil().convert("RGBA")
+    from .verificar import TRAVA_PDFIUM
+    with TRAVA_PDFIUM:   # pdfium: uma thread por vez
+        doc = pdfium.PdfDocument(pdf)
+        imgs = [doc[i].render(scale=escala, fill_color=(255, 255, 255, 0), may_draw_forms=False).to_pil().convert("RGBA")
+                for i in range(len(figs))]
+        doc.close()
+    saida = []
+    for i, (g, img) in enumerate(zip(figs, imgs)):
         caixa_ = img.getchannel("A").getbbox()
         if caixa_: img = img.crop(caixa_)
         b = io.BytesIO(); img.save(b, "PNG", optimize=True); saida.append((f"{i + 1:02d}-{g.nome}.png", b.getvalue()))

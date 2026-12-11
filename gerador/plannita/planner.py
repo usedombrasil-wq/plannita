@@ -41,7 +41,7 @@ def _serie(e, b, params, n_semanas):
     """quantas páginas o item gera e como ele se repete"""
     if e.bloco == "mes": return 12, "mensal"
     if e.bloco == "semana": return n_semanas, "semanal"
-    if b.paginas: return b.paginas(params), ""
+    if b.paginas and b.paginas(params): return b.paginas(params), ""
     if e.repetir == "mensal": return 12, "mensal"
     return min(e.quantidade, b.max_qtd), ""
 
@@ -85,7 +85,8 @@ def montar(rec):
             mes = j if rep == "mensal" else (_mes_da_semana(P, j) if rep == "semanal" else None)
             ano, m = P.meses[mes if mes is not None else 0]
             vars_ = {"mes": MESES[m - 1], "ano": ano if rep else rec.ano, "n": j + 1, "nome": nome1,
-                     "materia": params.materias[j].nome if e.bloco == "edital" else ""}
+                     "materia": (params.materias[j].nome if e.bloco == "edital" else
+                                 params.materias[j // params.folhas_por_materia] if e.bloco == "cornell" and params.materias else "")}
             ctx = Ctx(P=P, t=t, f=f, receita=rec, p=params, i=j, n=n, mes=mes, secao=chaves[0],
                       titulo=_molde(e.titulo or b.titulo, vars_),
                       ant=chaves[j - 1] if j > 0 and e.bloco != "mes" else None,

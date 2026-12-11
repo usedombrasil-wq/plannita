@@ -240,15 +240,57 @@ class TesteRoteiroDeTeste(unittest.TestCase):
             ia.Respostas.model_validate(c["respostas"])
 
     def test_rodada_sem_api(self):
+        def simples():   # receita que cabe no texto 17 (casamento): só seções de base
+            d = boa(); d["paginas"] = [p for p in d["paginas"] if p["bloco"] in ("calendario_ano", "mes", "rotina", "semana", "notas")]
+            return d
         from ferramentas import testar_ia
         casos = testar_ia.carregar([testar_ia.PASTA_PADRAO], ["12", "17"])
         saida = tempfile.mkdtemp()
         hk = boa(); hk["capa"]["titulo"] = "Planner da Kuromi"   # reprova 2x -> plano B
         with mock.patch.object(ia, "_cliente_padrao", side_effect=[ClienteFalso(hk, hk), ClienteFalso(hk, hk),
-                                                                   ClienteFalso(boa()), ClienteFalso(boa())]):
+                                                                   ClienteFalso(simples()), ClienteFalso(simples())]):
             res = testar_ia.rodar(casos, ["sonnet", "haiku"], saida, 30)
         self.assertEqual([r["origem"] for r in res], ["plano_b", "plano_b", "ia", "ia"])
         for r in res:
             self.assertEqual(r["links_quebrados"], 0); self.assertIn("proibidos", r)
         self.assertTrue(os.path.exists(os.path.join(saida, "folhas", "12-personagem__sonnet.png")))
         self.assertIn("| 17-dados-pessoais | haiku |", testar_ia.tabela(res))
+
+
+class TesteRegrasDoPedido(unittest.TestCase):
+    def _r(self, texto, nichos): return ia.Respostas(texto=texto, nichos=nichos)
+
+    def test_secao_sem_motivo_reprova(self):
+        from plannita.checagem import checar_pedido
+        rec = {"paginas": [{"bloco": "dividas"}, {"bloco": "orcamento_mes"}, {"bloco": "mes"}]}
+        txt = "Quero juntar dinheiro pros jogos e controlar meus gastos"
+        pr = checar_pedido(rec, txt, ["financas"])
+        self.assertEqual(len(pr), 1); self.assertIn("dividas", pr[0])
+        self.assertEqual(checar_pedido(rec, "Meu cartão estourou", ["financas"]), [])
+        self.assertEqual(checar_pedido(rec, "", ["financas"]), [])          # texto vazio: o nicho decide
+
+    def test_materia_citada_precisa_de_pagina(self):
+        from plannita.checagem import checar_pedido
+        rec = {"paginas": [{"bloco": "cornell", "params": {"materias": ["Tipografia", "Fotografia"]}}]}
+        pr = checar_pedido(rec, "aulas", ["faculdade"], ["Tipografia", "Fotografia", "História da Arte"])
+        self.assertEqual(len(pr), 1); self.assertIn("História da Arte", pr[0])
+
+    def test_contagem_com_mes_citado(self):
+        from plannita.checagem import checar_pedido
+        rec = {"paginas": [{"bloco": "contagem_regressiva", "params": {"evento": "Prova de abril"}}]}
+        self.assertEqual(len(checar_pedido(rec, "prova em abril", ["faculdade"])), 1)
+        rec["paginas"][0]["params"]["mes"] = 4
+        self.assertEqual(checar_pedido(rec, "prova em abril", ["faculdade"]), [])
+
+    def test_contagem_sem_data_mostra_campo(self):
+        from plannita.planner import gerar_planner
+        from pypdf import PdfReader
+        import io
+        r = {"nome": "Ana", "ano": 2027, "tema": {"base": "livre"}, "capa": {"titulo": "Teste"},
+             "paginas": [{"bloco": "contagem_regressiva", "params": {"evento": "Prova de abril", "mes": 4}},
+                         {"bloco": "contagem_regressiva", "params": {"evento": "Viagem"}},
+                         {"bloco": "cornell", "params": {"materias": ["Tipografia", "Fotografia"], "folhas_por_materia": 2}}]}
+        pdf, info = gerar_planner(r)
+        texto = " ".join(p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages)
+        self.assertIn("data da prova: ____/04/2027", texto); self.assertIn("data: ____/____/______", texto)
+        self.assertIn("Tipografia", texto); self.assertEqual(info["paginas"], 2 + 12 + 2 + 4)   # o mês entra sozinho (abas)

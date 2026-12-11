@@ -305,11 +305,30 @@ def grade_horario(x):
             caixa(c, f.x0 + tw + k * dw + 2, yy + 2, dw - 4, rh - 4, 6, fill=t.caixa, stroke=t.linha, lw=0.6)
 
 
-@bloco("cornell", "Cornell", "folha de anotação no método Cornell (palavras-chave, anotações e resumo)", titulo="Anotações Cornell",
-       sub=lambda x: f"folha {x.i + 1}" if x.n > 1 else None, max_qtd=40)
+class PCornell(Params):
+    materias: List[Curto] = Field(default_factory=list, max_length=12,
+                                  description="uma série de folhas para cada matéria (o nome já vem escrito); vazio = folhas soltas (use quantidade)")
+    folhas_por_materia: int = Field(3, ge=1, le=10)
+
+
+def _cornell_mat(x):
+    return x.p.materias[x.i // x.p.folhas_por_materia] if x.p.materias else ""
+
+
+def _sub_cornell(x):
+    if x.p.materias:
+        k = x.i % x.p.folhas_por_materia; m = _cornell_mat(x)
+        nome = "" if m in (getattr(x, "titulo", "") or "") else f"{m} · "
+        return f"{nome}folha {k + 1} de {x.p.folhas_por_materia}"
+    return f"folha {x.i + 1}" if x.n > 1 else None
+
+
+@bloco("cornell", "Cornell", "folhas de anotação no método Cornell (palavras-chave, anotações e resumo); com `materias`, "
+       "uma série de folhas por matéria", PCornell, titulo="Anotações Cornell", sub=_sub_cornell, max_qtd=40,
+       paginas=lambda p: len(p.materias) * p.folhas_por_materia)
 def cornell(x):
     c, t, f, P = x.c, x.t, x.f, x.P
-    _campos(x, f.x0, x.y + 8, f.largura * 0.55 - 20, ["Matéria"], 28)
+    _campos(x, f.x0, x.y + 8, f.largura * 0.55 - 20, ["Matéria"], 28, valores=[_cornell_mat(x)])
     _campos(x, f.x0 + f.largura * 0.6, x.y + 8, f.largura * 0.4, ["Data"], 28)
     topo = x.y - 34; resumo = (topo - f.y0) * (0.22 if not f.em_pe else 0.2)
     lw = f.largura * 0.3
@@ -494,6 +513,7 @@ class PContagem(Params):
     evento: Medio = "o grande dia"
     data: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     dias: int = Field(30, ge=7, le=100)
+    mes: Optional[int] = Field(None, ge=1, le=12, description="mês do evento quando a cliente disse só o mês (sem o dia)")
 
     @field_validator("data")
     @classmethod
@@ -502,10 +522,23 @@ class PContagem(Params):
         return v
 
 
+def _sem_acento(s):
+    import unicodedata
+    return unicodedata.normalize("NFKD", str(s).lower()).encode("ascii", "ignore").decode()
+
+
+PROVAS = ("prova", "concurso", "vestibular", "enem", "oab", "exame", "simulado", "residencia", "teste")
+
+
 def _sub_contagem(x):
     if x.p.data:
         d = datetime.date.fromisoformat(x.p.data); return f"{x.p.evento} · {d.day:02d}/{d.month:02d}/{d.year}"
-    return x.p.evento
+    # sem data: campo para ela preencher, nunca vazio sem explicação (com o mês, se ela disse)
+    rotulo = "data da prova" if any(w in _sem_acento(x.p.evento) for w in PROVAS) else "data"
+    if x.p.mes:
+        ano = next((a for a, m in x.P.meses if m == x.p.mes), x.P.meses[0][0])
+        return f"{x.p.evento} · {rotulo}: ____/{x.p.mes:02d}/{ano}"
+    return f"{x.p.evento} · {rotulo}: ____/____/______"
 
 
 @bloco("contagem_regressiva", "Contagem", "contagem regressiva para uma data (prova, viagem, formatura)", PContagem,

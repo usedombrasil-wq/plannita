@@ -1,5 +1,5 @@
 """Verificação de links internos com pypdf: todo link aponta para um destino que existe no PDF."""
-import io
+import io, threading
 from pypdf import PdfReader
 from pypdf.generic import IndirectObject
 
@@ -29,13 +29,23 @@ def links_quebrados(pdf_bytes):
     return total, quebrados
 
 
+# o pdfium não aceita duas threads ao mesmo tempo (derruba o processo inteiro, com SIGABRT). O serviço FastAPI atende
+# em várias threads, então todo uso do pdfium passa por esta trava.
+TRAVA_PDFIUM = threading.Lock()
+
+
 def png_paginas(pdf_bytes, indices, escala=0.6):
     """PNGs (bytes) de algumas páginas, para a prévia."""
     import pypdfium2 as pdfium
-    doc = pdfium.PdfDocument(pdf_bytes); saida = []
-    for i in indices:
-        if 0 <= i < len(doc):
-            b = io.BytesIO(); doc[i].render(scale=escala).to_pil().convert("RGB").save(b, "PNG", optimize=True); saida.append(b.getvalue())
+    imgs = []
+    with TRAVA_PDFIUM:
+        doc = pdfium.PdfDocument(pdf_bytes)
+        for i in indices:
+            if 0 <= i < len(doc): imgs.append(doc[i].render(scale=escala).to_pil().convert("RGB"))
+        doc.close()
+    saida = []
+    for img in imgs:
+        b = io.BytesIO(); img.save(b, "PNG", optimize=True); saida.append(b.getvalue())
     return saida
 
 

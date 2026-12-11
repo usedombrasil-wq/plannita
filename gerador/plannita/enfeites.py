@@ -915,6 +915,12 @@ DA_CLIENTE = [n for n, v in CATALOGO.items() if v[3] == "cliente"]
 
 
 def desenhar(c, nome, cx, cy, s, tema=None, i=0, contorno=None, ang=0):
+    if nome.startswith("ia:"):   # desenhado pela IA (experimento): SVG sanitizado, mesmas cores e contorno
+        from .enfeite_ia import modelo_de
+        from .svg_enfeite import desenhar_svg
+        m = modelo_de(nome)
+        if m: return desenhar_svg(c, m, cx, cy, s, tema, i, contorno, ang)
+        nome = "coracao"
     fn = CATALOGO[nome][0]
     d = _Desenho(); fn(d, s, _Cores(tema, i))
     c.saveState(); c.translate(cx, cy)

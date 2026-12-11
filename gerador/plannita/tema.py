@@ -27,6 +27,13 @@ COMPOSICAO = {"canto": "buque", "padrao": "moldura", "faixa": "washi", "buque": 
               "washi": "washi", "selo": "selo"}
 COMPOSICOES = ["buque", "moldura", "washi", "selo"]
 
+
+def _reconhecer_ia(palavra):
+    """enfeite aprovado no admin (parte fixa da biblioteca) para a palavra"""
+    from .enfeite_ia import reconhecer_ia
+    return reconhecer_ia(palavra)
+
+
 # Valores de partida de cada base. Na receita, a IA pode trocar cores e acrescentar enfeites.
 PRESETS = {
     "livre": dict(fundo="#FFF4F1", papel="#FFFFFF", tinta="#3D2B33", marca="#D94F7A",
@@ -164,8 +171,12 @@ def tema_da_receita(rt=None):
 
     enfeites = []
     for e in (rt.get("enfeites") or ([rt["enfeite"]] if rt.get("enfeite") else []))[:6]:
-        e = e if e in DA_CLIENTE else reconhecer(e)          # aceita o id do catálogo ou a palavra dela ("morangos")
-        if e in DA_CLIENTE and e not in enfeites: enfeites.append(e)
+        if e.startswith("ia:"):                             # desenhado pela IA (experimento), se ainda existe
+            from .enfeite_ia import modelo_de
+            if modelo_de(e) and e not in enfeites: enfeites.append(e)
+            continue
+        e = e if e in DA_CLIENTE else (reconhecer(e) or _reconhecer_ia(e))   # id do catálogo ou a palavra dela ("morangos")
+        if (e in DA_CLIENTE or (e or "").startswith("ia:")) and e not in enfeites: enfeites.append(e)
     capa_estilo = rt.get("capa") if base == "livre" else base
     if base == "livre":
         if capa_estilo in COMPOSICAO: capa_estilo = COMPOSICAO[capa_estilo]

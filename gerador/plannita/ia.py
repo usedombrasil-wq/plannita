@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from . import fontes
 from .blocos import BLOCOS, catalogo
-from .checagem import DADOS, checar
+from .checagem import DADOS, checar, checar_pedido, motivo_auto
 from .conversor import receita_padrao
 from .enfeites import CATALOGO, DA_CLIENTE, registrar_pedido
 from .planner import AUTOMATICOS
@@ -122,6 +122,7 @@ def schema_ia():
     })
     pagina = _obj({
         "bloco": _enum(BLOCOS_IA),
+        "motivo": _s("por que esta seção entra: o trecho do texto dela que pede, ou o nicho marcado (até 80 letras)"),
         "titulo": _s("título da página (até 48 letras); pode usar {mes} {ano} {n} {nome} {materia}; vazio usa o do bloco"),
         "rotulo": _s("nome curto na barra e no índice (até 16 letras); vazio usa o título ou o do bloco"),
         "repetir": _enum(["", "mensal", "semanal"], "vazio = não repete"),
@@ -131,6 +132,8 @@ def schema_ia():
     return _obj({
         "tema": tema,
         "capa": _obj({"titulo": _s("título da capa (até 40 letras)"), "subtitulo": _s("até 60 letras; vazio se não tiver")}),
+        "materias_citadas": _lista({"type": "string"}, "matérias ou disciplinas que a cliente citou pelo nome, do jeito dela "
+                                   "(vazio se não citou); cada uma precisa ganhar página própria"),
         "paginas": _lista(pagina, "as seções do planner, na ordem (sem capa e sem índice)"),
         "abas_laterais": _enum(["meses", "nenhuma"]),
         "observacoes_para_a_cliente": _s("1 ou 2 frases para a cliente (até 400 letras)"),
@@ -153,13 +156,13 @@ def para_ia(rec):
             "fonte_texto": tm.get("fonte_texto") or "", "fontes": tm.get("fontes") or "",
             "enfeites": [e for e in (tm.get("enfeites") or ([tm["enfeite"]] if tm.get("enfeite") else [])) if e in DA_CLIENTE],
             "enfeites_pedidos": list(tm.get("enfeites_pedidos") or []), "capa": tm.get("capa") or ""}
-    paginas = [{"bloco": p["bloco"], "titulo": p.get("titulo") or "", "rotulo": p.get("rotulo") or "",
+    paginas = [{"bloco": p["bloco"], "motivo": p.get("_motivo") or "", "titulo": p.get("titulo") or "", "rotulo": p.get("rotulo") or "",
                 "repetir": p.get("repetir") or "", "quantidade": p.get("quantidade", 1),
                 "params_json": json.dumps(p.get("params") or {}, ensure_ascii=False)}
                for p in rec.get("paginas", []) if p.get("bloco") not in AUTOMATICOS]
     ex = rec.get("extras") or {}; cad = ex.get("caderno") or {}; fig = ex.get("figurinhas") or {}
     return {"tema": tema, "capa": {"titulo": rec["capa"]["titulo"], "subtitulo": rec["capa"].get("subtitulo") or ""},
-            "paginas": paginas, "abas_laterais": rec.get("abas_laterais", "meses"),
+            "materias_citadas": list(rec.get("_materias_citadas") or []), "paginas": paginas, "abas_laterais": rec.get("abas_laterais", "meses"),
             "observacoes_para_a_cliente": rec.get("observacoes_para_a_cliente") or "",
             "extras": {"caderno": {"materias": list(cad.get("materias") or []), "estilo": cad.get("estilo", "pautada"),
                                    "paginas_por_materia": cad.get("paginas_por_materia", 8)},
@@ -220,6 +223,14 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
 - Escolha de 6 a 14 seções. Quase sempre: calendario_ano, mes (repetir "mensal"), e notas no fim. Página semanal
   (bloco semana, repetir "semanal") só quando fizer sentido para a rotina dela. Capa e índice entram sozinhos.
 - O planner inteiro tem no máximo 220 páginas: mensal soma 12, semanal soma 53. Não repita sem motivo.
+- Cada seção precisa de um motivo (campo `motivo`): um trecho do texto dela que pede aquilo, ou o nicho marcado.
+  Não ponha seção que ela não pediu nem que o nicho dela não pede (dívidas para quem não falou de dívida, treino para
+  quem não falou de exercício, edital para quem não estuda). Calendário, mês, semana, notas, metas, checklist, hábitos,
+  rotina e contagem servem a qualquer planner.
+- Matérias: liste em `materias_citadas` toda matéria ou disciplina que ela citou pelo nome. Cada uma ganha página
+  própria: no edital (concurso, vestibular, prova com conteúdo) ou no cornell com params.materias (aulas da faculdade).
+- Contagem regressiva: uma para cada prova ou evento com data que ela citou. Com o dia, ponha `data` (AAAA-MM-DD);
+  com só o mês, ponha `mes` (1 a 12) e deixe `data` vazia: a página mostra "data: ___/MM" para ela preencher.
 - Use os parâmetros dos blocos para personalizar (listas, colunas, caixas). params_json é o objeto de parâmetros do
   bloco escrito como JSON, exatamente no formato do catálogo; '{}' quando o bloco não tem ou quando o padrão serve.
 - Títulos curtos (até 48 letras), rótulos até 16. Variáveis nos títulos: {mes} {ano} {n} {nome} {materia}.
@@ -246,7 +257,8 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
 ## Regras que não mudam
 - Personagens e marcas de terceiros (Disney, Sanrio, Hello Kitty, Harry Potter, bandas, marcas de roupa, celulares
   etc.): nunca o nome nem o desenho. Use só o clima: cores e motivos genéricos (laço, coração, estrela...). Explique
-  isso com delicadeza em observacoes_para_a_cliente.
+  isso com delicadeza em observacoes_para_a_cliente, sem repetir o nome do personagem ou da marca ("o personagem que
+  você pediu"). Vale também para peso, dieta e remédio: a observação não cita.
 - Clubes de futebol: nunca o nome do clube, o escudo nem apelido ou palavra de torcedor que identifique o clube
   (Flamengo, Mengão, flamenguista, Corinthians, Timão, Verdão...). Pode: as cores do time, frases de torcida sem o
   nome ("dia de jogo", "meu time do coração", "vou ao estádio") e nomes de estádios e lugares públicos (Maracanã,
@@ -335,7 +347,8 @@ def _texto_catalogo():
     return "\n".join(linhas)
 
 
-def _receita_exemplo(arquivo, extra):
+def _receita_exemplo(arquivo, extra, resp=None):
+    resp = resp or {}
     with open(os.path.join(PASTA_EXEMPLOS, arquivo), encoding="utf-8") as f:
         rec = json.load(f)
     for p in rec["paginas"]:
@@ -344,6 +357,8 @@ def _receita_exemplo(arquivo, extra):
             for m in p["params"]["materias"]:
                 m["topicos"] = extra["edital_sugerido"].get(m["nome"], []); m["sugeridos"] = True
     rec["observacoes_para_a_cliente"] = extra["obs"]; rec["extras"] = extra["extras"]
+    for p in rec["paginas"]: p["_motivo"] = motivo_auto(p["bloco"], resp.get("texto"), resp.get("nichos")) or "base de todo planner"
+    rec["_materias_citadas"] = extra.get("materias_citadas", [])
     return para_ia(rec)
 
 
@@ -357,7 +372,7 @@ def prompt_sistema():
     exemplos = []
     for arquivo, resp, extra in EXEMPLOS:
         exemplos.append("### Respostas\n" + mensagem_respostas(Respostas(**resp)) + "\n### Receita\n"
-                        + json.dumps(_receita_exemplo(arquivo, extra), ensure_ascii=False, separators=(",", ":")))
+                        + json.dumps(_receita_exemplo(arquivo, extra, resp), ensure_ascii=False, separators=(",", ":")))
     return "\n\n".join([
         REGRAS, AJUSTE,
         "## Catálogo de blocos (o params_json de cada página segue o schema do bloco)\n" + _texto_catalogo(),
@@ -469,6 +484,7 @@ class Saida:
     problemas: List[str] = field(default_factory=list)   # o que reprovou (para o relatório)
     avisos: List[str] = field(default_factory=list)
     enfeites_registrados: List[str] = field(default_factory=list)
+    enfeites_ia: List[dict] = field(default_factory=list)   # experimento: enfeites desenhados na hora
 
     @property
     def custo_usd(self): return round(sum(c.custo_usd for c in self.chamadas), 6)
@@ -484,7 +500,9 @@ def _plano_b(r):
 def _avaliar(d, r, base_fixa):
     rec, problemas = da_ia(d, r, base_fixa)
     res = checar(rec)
-    return rec, problemas + res.problemas, res.avisos
+    pedido = checar_pedido(rec, r.texto, r.nichos, d.get("materias_citadas") or [],
+                           [p.get("motivo") for p in d.get("paginas") or []])
+    return rec, problemas + res.problemas + pedido, res.avisos
 
 
 def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cliente=None, prazo=PRAZO,
@@ -509,6 +527,9 @@ def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cl
 
     def fim(rec, origem, de_primeira, problemas=(), avisos=()):
         s = Saida(rec, origem, de_primeira, round(time.monotonic() - t0, 2), chamadas, list(problemas), list(avisos))
+        if not ajustando and origem in ("ia", "ia_corrigida"):
+            from .enfeite_ia import completar_receita    # desligado por padrão (ENFEITE_IA_ATIVO)
+            s.enfeites_ia = [{k: v for k, v in x.items() if k != "png"} for x in completar_receita(rec)]
         if registrar_enfeites and not ajustando and origem in ("ia", "ia_corrigida"):
             tm = rec.get("tema") or {}
             s.enfeites_registrados = registrar_pedido(tm.get("enfeites_pedidos") or [], tm.get("enfeites") or [])

@@ -170,3 +170,92 @@ def checar(bruto):
                 problemas.append(f"{caminho}: parece ter dado pessoal ({tipo}); tire do planner"); break
     if problemas: return Resultado(False, problemas, avisos)
     return Resultado(True, [], avisos, rec)
+
+
+# ===================================================================== checagem contra o pedido da cliente
+# Seções "de assunto" só entram com motivo: o nicho marcado ou uma palavra do texto dela. As outras (calendário, mês,
+# semana, notas, tabela, checklist, hábitos, metas, rotina, contagem) servem a qualquer planner.
+# Palavras sem acento e comparadas pelo começo da palavra ("estud" pega estudo, estudar...).
+MOTIVOS = {
+    "dividas": ((), ("sair do vermelho", "no vermelho", "nome sujo", "divid", "devo", "devendo", "deve ", "cartao", "emprestimo", "parcela", "estour", "quitar",
+                     "negativ", "serasa", "fatura", "juros")),
+    "orcamento_mes": (("financas",), ("gasto", "gastar", "gasta", "dinheiro", "orcament", "salario", "recebo", "receb",
+                                       "conta", "pagar", "economiz", "guardar", "juntar", "financ", "renda", "mesada",
+                                       "custo", "r ", "grana", "reserva", "compras")),
+    "desafio_economia": (("financas",), ("juntar", "guardar", "economiz", "reserva", "poupar", "poupan", "r ",
+                                         "dinheiro", "grana", "meta de")),
+    "edital": (("concurso", "faculdade"), ("materia", "disciplina", "edital", "topico", "concurso", "prova", "enem",
+                                           "vestibular", "oab", "estud", "faculdade", "semestre")),
+    "ciclo_estudos": (("concurso", "faculdade"), ("estud", "ciclo", "materia", "concurso", "enem", "vestibular", "oab")),
+    "caderno_erros": (("concurso", "faculdade"), ("erro", "errei", "quest", "prova", "simulad", "estud", "concurso",
+                                                  "enem", "vestibular", "oab")),
+    "revisao_espacada": (("concurso", "faculdade"), ("revis", "estud", "prova", "concurso", "enem", "vestibular", "oab")),
+    "grade_horario": (("concurso", "faculdade"), ("aula", "horario", "grade", "trabalh", "curso", "estud", "turno",
+                                                  "escola", "faculdade", "loja", "expediente", "plant")),
+    "cornell": (("concurso", "faculdade"), ("aula", "anota", "materia", "disciplina", "estud", "faculdade", "curso",
+                                            "escola", "semestre")),
+    "treino": (("bemestar",), ("treino", "treinar", "academia", "corrida", "correr", "exercic", "musculac", "taf",
+                               "flex", "pilates", "yoga", "ioga", "caminhad", "esporte", "natacao", "danca", "bike")),
+    "escala_plantoes": ((), ("plant", "escala", "12x36", "24x48", "enferm", "hospital", "turno")),
+    "leitura": (("bemestar",), ("livro", "ler", "leitura", "leio", "estante", "lendo")),
+    "ficha": (("pet",), ("pet", "cachorr", "cao", "caes", "gat", "foto", "sobre mim", "ficha", "bicho", "dog")),
+    "roda_vida": (("bemestar",), ("equilibr", "area", "roda", "bem estar", "autocuidado", "cuidar de mim")),
+    "diario": (("bemestar",), ("diario", "humor", "sent", "gratid", "grata", "desabaf", "emoc", "ansied", "como foi",
+                               "reflex", "registrar")),
+}
+MESES_N = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+           "novembro", "dezembro"]
+
+
+def _tem(texto_n, palavras):
+    return any(f" {p}" in texto_n for p in palavras)
+
+
+def checar_pedido(rec, texto, nichos, materias_citadas=(), motivos=()):
+    """Regras que dependem do que a cliente pediu. rec: dict da receita. Devolve a lista de problemas."""
+    problemas = []; tn = _normal(texto or ""); nichos = set(nichos or ())
+    paginas = rec.get("paginas") or []
+    # 1. toda seção precisa de motivo: o nicho dela ou o texto dela
+    for k, pg in enumerate(paginas):
+        regra = MOTIVOS.get(pg.get("bloco"))
+        if k < len(motivos) and motivos[k] is not None and not motivos[k].strip():
+            problemas.append(f"paginas[{k}].motivo: diga por que a seção '{pg.get('bloco')}' entra (trecho do texto dela ou o nicho)")
+        if not regra or not tn.strip(): continue          # texto vazio: o nicho escolhe tudo
+        ns, palavras = regra
+        if not (nichos & set(ns)) and not _tem(tn, palavras):
+            problemas.append(f"paginas[{k}].bloco: a seção '{pg.get('bloco')}' não tem motivo no texto dela nem nos nichos "
+                             f"marcados ({', '.join(sorted(nichos)) or 'nenhum'}); tire essa seção")
+    # 2. toda matéria citada ganha página própria (edital ou Cornell)
+    com_pagina = []
+    for pg in paginas:
+        p = pg.get("params") or {}
+        if pg.get("bloco") == "edital": com_pagina += [m.get("nome", "") for m in p.get("materias") or []]
+        if pg.get("bloco") == "cornell": com_pagina += list(p.get("materias") or []) + [pg.get("titulo") or ""]
+    feitas = {_normal(m).strip() for m in com_pagina if m}
+    for m in materias_citadas or ():
+        mn = _normal(m).strip()
+        if mn and not any(mn in f or f in mn for f in feitas if f):
+            problemas.append(f"materias_citadas: '{m}' não ganhou página própria; ponha no edital (concurso, vestibular, "
+                             "faculdade com prova) ou no cornell com params.materias (aulas de faculdade)")
+    # 3. prova ou evento com mês no texto: a contagem leva a data ou o mês
+    meses_txt = [i + 1 for i, m in enumerate(MESES_N) if f" {m} " in tn]
+    for k, pg in enumerate(paginas):
+        if pg.get("bloco") != "contagem_regressiva": continue
+        p = pg.get("params") or {}
+        if meses_txt and not p.get("data") and not p.get("mes"):
+            problemas.append(f"paginas[{k}].params: a cliente citou o mês ({', '.join(MESES_N[m - 1] for m in meses_txt)}); "
+                             "ponha `data` (AAAA-MM-DD) se souber o dia ou `mes` (1 a 12) se souber só o mês")
+    return problemas
+
+
+def motivo_auto(bloco, texto, nichos):
+    """motivo de uma seção a partir do texto e dos nichos (usado nos exemplos do prompt)"""
+    regra = MOTIVOS.get(bloco); tn = _normal(texto or "")
+    if not regra: return "base de todo planner"
+    ns, palavras = regra
+    p = next((p for p in palavras if f" {p}" in tn), None)
+    if p:
+        i = tn.find(f" {p}"); trecho = tn[i:i + 40].strip().split(" ")
+        return "ela escreveu: " + " ".join(trecho[:4])
+    n = next((n for n in ns if n in (nichos or ())), None)
+    return f"nicho {n}" if n else ""

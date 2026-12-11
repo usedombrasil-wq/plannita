@@ -8,6 +8,7 @@ from .enfeites import desenhar
 from .tema import xadrez
 from .adorno import washi, marca_texto, PADROES
 from .cores import misturar, contraste
+from reportlab.lib.colors import white
 
 TAM_MIN = 9          # nenhuma letra abaixo de 9 pt nas páginas
 FITAS_POR_PAGINA = 2
@@ -38,14 +39,21 @@ class Planner:
         self._fitas = 0; self._pag = 0  # washi tapes já postas nesta página / nº da página (varia os adornos)
         self.cores_materias = {}   # concurso: cada matéria tem uma cor fixa no planner inteiro (e no caderno)
         self.abas_cores = None     # cores das abas laterais (o caderno usa as cores das matérias)
+        self.tem_meses = True      # há páginas de mês (o ícone de mês leva a elas)
+        self.nav_chaves = {}       # ícones do canto: "todo" e "notas" -> chave da página (se o planner tiver)
+        self.etiquetas = []        # (nome, cor, chave) do que ela citou pelo nome: matérias e negócio (semana, rotina)
+        self.grupos = {}           # categoria do índice -> [(rótulo, chave, cor ou None)]
+        self.sessoes = []          # chaves das sessões livres (coluna do índice)
+        self.divisorias = {}       # categoria -> chave da divisória
 
     def cor_materia(self, nome):
         """a mesma cor para a mesma matéria em qualquer página; na ordem em que as matérias aparecem"""
         import unicodedata
         k = unicodedata.normalize("NFKD", str(nome or "").strip().lower()).encode("ascii", "ignore").decode()
-        if not k: return self.t.acentos[0]
+        ac = getattr(self.t, "etiquetas", None) or self.t.acentos
+        if not k: return ac[0]
         if k not in self.cores_materias:
-            n = len(self.cores_materias); ac = self.t.acentos
+            n = len(self.cores_materias)
             cor = ac[n % len(ac)]
             if n >= len(ac):  # mais matérias que cores: a segunda volta mistura duas cores vizinhas (mesma claridade, outro tom)
                 cor = misturar(cor, ac[(n + 2) % len(ac)], 0.5)
@@ -55,7 +63,9 @@ class Planner:
     # ------------------------------------------------------------ registro
     def add(self, chave, fn): self.paginas.append((chave, fn))
 
-    def secao(self, rotulo, chave, descricao="", paginas=1): self.secoes.append([rotulo, chave, descricao, paginas])
+    def secao(self, rotulo, chave, descricao="", paginas=1, grupo=None, cor=None):
+        self.secoes.append([rotulo, chave, descricao, paginas])
+        if grupo: self.grupos.setdefault(grupo, []).append((rotulo, chave, cor))
 
     def chave_semana(self, data):
         if not self.tem_semanas:
@@ -65,154 +75,153 @@ class Planner:
         return f"sem{max(0, min(i, len(self.semanas) - 1))}"
 
     # ------------------------------------------------------------ moldura
-    def moldura(self, c, ativa=None, mes=None):
+    def moldura(self, c, ativa=None, mes=None, abas=None, aba_ativa=None):
+        """papel limpo, abas laterais numa cor só (meses; numa seção com abas próprias, as dela) e os ícones de
+        navegação no canto superior direito (início, mês, semana, to-do, notas)"""
         t, f = self.t, self.f; W, A = f.w, f.h
-        self._fitas = 0; self._pag += 1
+        self._fitas = 0; self._pag += 1; self._mes_atual = mes
         c.setFillColor(t.fundo); c.rect(0, 0, W, A, fill=1, stroke=0)
-        if t.estilo == "syllabus":
-            xadrez(c, 0, A - 16, W, 16, t.padrao["risco"], 16, t.papel); xadrez(c, 0, 0, W, 10, t.padrao["risco"], 16, t.papel)
         if t.estilo == "dark_pastel":
-            grade(c, f.x0 - 10, f.y0 - 10, f.largura + 20, f.altura + 18, 22, t.padrao.get("risco", t.linha), 0.5)
-        # abas laterais (meses no planner, matérias no caderno)
-        abas = self.abas or []
-        ah = (A - 40) / max(self.abas_min, len(abas)) if abas else 0
-        for i, (rot, chave) in enumerate(abas):
-            y = A - 20 - (i + 1) * ah; atv = mes == i
-            cor = self.abas_cores[i] if self.abas_cores and i < len(self.abas_cores) else t.acentos[i % len(t.acentos)]
-            x = W - f.aba + (0 if atv else 8)
-            if t.familia == "A" and not atv: cor = t.tinto(cor, 0.5)     # família A: abas em tom suave, a ativa na cor cheia
-            caixa(c, x, y + 2, f.aba + 12, ah - 4, 4 if t.familia == "A" else 10, fill=cor if (atv or not t.escuro) else t.caixa)
-            enf = t.enfeites and ah > 50 and t.familia != "A"
-            meio = y + ah / 2 - (6 if enf else 0)
-            tam = caber(c, rot, t.f_negrito, 10.5, ah - (26 if enf else 12), TAM_MIN)
-            c.saveState(); c.translate(x + (f.aba - 4) / 2 + 2, meio); c.rotate(-90)
-            txt(c, 0, -4, cortar(c, rot, t.f_negrito, tam, ah - (24 if enf else 10)), t.f_negrito, tam, t.txt_acento if (atv or not t.escuro) else cor, "center"); c.restoreState()
-            if enf:
-                desenhar(c, t.enfeites[i % len(t.enfeites)], x + (f.aba - 4) / 2 + 2, y + ah - 15, 7.5, t, i + 1)
-            link(c, chave, W - f.aba, y + 2, f.aba, ah - 4)
-        # barra de seções (topo); a ponta direita fica para os enfeites
-        x = f.x0; limite = f.x1 - (90 if t.enfeites else 0)
-        for rot, chave, *_ in [("Início", "indice")] + self.secoes:
-            tam = 10.5; w = c.stringWidth(rot, t.f_negrito, tam) + 22
-            if x + w > limite: break
-            atv = ativa == chave
-            if t.familia == "A":    # família A: etiquetas finas, só a ativa preenchida
-                caixa(c, x, f.nav_y + 2, w, 24, 12, fill=t.botao if atv else None, stroke=t.tinta, lw=0.6)
-                txt(c, x + w / 2, f.nav_y + 10, rot, t.f_negrito, 10, t.botao_txt if atv else t.tinta, "center")
-                link(c, chave, x, f.nav_y, w, 28); x += w + 6; continue
-            caixa(c, x, f.nav_y, w, 28, 14, fill=t.botao if atv else t.caixa, stroke=None if atv or t.escuro else t.linha, lw=0.8)
-            txt(c, x + w / 2, f.nav_y + 10, rot, t.f_negrito, tam, t.botao_txt if atv else t.tinta, "center")
-            link(c, chave, x, f.nav_y, w, 28); x += w + 6
-        if t.enfeites and t.familia != "A":  # cantinho com enfeites (família A: no máximo 1 enfeite, o do título)
-            e = t.enfeites
-            desenhar(c, e[0], f.x1 - 34, A - 26, 15, t, 0, ang=-12)
-            desenhar(c, e[1 % len(e)], f.x1 - 66, A - 38, 8, t, 2, ang=10)
-            desenhar(c, e[2 % len(e)], f.x1 - 8, A - 46, 6, t, 3)
+            grade(c, f.x0 - 10, f.y0 - 10, f.largura + 20, f.altura + 18, 22, t.padrao.get("risco", t.linha), 0.4)
+        # abas laterais
+        lista = abas if abas is not None else (self.abas or [])
+        atv_i = aba_ativa if abas is not None else mes
+        if lista:
+            c.setFillColor(t.destaque_claro); c.rect(W - 40, 0, 2.2, A, fill=1, stroke=0)    # borda das folhas
+            ah = (A - 40) / max(self.abas_min if abas is None else 7, len(lista))
+            for i, item in enumerate(lista):
+                rot, chave = item[0], item[1]; cor = item[2] if len(item) > 2 and item[2] else t.destaque
+                if abas is None and self.abas_cores and i < len(self.abas_cores): cor = self.abas_cores[i]; item = (rot, chave, cor)
+                y = A - 20 - (i + 1) * ah; atv = atv_i == i
+                x = W - 36 - (8 if atv else 0); lw = 36 + (8 if atv else 0) + 10
+                caixa(c, x, y + 2, lw, ah - 4, 7, fill=cor if not atv else misturar(cor, t.tinta, 0.18) if len(item) > 2 and item[2] else misturar(cor, t.tinta, 0.14))
+                fundo_aba = misturar(cor, t.tinta, 0.16) if atv else cor
+                cor_txt = max((t.tinta, H("#1E1B1A"), white), key=lambda k: contraste(k, fundo_aba))
+                tam = caber(c, rot, t.f_negrito, 9.5, ah - 12, TAM_MIN)
+                c.saveState(); c.translate(x + 18 + (4 if atv else 0), y + ah / 2); c.rotate(-90)
+                txt(c, 0, -3.4, cortar(c, rot, t.f_negrito, tam, ah - 10), t.f_negrito, tam, cor_txt, "center"); c.restoreState()
+                link(c, chave, W - 44, y + 2, 44, ah - 4)
+        self._icones(c, mes)
+
+    def _icones(self, c, mes):
+        """ícones discretos no canto superior direito"""
+        t, f = self.t, self.f; y = f.h - 40; s = 17
+        mes_i = mes if mes is not None else 0
+        itens = [("casa", "indice"), ("mes", f"m{mes_i}" if self.tem_meses else None),
+                 ("semana", self.chave_semana_do_mes(mes_i) if self.tem_semanas else None),
+                 ("todo", self.nav_chaves.get("todo")), ("notas", self.nav_chaves.get("notas"))]
+        itens = [(n, k) for n, k in itens if k]
+        x = f.x1 - s
+        for nome, chave in reversed(itens):
+            icone(c, nome, x, y, s, t.tinta)
+            link(c, chave, x - 3, y - 3, s + 6, s + 6); x -= s + 11
+        self._x_icones = x + s + 11
+
+    def chave_semana_do_mes(self, i):
+        ano, m = self.meses[i]
+        return self.chave_semana(datetime.date(ano, m, 1))
 
     def titulo(self, c, s, sub=None, i=0, nav=True):
-        """título da página; `nav` reserva o canto direito para os botões anterior/próxima"""
-        t, f = self.t, self.f; reserva = 200 if nav else 24
-        if t.familia == "A": return self._titulo_a(c, s, sub, i, reserva)
-        t.ornar(c, f.x0 + 16, f.y1 - 26, 16, i)
-        tam = caber(c, s, t.f_titulo, t.tam_titulo * 1.28, f.largura - reserva - 120, 20)
-        w = c.stringWidth(s, t.f_titulo, tam); base = f.y1 - 40
-        cor_mt = t.tinto(t.acentos[i % len(t.acentos)], 0.75) if not t.escuro else misturar(t.fundo, t.acentos[i % len(t.acentos)], 0.35)
-        marca_texto(c, f.x0 + 38, base - 5, w + 16, tam * 0.42, cor_mt, padrao=True)
-        txt(c, f.x0 + 44, base, s, t.f_titulo, tam, t.forte if contraste(t.forte, cor_mt) >= 3 else t.tinta)
-        if sub:
-            txt(c, f.x0 + 66 + w, base + 2, cortar(c, sub, t.f_texto, 12.5, max(40, f.largura - w - 80 - reserva)), t.f_texto, 12.5, t.suave)
-        return f.y1 - 66
-
-    def _titulo_a(self, c, s, sub, i, reserva):
-        """família A: título em serifa, sem marca-texto; subtítulo numa etiqueta pequena arredondada; fio fino embaixo"""
+        """título no alto à esquerda: serifa (família A) ou caixa alta pequena espaçada (família B), o subtítulo
+        depois de um fio, e um enfeite pequeno ao lado. Devolve o topo da área livre."""
         from .tema import espacado
-        t, f = self.t, self.f; base = f.y1 - 42
-        tam = caber(c, s, t.f_titulo, t.tam_titulo * 1.3, f.largura - reserva - 160, 20)
-        txt(c, f.x0, base, s, t.f_titulo, tam, t.tinta); w = c.stringWidth(s, t.f_titulo, tam)
-        x = f.x0 + w + 16
+        t, f = self.t, self.f; base = f.h - 54
+        limite = getattr(self, "_x_icones", f.x1 - 160) - 150
+        if t.familia == "A":
+            tam = caber(c, s, t.f_titulo, min(30, t.tam_titulo * 0.95), limite - f.x0 - 140, 16)
+            txt(c, f.x0, base, s, t.f_titulo, tam, t.tinta); w = c.stringWidth(s, t.f_titulo, tam)
+        else:     # família B: caixa alta espaçada na fonte de título dela (a negrito, se a de título for cursiva)
+            from . import fontes as _fs
+            ft = t.f_negrito if t.f_titulo in _fs.SCRIPT.values() or "Caveat" in t.f_titulo or "Dancing" in t.f_titulo else t.f_titulo
+            ss = s.upper(); tam = 17
+            while tam > 11 and c.stringWidth(ss, ft, tam) + 2.2 * len(ss) > limite - f.x0 - 140: tam -= 0.5
+            w = espacado(c, f.x0, base, ss, ft, tam, t.tinta, 2.2, alinha="left")
+        x = f.x0 + w + 12
         if sub:
-            ss = cortar(c, sub.upper(), t.f_negrito, 9.5, max(40, f.largura - w - 120 - reserva))
-            ew = sum(c.stringWidth(ch, t.f_negrito, 9.5) for ch in ss) + 1.6 * (len(ss) - 1) + 24
-            caixa(c, x, base - 2, ew, 20, 10, fill=t.tinto(t.acentos[i % len(t.acentos)], 0.4))
-            espacado(c, x + ew / 2, base + 4.5, ss, t.f_negrito, 9.5, t.tinta, 1.6); x += ew + 14
-        t.ornar(c, x + 10, base + 6, 9, i)
-        c.setStrokeColor(t.tinta); c.setLineWidth(0.6); c.line(f.x0, f.y1 - 56, f.x1 - (reserva - 24 if reserva > 24 else 0), f.y1 - 56)
-        return f.y1 - 68
+            c.setStrokeColor(t.tinta); c.setLineWidth(0.9); c.line(x, base - 2, x, base + 14); x += 10
+            ss = cortar(c, sub.upper(), t.f_texto, 10.5, max(40, limite - x - 40))
+            w2 = espacado(c, x, base + 1, ss, t.f_texto, 10.5, t.tinta, 1.4, alinha="left"); x += w2 + 12
+        t.ornar(c, x + 12, base + 6, 11, i)
+        self._y_titulo = base
+        return base - 26
 
-    def navegar(self, c, ant=None, prox=None, rot=("‹ anterior", "próxima ›")):
-        """botões de página anterior/próxima no canto do título (séries: semanas, meses, cópias)"""
-        t, f = self.t, self.f; bx = f.x1 - 186
+    def subabas(self, c, itens, ativa, y=None):
+        """subabas em pílula, centradas embaixo do título (Mês · Visão geral · Reflexão mensal · Quadro de visão)"""
+        from .tema import espacado
+        t, f = self.t, self.f; tam = 8.5
+        y = y if y is not None else f.h - 86
+        ws = [sum(c.stringWidth(ch, t.f_negrito, tam) for ch in r.upper()) + 1.2 * len(r) + 24 for r, _ in itens]
+        total = sum(ws) + 8 * (len(ws) - 1); x = f.x0 + (f.largura - total) / 2
+        for (rot, chave), w in zip(itens, ws):
+            atv = chave == ativa
+            caixa(c, x, y, w, 19, 9.5, fill=t.destaque_claro if atv else None, stroke=t.linha_forte if not atv else t.destaque, lw=0.6)
+            espacado(c, x + w / 2, y + 6, rot.upper(), t.f_negrito, tam, t.tinta, 1.2)
+            link(c, chave, x, y, w, 19); x += w + 8
+        return y - 12
+
+    def navegar(self, c, ant=None, prox=None, rot=("‹", "›")):
+        """setas de página anterior/próxima (séries: semanas, meses, cópias), à esquerda dos ícones"""
+        t, f = self.t, self.f; y = f.h - 43; x = getattr(self, "_x_icones", f.x1 - 140) - 74
         for k, (chave, r) in enumerate(((ant, rot[0]), (prox, rot[1]))):
-            if not chave: continue
-            x = bx + k * 96
-            if t.familia == "A": caixa(c, x, f.y1 - 48, 88, 26, 13, stroke=t.tinta, lw=0.6)
-            else: caixa(c, x, f.y1 - 48, 88, 28, 14, fill=t.tinto(t.forte, 0.14), stroke=t.forte, lw=1)
-            cor = t.tinta if (t.escuro or t.familia == "A") else t.forte
-            txt(c, x + 44, f.y1 - 38, r, t.f_negrito, 10.5, cor, "center"); link(c, chave, x, f.y1 - 48, 88, 28)
+            xx = x + k * 32
+            caixa(c, xx, y, 26, 22, 11, stroke=t.linha_forte if chave else t.linha, lw=0.6)
+            txt(c, xx + 13, y + 6, r, t.f_negrito, 12, t.tinta if chave else t.linha, "center")
+            if chave: link(c, chave, xx, y, 26, 22)
 
     def pilulas(self, c, itens, x, y, xmax, tam=10):
-        """botões pequenos (atalhos); devolve até onde foi"""
+        """pílulas pequenas de atalho (contorno fino); devolve até onde foi"""
         t = self.t
         for k, (rot, chave) in enumerate(itens):
             w = c.stringWidth(rot, t.f_negrito, tam) + 20
             if x + w > xmax: break
-            caixa(c, x, y, w, 24, 12, fill=t.acentos[(k + 2) % len(t.acentos)])
-            txt(c, x + w / 2, y + 8, rot, t.f_negrito, tam, t.txt_acento, "center"); link(c, chave, x, y, w, 24); x += w + 6
+            caixa(c, x, y, w, 22, 11, stroke=t.linha_forte, lw=0.6)
+            txt(c, x + w / 2, y + 7, rot, t.f_negrito, tam, t.tinta, "center"); link(c, chave, x, y, w, 22); x += w + 6
         return x
+
+    def etiqueta(self, c, x, y, texto, cor, tam=9.5, link_=None):
+        """etiqueta de matéria/seção: pílula fina com a bolinha da cor dela; devolve a largura"""
+        t = self.t; w = c.stringWidth(texto, t.f_negrito, tam) + 30
+        caixa(c, x, y, w, 20, 10, fill=misturar(t.papel, cor, 0.22), stroke=misturar(t.papel, cor, 0.9), lw=0.6)
+        c.setFillColor(cor); c.circle(x + 10, y + 10, 4, fill=1, stroke=0)
+        txt(c, x + 19, y + 6.5, texto, t.f_negrito, tam, t.tinta)
+        if link_: link(c, link_, x, y, w, 20)
+        return w
 
     # ------------------------------------------------------------ peças
     def pauta(self, fundo):
-        """cor das linhas de escrever sobre `fundo`: visível, mas discreta"""
-        t = self.t; cor = t.linha; k = 0.0
-        alvo = 4.5 if t.familia == "A" else 1.35            # família A: linhas finas, mas com contraste de leitura
-        while contraste(cor, fundo) < alvo and k < 1: k += 0.05; cor = misturar(t.linha, t.tinta, k)
-        return cor
+        """cor das linhas de escrever: fina, quase preta"""
+        return self.t.linha
 
     def fita(self, c, x, y, w, k=0, forcar=False):
-        """washi tape no alto de uma caixa (no máximo FITAS_POR_PAGINA por página, em caixas largas)"""
-        t = self.t
-        if t.familia == "A": return            # família A: sem washi nas páginas internas
-        if not forcar and (self._fitas >= FITAS_POR_PAGINA or w < 150): return
-        n = self._fitas + self._pag; self._fitas += 1
-        cor = t.acentos[(k + 3 + n) % len(t.acentos)]
-        fx = x + (w * 0.78 if n % 2 else w * 0.22)
-        washi(c, fx, y + 2, min(78, w * 0.3), 20, cor, ang=(-7 if n % 2 else 6), padrao=PADROES[n % len(PADROES)], t=t)
+        """páginas limpas: sem washi tape (a fita fica para a capa e os exemplos preenchidos)"""
+        return
+
+    def rotulo(self, c, x, y, w, titulo, check_=False, centro=False):
+        """cabeçalho de caixa: caixa alta pequena e um fio fino embaixo; devolve o y do fio"""
+        from .tema import espacado
+        t = self.t; ss = cortar(c, titulo.upper(), t.f_negrito, 9.5, w - 30)
+        if centro: espacado(c, x + w / 2, y - 12, ss, t.f_negrito, 9.5, t.tinta, 1.4)
+        else: espacado(c, x + (20 if check_ else 0), y - 12, ss, t.f_negrito, 9.5, t.tinta, 1.4, alinha="left")
+        if check_: tique(c, x + 2, y - 13, 9, t.tinta)
+        c.setStrokeColor(t.linha_forte); c.setLineWidth(0.8); c.line(x, y - 18, x + w, y - 18)
+        return y - 18
 
     def bloco(self, c, x, y, w, h, titulo, cor=None, tipo="linhas", gap=26, fita=True):
-        t = self.t; cor = cor or t.acentos[0]; miolo = t.tinto(cor, 0.16)
-        if t.familia == "A": return self._bloco_a(c, x, y, w, h, titulo, cor, tipo, gap)
-        caixa(c, x, y, w, h, 14, fill=miolo, stroke=None if t.escuro else misturar(miolo, cor, 0.8), lw=0.9)
-        caixa(c, x, y + h - 32, w, 32, 14, fill=cor); c.setFillColor(cor); c.rect(x, y + h - 32, w, 14, fill=1, stroke=0)
-        txt(c, x + 14, y + h - 22, cortar(c, titulo, t.f_negrito, 12, w - 28), t.f_negrito, 12, t.txt_acento)
-        topo = y + h - 32; pt = self.pauta(miolo)
-        if tipo == "linhas": linhas(c, x + 12, y + 4, topo, w - 24, gap, pt)
+        """caixa sem preenchimento: rótulo em caixa alta, fio fino e o miolo (linhas, bolinhas de tarefa ou pontos)"""
+        t = self.t
+        topo = self.rotulo(c, x, y + h, w, titulo, check_=tipo == "checks")
+        pt = t.linha
+        if tipo == "linhas": linhas(c, x, y + 2, topo, w, gap, pt, 0.45)
         elif tipo == "checks":
-            yy = topo - gap + 6
-            while yy > y + 10:
-                check(c, x + 12, yy - 2, 11, t.suave, 0.9, 3); c.setStrokeColor(pt); c.setLineWidth(0.7); c.line(x + 30, yy - 3, x + w - 12, yy - 3); yy -= gap
-        elif tipo == "pontos": grade(c, x + 8, y + 8, w - 16, h - 48, 16, pt, pontos=True, r=1)
-        if fita and h > 90: self.fita(c, x, y + h, w)
+            yy = topo - gap
+            while yy > y + 4:
+                c.setStrokeColor(t.linha_forte); c.setLineWidth(0.6); c.circle(x + 8, yy + 7, 4.2, fill=0, stroke=1)
+                c.setStrokeColor(pt); c.setLineWidth(0.45); c.line(x + 18, yy, x + w, yy); yy -= gap
+        elif tipo == "pontos": grade(c, x, y + 4, w, topo - y - 8, 16, pt, pontos=True, r=0.7)
         return topo
 
     def _bloco_a(self, c, x, y, w, h, titulo, cor, tipo, gap):
-        """família A: caixa de papel com fio fino, faixa de cor suave na lateral (a cor do dia/assunto)
-        e o título numa etiqueta pequena arredondada"""
-        from .tema import espacado
-        t = self.t
-        caixa(c, x, y, w, h, 4, fill=t.papel, stroke=t.linha_forte, lw=0.6)
-        caixa(c, x, y, 6, h, 0, fill=t.tinto(cor, 0.85))
-        ss = cortar(c, titulo.upper(), t.f_negrito, 10.5, w - 50)
-        ew = sum(c.stringWidth(ch, t.f_negrito, 10.5) for ch in ss) + 1.6 * max(0, len(ss) - 1) + 22
-        caixa(c, x + 14, y + h - 28, ew, 21, 10.5, fill=t.tinto(cor, 0.6))
-        espacado(c, x + 14 + ew / 2, y + h - 21.5, ss, t.f_negrito, 10.5, t.tinta, 1.6)
-        topo = y + h - 34; pt = self.pauta(t.papel)
-        if tipo == "linhas": linhas(c, x + 14, y + 4, topo, w - 26, gap, pt)
-        elif tipo == "checks":
-            yy = topo - gap + 6
-            while yy > y + 10:
-                check(c, x + 14, yy - 2, 10, t.suave, 0.7, 2); c.setStrokeColor(pt); c.setLineWidth(0.5); c.line(x + 31, yy - 3, x + w - 12, yy - 3); yy -= gap
-        elif tipo == "pontos": grade(c, x + 10, y + 8, w - 20, h - 48, 16, pt, pontos=True, r=0.8)
-        return topo
+        return self.bloco(c, x, y, w, h, titulo, cor, tipo, gap)
 
     def caixas_lado(self, c, x, ytopo, w, ybase, caixas, i0=0, tipo="linhas"):
         """caixas empilhadas (deitado: coluna lateral) ou lado a lado (em pé: faixa embaixo)"""
@@ -227,58 +236,56 @@ class Planner:
 
     def tabela(self, c, x, ytopo, w, colunas, n, rh=28, checks=(), circulos=(), valores=None, ybase=None, cor_valores=None,
                moeda=(), total=None, cor_cab=None, cores_linhas=None, sobrio=False):
-        """colunas: [(título, fração)]; checks/circulos: índices de colunas; valores: {linha: [textos]}
-        moeda: colunas de dinheiro ("R$" no cabeçalho, valores à direita); total: rótulo da linha de total em destaque;
-        cor_cab: uma cor só para o cabeçalho (ex.: a cor da matéria); cores_linhas: {linha: cor} faixa na ponta da linha;
-        sobrio: preto e branco com um único destaque de cor (caderno de erros, finanças família A)"""
+        """tabela limpa: cabeçalho em caixa alta pequena com fio, linhas finas, divisórias finas entre colunas.
+        colunas: [(título, fração)]; checks/circulos: índices de colunas; valores: {linha: [textos]}
+        moeda: colunas de dinheiro ("R$" no cabeçalho, valores à direita); total: rótulo da linha de total;
+        cor_cab: cor da matéria (bolinha no cabeçalho); cores_linhas: {linha: cor} bolinha na ponta da linha"""
+        from .tema import espacado
         t = self.t; xx = x; nl = n + (1 if total else 0)
-        if ybase is not None: rh = (ytopo - 30 - ybase) / nl
-        fim = ytopo - 30 - nl * rh; listra = t.tinto(t.acentos[0], 0.13)
-        caixa(c, x, fim - 4, w, ytopo - fim + 4, 12, fill=t.papel if not t.escuro else t.caixa, stroke=None if t.escuro else (t.linha_forte if t.familia == "A" else misturar(t.papel, t.acentos[0], 0.7)), lw=0.6 if t.familia == "A" else 0.9)
+        if ybase is not None: rh = (ytopo - 26 - ybase) / nl
+        fim = ytopo - 26 - nl * rh
         for k, (tit, fr) in enumerate(colunas):
-            cw = w * fr
-            if sobrio:
-                c.setStrokeColor(t.tinta); c.setLineWidth(1.1); c.line(xx + 4, ytopo - 28, xx + cw - 4, ytopo - 28); cor_txt = t.tinta
-            elif t.familia == "A":
-                caixa(c, xx + 1, ytopo - 28, cw - 2, 28, 3, fill=t.tinto(cor_cab or t.acentos[k % len(t.acentos)], 0.45)); cor_txt = t.tinta
-            else:
-                caixa(c, xx + 1, ytopo - 28, cw - 2, 28, 9, fill=cor_cab or t.acentos[k % len(t.acentos)]); cor_txt = t.txt_acento
-            if k in moeda:
-                w_rs = c.stringWidth("R$", t.f_negrito, 10.5)
-                txt(c, xx + 10, ytopo - 18, cortar(c, tit, t.f_negrito, 10.5, cw - 26 - w_rs), t.f_negrito, 10.5, cor_txt)
-                txt(c, xx + cw - 10, ytopo - 18, "R$", t.f_negrito, 10.5, cor_txt, "right")
-            else:
-                txt(c, xx + 10, ytopo - 18, cortar(c, tit, t.f_negrito, 10.5, cw - 16), t.f_negrito, 10.5, cor_txt)
+            cw = w * fr; dx = 0
+            if cor_cab is not None and k == 0:
+                c.setFillColor(cor_cab); c.circle(xx + 8, ytopo - 12, 4.5, fill=1, stroke=0); dx = 14
+            larg = cw - 12 - dx - (c.stringWidth("R$", t.f_negrito, 9) + 6 if k in moeda else 0)
+            ss = cortar(c, tit.upper(), t.f_negrito, 9, larg)
+            espacado(c, xx + 4 + dx, ytopo - 16, ss, t.f_negrito, 9, t.tinta, 1.1, alinha="left")
+            if k in moeda: txt(c, xx + cw - 6, ytopo - 16, "R$", t.f_negrito, 9, t.tinta, "right")
             xx += cw
+        c.setStrokeColor(t.linha_forte); c.setLineWidth(0.9); c.line(x, ytopo - 24, x + w, ytopo - 24)
         for r in range(n):
-            y = ytopo - 30 - (r + 1) * rh
-            if r % 2 == 0 and not sobrio: caixa(c, x + 2, y, w - 4, rh, 4, fill=listra)
-            if cores_linhas and r in cores_linhas: caixa(c, x + 3, y + 3, 6, rh - 6, 3, fill=cores_linhas[r])
+            y = ytopo - 26 - (r + 1) * rh
+            if cores_linhas and r in cores_linhas:
+                c.setFillColor(cores_linhas[r]); c.circle(x + 7, y + rh / 2, 3.6, fill=1, stroke=0)
             xx = x
             for k, (tit, fr) in enumerate(colunas):
                 cw = w * fr
-                if k in checks: check(c, xx + cw / 2 - 6, y + rh / 2 - 6, 12, t.suave, 0.9, 3)
+                if k in checks: check(c, xx + cw / 2 - 5.5, y + rh / 2 - 5.5, 11, t.linha_forte, 0.6, 2)
                 if k in circulos:
                     for j in range(5):
-                        c.saveState(); c.setStrokeColor(t.suave); c.setLineWidth(0.8); c.circle(xx + 14 + j * 18, y + rh / 2, 5.5, fill=0, stroke=1); c.restoreState()
+                        c.saveState(); c.setStrokeColor(t.linha_forte); c.setLineWidth(0.6); c.circle(xx + 14 + j * 17, y + rh / 2, 5, fill=0, stroke=1); c.restoreState()
                 if valores and r in valores and k < len(valores[r]) and valores[r][k]:
-                    v = cortar(c, str(valores[r][k]), t.f_negrito, 11, cw - 16)
-                    if k in moeda: txt(c, xx + cw - 10, y + rh / 2 - 4, v, t.f_negrito, 11, cor_valores or t.tinta, "right")
-                    else: txt(c, xx + (14 if cores_linhas and k == 0 else 10), y + rh / 2 - 4, v, t.f_negrito, 11, cor_valores or t.tinta)
+                    v = cortar(c, str(valores[r][k]), t.f_texto, 10.5, cw - 14)
+                    if k in moeda: txt(c, xx + cw - 6, y + rh / 2 - 4, v, t.f_texto, 10.5, cor_valores or t.tinta, "right")
+                    else: txt(c, xx + (16 if cores_linhas and k == 0 else 4), y + rh / 2 - 4, v, t.f_texto, 10.5, cor_valores or t.tinta)
                 xx += cw
-            c.setStrokeColor(self.pauta(t.papel)); c.setLineWidth(0.5 if sobrio else 0.6); c.line(x + 4, y, x + w - 4, y)
-        if total:   # linha de total: fundo da cor de destaque, traço mais grosso em cima, valores à direita
-            y = ytopo - 30 - nl * rh
-            caixa(c, x + 2, y + 1, w - 4, rh - 2, 6, fill=t.tinto(t.acentos[0], 0.35) if not t.escuro else t.acentos[0])
-            c.setStrokeColor(t.tinta if not t.escuro else t.suave); c.setLineWidth(1.2); c.line(x + 4, y + rh, x + w - 4, y + rh)
-            cor_tot = t.tinta if not t.escuro else t.txt_acento
-            ate = next((k for k in moeda if k > 0), len(colunas)) if moeda else min(2, len(colunas))   # o rótulo usa as colunas antes do dinheiro
-            larg_rot = w * sum(fr for _, fr in colunas[:ate]) - 16
-            txt(c, x + 10, y + rh / 2 - 4, cortar(c, total, t.f_negrito, 11.5, larg_rot), t.f_negrito, 11.5, cor_tot)
+            c.setStrokeColor(t.linha); c.setLineWidth(0.45); c.line(x, y, x + w, y)
+        xx = x   # divisórias verticais finas
+        c.setStrokeColor(t.linha); c.setLineWidth(0.45)
+        for k, (tit, fr) in enumerate(colunas[:-1]):
+            xx += w * fr; c.line(xx, ytopo - 24, xx, fim)
+        if total:
+            y = fim
+            caixa(c, x, y + 1, w, rh - 2, 0, fill=t.destaque_claro)
+            c.setStrokeColor(t.linha_forte); c.setLineWidth(0.9); c.line(x, y + rh, x + w, y + rh)
+            ate = next((k for k in moeda if k > 0), len(colunas)) if moeda else min(2, len(colunas))
+            larg_rot = w * sum(fr for _, fr in colunas[:ate]) - 12
+            espacado(c, x + 4, y + rh / 2 - 4, cortar(c, total.upper(), t.f_negrito, 10, larg_rot), t.f_negrito, 10, t.tinta, 1.2, alinha="left")
             xx = x
             for k, (tit, fr) in enumerate(colunas):
                 cw = w * fr
-                if k in moeda and k > 0: txt(c, xx + cw - 10, y + rh / 2 - 4, "R$", t.f_negrito, 10, cor_tot, "right")
+                if k in moeda and k > 0: txt(c, xx + cw - 6, y + rh / 2 - 4, "R$", t.f_negrito, 9.5, t.tinta, "right")
                 xx += cw
         return fim
 
@@ -326,3 +333,39 @@ def pagina_mes(P, c, i, caixas, y=None):
                 link(c, P.chave_semana(dt), xx + 2, yy + rh - 28, 28, 24)
     if f.em_pe: P.caixas_lado(c, f.x0, f.y0 + 236, f.largura, f.y0, caixas, i)
     else: P.caixas_lado(c, f.x0 + gw + 18, y, 250, f.y0, caixas, i)
+
+
+# ============================================================ ícones (traço fino, desenhados em código)
+def tique(c, x, y, s, cor, lw=1.1):
+    c.saveState(); c.setStrokeColor(cor); c.setLineWidth(lw); c.setLineCap(1); c.setLineJoin(1)
+    p = c.beginPath(); p.moveTo(x, y + s * 0.5); p.lineTo(x + s * 0.38, y + s * 0.12); p.lineTo(x + s, y + s * 0.9)
+    c.drawPath(p, fill=0, stroke=1); c.restoreState()
+
+
+def icone(c, nome, x, y, s, cor, lw=0.9):
+    """casa, mes, semana, todo, notas — quadradinhos de s×s com canto em (x, y)"""
+    c.saveState(); c.setStrokeColor(cor); c.setFillColor(cor); c.setLineWidth(lw); c.setLineJoin(1); c.setLineCap(1)
+    if nome == "casa":
+        p = c.beginPath(); p.moveTo(x + s * 0.1, y + s * 0.52); p.lineTo(x + s * 0.5, y + s * 0.92); p.lineTo(x + s * 0.9, y + s * 0.52)
+        c.drawPath(p, fill=0, stroke=1)
+        c.rect(x + s * 0.22, y + s * 0.08, s * 0.56, s * 0.5, fill=0, stroke=1)
+        c.rect(x + s * 0.42, y + s * 0.08, s * 0.16, s * 0.26, fill=0, stroke=1)
+    elif nome in ("mes", "semana"):
+        c.roundRect(x + s * 0.06, y + s * 0.06, s * 0.88, s * 0.78, s * 0.12, fill=0, stroke=1)
+        c.line(x + s * 0.06, y + s * 0.62, x + s * 0.94, y + s * 0.62)
+        for k in (0.3, 0.7): c.line(x + s * k, y + s * 0.76, x + s * k, y + s * 0.96)
+        if nome == "mes":     # pontinhos dos dias (sem letra miúda)
+            for r in range(2):
+                for k in range(3): c.circle(x + s * (0.28 + k * 0.22), y + s * (0.42 - r * 0.2), s * 0.05, fill=1, stroke=0)
+        else:
+            for k in range(3): c.line(x + s * 0.2, y + s * (0.46 - k * 0.13), x + s * 0.8, y + s * (0.46 - k * 0.13))
+    elif nome == "todo":
+        for k in range(3):
+            yy = y + s * (0.72 - k * 0.3)
+            c.rect(x + s * 0.06, yy, s * 0.2, s * 0.2, fill=0, stroke=1)
+            c.line(x + s * 0.38, yy + s * 0.1, x + s * 0.94, yy + s * 0.1)
+    elif nome == "notas":
+        p = c.beginPath(); p.moveTo(x + s * 0.16, y + s * 0.04); p.lineTo(x + s * 0.16, y + s * 0.96); p.lineTo(x + s * 0.62, y + s * 0.96)
+        p.lineTo(x + s * 0.86, y + s * 0.72); p.lineTo(x + s * 0.86, y + s * 0.04); p.close(); c.drawPath(p, fill=0, stroke=1)
+        for k in range(3): c.line(x + s * 0.3, y + s * (0.56 - k * 0.15), x + s * 0.72, y + s * (0.56 - k * 0.15))
+    c.restoreState()

@@ -49,23 +49,39 @@ def png_paginas(pdf_bytes, indices, escala=0.6):
     return saida
 
 
-def espaco_vazio(png, fundo, f, escala, topo_conteudo=66, celula=24):
-    """fração da área de conteúdo da página (abaixo do título) que ficou só com a cor do fundo, sem nada desenhado.
-    png: bytes da página renderizada em `escala`; fundo: (r, g, b) 0-255; f: Formato. Mede em células de `celula` pt."""
+def espaco_vazio(png, fundo, f, escala, topo_conteudo=66, celula=24, alcance=600):
+    """fração da área de conteúdo da página (abaixo do título) que ficou SEM USO: células só com a cor do fundo que
+    também não estão dentro de uma caixa, tabela ou grade, nem entre duas pautas. Uma célula vazia com traço dos quatro lados (até `alcance`
+    pt) é espaço de escrever, não sobra. png: bytes da página renderizada em `escala`; fundo: (r, g, b) 0-255."""
     import io as _io
     from PIL import Image
     im = Image.open(_io.BytesIO(png)).convert("RGB")
     k = im.width / f.w; px = lambda v: int(round(v * k))
     x0, x1, ytop, ybot = px(f.x0), px(f.x1), px(f.h - (f.y1 - topo_conteudo)), px(f.h - f.y0)
     passo = max(4, px(celula)); vazias = total = 0
-    dados = im.load(); fr, fg, fb = fundo
+    dados = im.load(); fr, fg, fb = fundo; W, A = im.size
+    tinta = lambda xx, yy: abs(dados[xx, yy][0] - fr) + abs(dados[xx, yy][1] - fg) + abs(dados[xx, yy][2] - fb) > 5
+    lim = px(alcance)
+
+    def fechada(cx, cy):
+        mx, my = cx + passo // 2, cy + passo // 2
+
+        def acha(dx, dy, lim_):
+            xx, yy = mx, my
+            for _ in range(lim_):
+                xx += dx; yy += dy
+                if not (0 <= xx < W and 0 <= yy < A): return False
+                if tinta(xx, yy): return True
+            return False
+        if all(acha(dx, dy, lim) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))): return True   # dentro de caixa
+        return acha(0, 1, px(40)) and acha(0, -1, px(40))     # entre duas pautas próximas: espaço de escrever
+
     for cy in range(ytop, ybot - passo + 1, passo):
         for cx in range(x0, x1 - passo + 1, passo):
             total += 1; vazia = True
-            for yy in range(cy, cy + passo, 2):
-                for xx in range(cx, cx + passo, 2):
-                    r, g, b = dados[xx, yy]
-                    if abs(r - fr) + abs(g - fg) + abs(b - fb) > 5: vazia = False; break
+            for yy in range(cy, cy + passo):          # pixel a pixel: as linhas finas (0,45 pt) têm 1 px
+                for xx in range(cx, cx + passo):
+                    if tinta(xx, yy): vazia = False; break
                 if not vazia: break
-            vazias += vazia
+            vazias += vazia and not fechada(cx, cy)
     return vazias / max(1, total)

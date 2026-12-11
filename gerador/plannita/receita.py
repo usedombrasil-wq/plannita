@@ -51,6 +51,7 @@ class Pagina(_M):
     bloco: Texto(30) = Field(min_length=1)
     titulo: Optional[Texto(48)] = None
     rotulo: Optional[Texto(16)] = Field(None, description="nome curto na barra e no índice")
+    grupo: Optional[Texto(28)] = Field(None, description="categoria no índice (ex.: Faculdade, Loja, Planejamento)")
     repetir: Optional[Literal["mensal", "semanal"]] = None
     quantidade: int = Field(1, ge=1, le=60)
     params: dict = Field(default_factory=dict)

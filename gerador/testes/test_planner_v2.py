@@ -3,7 +3,7 @@ import copy, glob, io, json, os, sys, unittest, zipfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pypdf import PdfReader
-from plannita.blocos import BLOCOS, catalogo
+from plannita.blocos import BLOCOS, INTERNOS, catalogo
 from plannita.checagem import checar
 from plannita.conversor import receita_do_pedido, receita_padrao, ESTETICA_V1
 from plannita.extras import gerar_caderno, gerar_figurinhas
@@ -18,7 +18,7 @@ BASE = {"ano": 2027, "capa": {"titulo": "Teste"}, "paginas": [{"bloco": "indice"
 
 # parâmetros mínimos para os blocos que não têm padrão
 MINIMOS = {"tabela": {"colunas": ["Coisa", "Feito"]}, "edital": {"materias": [{"nome": "Português", "topicos": ["Crase"]}]},
-           "ciclo_estudos": {"materias": [{"nome": "Português", "horas": 2}]}}
+           "ciclo_estudos": {"materias": [{"nome": "Português", "horas": 2}]}, "materias": {"materias": ["Anatomia", "Histologia"]}}
 
 
 def receita(**k):
@@ -42,7 +42,7 @@ class Exemplos(unittest.TestCase):
     def test_todo_bloco_nos_dois_formatos(self):
         for formato in ("deitado", "em_pe"):
             for nome, b in BLOCOS.items():
-                if nome in ("capa", "indice"): continue
+                if nome in ("capa", "indice") or nome in INTERNOS: continue
                 with self.subTest(bloco=nome, formato=formato):
                     pg = {"bloco": nome, "params": MINIMOS.get(nome, {})}
                     if "mensal" in b.repetir: pg["repetir"] = "mensal"
@@ -52,14 +52,14 @@ class Exemplos(unittest.TestCase):
     def test_capa_e_indice_entram_sozinhos_e_mes_garante_as_abas(self):
         pdf, info = gerar_planner(receita(paginas=[{"bloco": "notas"}]))
         self.assertEqual(info["secoes"], ["Mês", "Notas"])
-        self.assertEqual(info["paginas"], 2 + 12 + 1)
+        self.assertEqual(info["paginas"], 2 + 1 + 12 + 1 + 6)      # + divisória do planejamento + 6 sessões livres
         pdf, info = gerar_planner(receita(paginas=[{"bloco": "notas"}], abas_laterais="nenhuma"))
-        self.assertEqual(info["paginas"], 3)
+        self.assertEqual(info["paginas"], 3 + 6)
 
     def test_edital_uma_pagina_por_materia(self):
         mats = [{"nome": f"Matéria {i}"} for i in range(5)]
         _, info = gerar_planner(receita(abas_laterais="nenhuma", paginas=[{"bloco": "edital", "params": {"materias": mats}}]))
-        self.assertEqual(info["paginas"], 2 + 5)
+        self.assertEqual(info["paginas"], 2 + 5 + 6)
 
     def test_pauta_das_anotacoes_aparece_em_todo_tema(self):
         from plannita.blocos.paginas import cor_pauta
@@ -72,7 +72,7 @@ class Exemplos(unittest.TestCase):
 
     def test_catalogo_para_a_ia_vem_dos_blocos(self):
         cat = catalogo()
-        self.assertEqual({c["bloco"] for c in cat}, set(BLOCOS))
+        self.assertEqual({c["bloco"] for c in cat}, set(BLOCOS) - INTERNOS)
         self.assertGreaterEqual(len(cat), 28)
         self.assertTrue(all("properties" in c["params"] or c["params"].get("type") == "object" for c in cat))
 

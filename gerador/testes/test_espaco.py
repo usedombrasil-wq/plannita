@@ -10,7 +10,7 @@ from plannita.receita import LIMITE_PAGINAS
 def cheia():
     r = receita_padrao("concurso", "Zen", "Ana", 2027, "deitado")
     for p in r["paginas"]:
-        if p["bloco"] == "notas": p["quantidade"] = 40
+        if p["bloco"] == "notas": p["quantidade"] = 33     # cheio até perto do limite (com divisória e sessões livres)
     r["paginas"] += [{"bloco": "cornell", "quantidade": 40}, {"bloco": "diario", "quantidade": 40}]
     return r
 

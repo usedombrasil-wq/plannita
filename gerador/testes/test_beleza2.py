@@ -57,7 +57,7 @@ class TestFamilias(unittest.TestCase):
         t = tema_da_receita({"base": "livre", "familia": "A", "enfeites": ["lua", "estrela", "flor"]})
         self.assertEqual(t.fonte_titulo, fontes.COMBINACOES["elegante"][0])
         self.assertEqual(len(t.enfeites), 1)
-        self.assertIn(t.capa_estilo, ("ano", "arcos"))
+        self.assertIn(t.capa_estilo, ("aura", "cursiva"))
 
     def test_familia_a_um_enfeite_por_pagina(self):
         t = tema_da_receita({"base": "livre", "familia": "A", "enfeites": ["lua"]})
@@ -123,10 +123,10 @@ class TestCapasEContraste(unittest.TestCase):
     def test_tres_capas_da_familia_a_e_b_sem_caixinha(self):
         vistas = {tema_da_receita({"base": "livre", "familia": "A", "acentos": [a]}).capa_estilo
                   for a in ("#C9A98C", "#A7B89A", "#D9B8B0", "#B7C4CF", "#E3CFA6", "#BFA6B8", "#AAB0C0", "#C0B0A0")}
-        self.assertEqual(vistas, {"ano", "arcos", "editorial"})
+        self.assertEqual(vistas, {"aura", "cursiva"})          # qualidade 3: capa padrão nas duas famílias
         b = {tema_da_receita({"base": "livre", "familia": "B", "acentos": [a]}).capa_estilo
              for a in ("#F4A6B8", "#9ED9C7", "#B9A6E8", "#A9CFE8", "#F7C59F", "#F9D77E")}
-        self.assertTrue(b <= {"washi", "moldura"}, b)
+        self.assertTrue(b <= {"aura", "cursiva"}, b)
         for capa in ("editorial",):
             for fmt in ("deitado", "em_pe"):
                 r = _receita(formato=fmt); r["tema"] = {"base": "zen", "capa": capa}; gerar_planner(r)

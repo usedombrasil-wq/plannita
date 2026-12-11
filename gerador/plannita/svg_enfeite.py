@@ -267,7 +267,7 @@ def cores_do_tema(tema):
     if tema is None:
         base = ["#F4A6B8", "#F9D77E", "#9ED9C7", "#B9A6E8", "#A9CFE8", "#F7C59F"]
         return {**{f"a{k}": H(c) for k, c in enumerate(base)}, "marca": H("#E8789A"), "tinta": H("#4A3426"), "papel": H("#FFFFFF")}
-    ac = list(tema.acentos) + list(tema.acentos)
+    ac = list(getattr(tema, "paleta", tema.acentos)) * 2
     return {**{f"a{k}": ac[k] for k in range(6)}, "marca": tema.marca, "tinta": tema.tinta, "papel": tema.papel}
 
 

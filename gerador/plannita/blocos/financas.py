@@ -152,7 +152,7 @@ def metas_dinheiro(x):
         if resto > 40:
             txt(c, cx + 14, y2 - 70, "Depósitos (R$)", t.f_negrito, 10, t.suave)
             nb = max(4, int((w - 28) / 64)); bw = (w - 28) / nb; linhas_ = max(1, int((resto - 18) / 28))
-            for rr in range(min(linhas_, 8)):
+            for rr in range(linhas_ if t.limpo else min(linhas_, 8)):
                 for j in range(nb):
                     caixa(c, cx + 14 + j * bw + 2, y2 - 102 - rr * 28, bw - 4, 22, 5, stroke=t.linha, lw=0.8)
 

@@ -38,7 +38,8 @@ def gerar_caderno(receita):
     for m in _materias_do_planner(rec): P.cor_materia(m)       # mesma ordem de cores do planner
     P.abas_cores = [P.cor_materia(m) for m in mats]
     n = cfg.paginas_por_materia; nome1 = (rec.nome or "").split(" ")[0]
-    for k, m in enumerate(mats): P.secao(m, f"c{k}", f"{n} páginas {cfg.estilo}s", n + 1)
+    P.tem_meses = False
+    for k, m in enumerate(mats): P.secao(m, f"c{k}", f"{n} páginas {cfg.estilo}s", n + 1, grupo="Matérias", cor=P.cor_materia(m))
 
     P.add("capa", lambda c: (desenhar_capa(c, t, f, "Meu caderno", rec.capa.titulo, rec.nome or None, ano=rec.ano), link(c, "indice", 0, 0, f.w, f.h)))
     ctx_i = Ctx(P=P, t=t, f=f, receita=rec, p=BLOCOS["indice"].Params(), titulo=f"Caderno de {nome1}" if nome1 else "Meu caderno",

@@ -52,6 +52,12 @@ def abrir_espaco(rec, anterior, limite=LIMITE_PAGINAS):
         return [(k, pg) for k, pg in enumerate(rec["paginas"]) if k not in prot and pg.get("bloco") not in FIXOS]
 
     def passo():
+        # 0. as sessões livres do índice (bônus automático) saem antes de tudo, sem aviso
+        ind = next((pg for pg in rec["paginas"] if pg.get("bloco") == "indice"), None)
+        if ind is None: ind = {"bloco": "indice", "params": {}}; rec["paginas"].insert(0, ind); prot_novo = {i + 1 for i in prot}; prot.clear(); prot.update(prot_novo)
+        ps = ind.setdefault("params", {}) or {}
+        if ps.get("sessoes_livres", 6) > 0:
+            ind["params"] = ps; ps["sessoes_livres"] = ps.get("sessoes_livres", 6) - 1; return True
         # 1. notas repetidas, uma a uma
         for k, pg in livres():
             if pg["bloco"] == "notas" and (pg.get("quantidade") or 1) > 1 and not pg.get("repetir"):

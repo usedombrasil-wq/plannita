@@ -17,13 +17,16 @@ from .base import caixa, txt, caber, cortar, grade
 SITE = {"Zen": "zen", "Visão": "visao", "Dark Pastel": "dark_pastel", "Syllabus": "syllabus", "Plannita 2027": "plannita_2027",
         "Deixa com a gente": "livre"}
 BASES = ["livre", "zen", "visao", "dark_pastel", "syllabus", "plannita_2027", "plannita", "cachorrinhos"]
-CAPAS_LIVRE = ["canto", "padrao", "faixa", "selo", "ano", "arcos", "editorial"]   # nomes que a receita aceita (a IA escolhe entre eles)
+CAPAS_LIVRE = ["aura", "cursiva", "canto", "padrao", "faixa", "selo", "ano", "arcos", "editorial"]   # nomes que a receita aceita (a IA escolhe entre eles)
+CAPAS_QUALQUER = ("aura", "cursiva", "ano", "arcos", "editorial")   # valem em qualquer base
 CAPAS_A = ("ano", "arcos", "editorial")           # composições da família A: valem em qualquer base
 FAMILIA_BASE = {"zen": "A", "syllabus": "A"}   # as outras estéticas são B (Visão pode ir para A se ela pedir)
 # família A ("Deixa com a gente"): creme, tinta marrom-escuro, serifa; a IA ainda pode trocar as cores
 PADRAO_A = dict(fundo="#FAF7F2", papel="#FFFDF9", tinta="#3B332E", caixa="#F5F1EA", botao="#3B332E", marca="#B08968",
                 acentos=["#C9A98C", "#A7B89A", "#D9B8B0", "#B7C4CF", "#E3CFA6", "#BFA6B8"])   # 1 destaque + tons suaves
-DESCRICAO_CAPAS = {"canto": "buquê de enfeites num canto, cartão do título ao lado",
+DESCRICAO_CAPAS = {"aura": "PADRÃO: cor sólida ou degradê suave, o ano gigante em serifa fina, o nome em cursiva, 'Planner digital' e um elástico lateral",
+                   "cursiva": "degradê claro com o ano por extenso em letra cursiva (dois mil e vinte e sete) e um coração; delicada",
+                   "canto": "buquê de enfeites num canto, cartão do título ao lado",
                    "padrao": "moldura de enfeites repetidos em volta, título no centro",
                    "faixa": "título escrito numa faixa larga de washi tape, com varal de enfeites",
                    "selo": "título numa etiqueta central, fileiras de enfeites em círculos, fundo xadrez",
@@ -31,9 +34,9 @@ DESCRICAO_CAPAS = {"canto": "buquê de enfeites num canto, cartão do título ao
                    "arcos": "família A: 3 molduras em arco vazias (cole aqui suas fotos) com o título embaixo",
                    "editorial": "família A: faixa larga de cor atravessando a capa com o título grande em serifa"}
 # composições desenhadas: os nomes da receita apontam para elas; sem escolha, o código sorteia (fixo por tema)
-COMPOSICAO = {"canto": "buque", "padrao": "moldura", "faixa": "washi", "buque": "buque", "moldura": "moldura",
+COMPOSICAO = {"aura": "aura", "cursiva": "cursiva", "canto": "buque", "padrao": "moldura", "faixa": "washi", "buque": "buque", "moldura": "moldura",
               "washi": "washi", "selo": "selo", "ano": "ano", "arcos": "arcos", "editorial": "editorial"}
-COMPOSICOES = ["buque", "moldura", "washi", "selo"]
+COMPOSICOES = ["aura", "cursiva", "visao2", "buque", "moldura", "washi", "selo"]
 
 
 def _reconhecer_ia(palavra):
@@ -82,6 +85,8 @@ class Tema:
     def tinto(self, cor, k=0.22):
         """fundo colorido suave para caixas e cabeçalhos: o papel puxado para `cor` (no tema escuro, a caixa)"""
         base = self.caixa if self.escuro else self.papel; k = k * (0.7 if self.escuro else 1)
+        if getattr(self, "limpo", False):      # página limpa: só um véu de cor, nada de caixa pastel preenchendo
+            return misturar(base, cor, min(k, 0.6) * 0.4)
         r = misturar(base, cor, k); f = self.fundo
         while k < 0.7 and abs(r.red - f.red) + abs(r.green - f.green) + abs(r.blue - f.blue) < 0.075:
             k += 0.04; r = misturar(base, cor, k)                     # a caixa não some no fundo da página
@@ -90,7 +95,7 @@ class Tema:
     def ornar(self, c, x, y, s, i=0):
         """enfeite pequeno de título/cartão: o da cliente, se ela pediu; senão o da estética.
         Família A: no máximo 1 por página (o do título); os outros pedidos na mesma página ficam de fora."""
-        if self.familia == "A":
+        if self.familia == "A" or getattr(self, "limpo", False):   # página limpa: só o enfeite do título
             if self.ornados >= 1: return
             self.ornados += 1
         nome = self.enfeites[i % len(self.enfeites)] if self.enfeites else self.ornamento
@@ -200,14 +205,15 @@ def tema_da_receita(rt=None):
             continue
         e = e if e in DA_CLIENTE else (reconhecer(e) or _reconhecer_ia(e))   # id do catálogo ou a palavra dela ("morangos")
         if (e in DA_CLIENTE or (e or "").startswith("ia:")) and e not in enfeites: enfeites.append(e)
-    capa_estilo = rt.get("capa") if base == "livre" or rt.get("capa") in CAPAS_A else base
+    capa_estilo = rt.get("capa") if base == "livre" or rt.get("capa") in CAPAS_QUALQUER else base
+    if base == "visao" and capa_estilo == "visao": capa_estilo = "visao2"        # Visão refeita (qualidade 3)
     if base == "livre":
         if capa_estilo in COMPOSICAO: capa_estilo = COMPOSICAO[capa_estilo]
         else:   # vazio: escolha estável (mesmo tema -> mesma capa; prévia = PDF final)
             import zlib
             k = zlib.crc32(("|".join(enfeites) + "|".join(hexa(a) for a in acentos)).encode())
-            # família B: a faixa diagonal ou a moldura cheia (mais fortes que a caixinha no meio)
-            capa_estilo = CAPAS_A[k % 3] if familia == "A" else ("washi", "moldura")[k % 2]
+            # qualidade 3: a capa padrão é a "aura" (cor/degradê + ano gigante); às vezes a cursiva
+            capa_estilo = ("aura", "aura", "cursiva")[k % 3]
 
     t = Tema(base=base, estilo=base, fundo=fundo, papel=papel, tinta=tinta, suave=suave, linha=linha, caixa=caixa_,
              marca=marca, marca_txt=marca_txt, forte=forte, forte_txt=forte_txt, botao=botao, botao_txt=botao_txt, acentos=acentos, txt_acento=txt_acento,
@@ -222,11 +228,66 @@ def tema_da_receita(rt=None):
         t.suave = no_contraste(t.suave, t.tinta, (t.fundo, t.papel), 4.5)
         t.linha_forte = no_contraste(t.linha, t.tinta, (t.fundo, t.papel), 4.5)
         t.txt_acento = t.tinta if not t.escuro else t.txt_acento
+    limpar(t)
     # texto também sobre os fundos tingidos das caixas e cartões (até tinto 0,4): 4,5:1
-    tingidos = [t.tinto(a, k) for a in acentos for k in (0.16, 0.34, 0.4)]
-    t.tinta = ajustar(t.tinta, [fundo, papel, caixa_] + tingidos, 4.5)
-    t.suave = ajustar(t.suave, [fundo, papel, caixa_] + tingidos, 4.5)
+    tingidos = [t.tinto(a, k) for a in t.acentos for k in (0.16, 0.34, 0.4)] + [t.destaque_claro]
+    t.tinta = ajustar(t.tinta, [t.fundo, t.papel, t.caixa] + tingidos, 4.5)
+    t.suave = ajustar(t.suave, [t.fundo, t.papel, t.caixa] + tingidos, 4.5)
     return t
+
+
+def limpar(t):
+    """Páginas internas no nível das referências (rodada de qualidade 3), nas duas famílias:
+    papel branco ou creme, linhas finas quase pretas, texto preto e UMA cor de destaque por planner (abas dos meses,
+    pílulas, marcações). As outras cores do tema ficam em `t.paleta`: só as matérias e as seções usam (etiquetas e
+    abas próprias). A capa usa `t.capa_cores` (o tema inteiro, antes da limpeza)."""
+    t.capa_cores = dict(fundo=t.fundo, papel=t.papel, caixa=t.caixa, acentos=list(t.acentos), txt_acento=t.txt_acento, linha=t.linha)
+    t.paleta = list(t.acentos)
+    base = t.forte
+    if not t.escuro:
+        papel = t.papel if luminancia(t.papel) > 0.86 else misturar(white, t.papel, 0.3)
+        if luminancia(papel) < 0.86: papel = H("#FFFDFA")
+        t.papel = papel; t.fundo = papel; t.caixa = papel
+        t.destaque = misturar(papel, base, 0.62 if t.familia == "B" else 0.5)
+        t.destaque_claro = misturar(papel, base, 0.2)
+        k = 0.5
+        while contraste(misturar(papel, t.tinta, k), papel) < 4.6 and k < 1: k += 0.04
+        t.linha = misturar(papel, t.tinta, k)                   # linha fina de escrever (fina, mas lida: 4,5:1)
+        t.linha_forte = misturar(papel, t.tinta, 0.85)          # fio de cabeçalho
+    else:
+        t.destaque = misturar(t.fundo, base, 0.8)
+        t.destaque_claro = misturar(t.fundo, base, 0.3)
+        t.linha_forte = misturar(t.fundo, t.tinta, 0.6)
+    # texto sobre o destaque (aba ativa, pílula cheia): a tinta, ou o destaque clareia até dar 4,5:1
+    k = 0
+    while contraste(t.tinta, t.destaque) < 4.5 and k < 20:
+        t.destaque = misturar(t.destaque, t.papel if not t.escuro else white, 0.1); k += 1
+    t.destaque_txt = t.tinta
+    t.acentos = [t.destaque] * 6
+    t.txt_acento = t.tinta
+    t.limpo = True
+    t.etiquetas = cores_etiqueta(t)
+
+
+ETIQUETAS_BASE = ["#C9A7D8", "#E8A6B8", "#9CC5A1", "#93BEDF", "#F2B48C", "#E9CF7A", "#B8A1E3", "#8FCFC7",
+                  "#D9A38F", "#A9B7E8", "#C7C48A", "#E3A3D0"]
+
+
+def cores_etiqueta(t, n=12):
+    """12 cores bem diferentes entre si para as etiquetas (matérias, negócio): as do tema primeiro, depois a lista base.
+    Todas com o texto preto legível por cima (mais claras se preciso)."""
+    from .cores import distancia
+    saida = []
+    for cor in list(getattr(t, "paleta", [])) + [H(x) for x in ETIQUETAS_BASE]:
+        hh, ll, ss = colorsys.rgb_to_hls(cor.red, cor.green, cor.blue)
+        if ss < 0.25 or ll < 0.3 or ll > 0.9: continue           # cinzas, quase pretos e quase brancos não viram etiqueta
+        if luminancia(cor) < 0.28: cor = misturar(cor, white, 0.45)
+        if all(distancia(cor, o) > 14 for o in saida): saida.append(cor)
+        if len(saida) >= n: break
+    for x in ETIQUETAS_BASE:                     # garante 12 (a 13ª matéria em diante repete a lista)
+        if len(saida) >= n: break
+        if H(x) not in saida: saida.append(H(x))
+    return saida
 
 
 # ===================================================================== padrões de fundo
@@ -579,11 +640,11 @@ def capa_plannita_2027(c, t, f, titulo, sub, nome):
 # --------------------------------------------------------------------- capas da família A (clean editorial)
 def espacado(c, cx, y, texto, fonte, tam, cor, esp=2.2, alinha="center"):
     """caixa-alta espaçada (subtítulos da família A)"""
-    texto = texto.upper(); larg = sum(c.stringWidth(ch, fonte, tam) for ch in texto) + esp * (len(texto) - 1)
-    x = cx - larg / 2 if alinha == "center" else cx
-    c.saveState(); c.setFillColor(cor)
-    for ch in texto: c.setFont(fonte, tam); c.drawString(x, y, ch); x += c.stringWidth(ch, fonte, tam) + esp
-    c.restoreState(); return larg
+    texto = texto.upper(); larg = c.stringWidth(texto, fonte, tam) + esp * (len(texto) - 1)
+    x = cx - larg / 2 if alinha == "center" else (cx - larg if alinha == "right" else cx)
+    to = c.beginText(); to.setTextOrigin(x, y); to.setFont(fonte, tam); to.setCharSpace(esp); to.setFillColor(cor)
+    to.textOut(texto); c.drawText(to)      # um texto só (com espaçamento): copiar e buscar no PDF funcionam
+    return larg
 
 
 def arco_foto(c, t, x, y, w, h, texto="cole aqui sua foto", lw=0.75, fill=None):
@@ -729,7 +790,18 @@ CAPAS = {"livre": capa_livre, "plannita": capa_plannita, "cachorrinhos": capa_ca
 
 
 def desenhar_capa(c, t, f, titulo, sub, nome, ano=None):
+    """a capa usa o tema inteiro (as cores de antes da limpeza das páginas internas)"""
+    from .capas2 import DESENHO
     t.ano = ano
-    if t.capa_estilo in CAPAS_A:
-        return {"ano": capa_ano, "arcos": capa_arcos, "editorial": capa_editorial}[t.capa_estilo](c, t, f, titulo, sub, nome)
-    CAPAS[t.base](c, t, f, titulo, sub, nome)
+    guardado = {k: getattr(t, k) for k in getattr(t, "capa_cores", {})}
+    for k, v in getattr(t, "capa_cores", {}).items(): setattr(t, k, v)
+    limpo = getattr(t, "limpo", False); t.limpo = False
+    try:
+        if t.capa_estilo in ("aura", "cursiva"): return DESENHO[t.capa_estilo](c, t, f, titulo, sub, nome)
+        if t.capa_estilo == "visao2": return DESENHO["visao"](c, t, f, titulo, sub, nome)
+        if t.capa_estilo in CAPAS_A:
+            return {"ano": capa_ano, "arcos": capa_arcos, "editorial": capa_editorial}[t.capa_estilo](c, t, f, titulo, sub, nome)
+        CAPAS[t.base](c, t, f, titulo, sub, nome)
+    finally:
+        for k, v in guardado.items(): setattr(t, k, v)
+        t.limpo = limpo

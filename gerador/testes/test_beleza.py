@@ -67,8 +67,8 @@ class TesteBeleza(unittest.TestCase):
         a = tema_da_receita({"base": "livre", "enfeites": ["flor"]}).capa_estilo
         self.assertEqual(a, tema_da_receita({"base": "livre", "enfeites": ["flor"]}).capa_estilo)
         vistas = {tema_da_receita({"base": "livre", "enfeites": [e]}).capa_estilo for e in ("flor", "nuvem", "lua", "cafe", "gota", "livro", "rosa")}
-        # família B sem escolha: só as capas fortes (faixa diagonal e moldura cheia), as duas aparecendo
-        self.assertEqual(vistas, {"washi", "moldura"})
+        # qualidade 3: sem escolha, a capa padrão é a "aura" (cor/degradê + ano gigante), às vezes a cursiva
+        self.assertEqual(vistas, {"aura", "cursiva"})
 
 
 if __name__ == "__main__":

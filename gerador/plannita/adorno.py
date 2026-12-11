@@ -71,7 +71,9 @@ def marca_texto(c, x, y, w, h, cor, padrao=None):
 
 
 def selo(c, cx, cy, r, t, texto="", enfeite=None, i=0, ang=-8):
-    """carimbo redondo com borda de babadinho, anel tracejado, um enfeite e uma frase curta (até 2 linhas)"""
+    """carimbo redondo com borda de babadinho, anel tracejado, um enfeite e uma frase curta (até 2 linhas).
+    Nas páginas limpas (qualidade 3) não entra: nada de enfeite espalhado."""
+    if getattr(t, "limpo", False): return
     cor, tx = t.forte, t.forte_txt
     c.saveState(); c.translate(cx, cy); c.rotate(ang)
     n = 18; p = c.beginPath()

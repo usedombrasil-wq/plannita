@@ -194,11 +194,11 @@ class TesteIA(unittest.TestCase):
         self.assertNotIn("capa", blocos); self.assertNotIn("indice", blocos); self.assertIn("edital", blocos)
 
     def test_prompt_fixo_e_gerado_da_biblioteca(self):
-        from plannita.blocos import BLOCOS
+        from plannita.blocos import BLOCOS, INTERNOS
         ia.prompt_sistema.cache_clear(); a = ia.prompt_sistema(); ia.prompt_sistema.cache_clear(); b = ia.prompt_sistema()
         self.assertEqual(a, b)                                    # igual byte a byte: o cache funciona
         for nome in BLOCOS:
-            if nome not in ("capa", "indice"): self.assertIn(f"\n- {nome}", a)
+            if nome not in ("capa", "indice") and nome not in INTERNOS: self.assertIn(f"\n- {nome}", a)
         for n in enfeites.DA_CLIENTE: self.assertIn(f"\n- {n}: ", a)
         self.assertIn('"sugeridos":true', a.replace(" ", ""))
         self.assertNotIn("[", a.split("## Catálogo")[0].replace("[0]", ""))  # regras sem colchetes soltos
@@ -223,11 +223,11 @@ class TesteTopicosSugeridos(unittest.TestCase):
             self.assertEqual(links_quebrados(pdf)[1], [])
             from pypdf import PdfReader
             import io
-            textos = [p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages]
-            sug = next(t for t in textos if "Farmacologia" in t and "Antibióticos" in t)
-            self.assertIn("tópicos sugeridos", sug); self.assertIn("Sugestão da Plannita", sug)
-            dela = next(t for t in textos if "SUS" in t)
-            self.assertNotIn("Sugestão da Plannita", dela)
+            textos = [p.extract_text().lower() for p in PdfReader(io.BytesIO(pdf)).pages]
+            sug = next(t for t in textos if "farmacologia" in t and "antibióticos" in t)
+            self.assertIn("tópicos sugeridos", sug); self.assertIn("sugestão da plannita", sug)
+            dela = next(t for t in textos if "sus" in t and "farmacologia" not in t)
+            self.assertNotIn("sugestão da plannita", dela)
 
     def test_palavrao_reprova(self):
         rec = {"ano": 2027, "capa": {"titulo": "Meu planner do caralho"}, "paginas": [{"bloco": "notas"}]}
@@ -301,6 +301,7 @@ class TesteRegrasDoPedido(unittest.TestCase):
                          {"bloco": "contagem_regressiva", "params": {"evento": "Viagem"}},
                          {"bloco": "cornell", "params": {"materias": ["Tipografia", "Fotografia"], "folhas_por_materia": 2}}]}
         pdf, info = gerar_planner(r)
-        texto = " ".join(p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages)
+        texto = " ".join(p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages).lower()   # subtítulos em caixa alta
         self.assertIn("data da prova: ____/04/2027", texto); self.assertIn("data: ____/____/______", texto)
-        self.assertIn("Tipografia", texto); self.assertEqual(info["paginas"], 2 + 12 + 2 + 4)   # o mês entra sozinho (abas)
+        self.assertIn("tipografia", texto)
+        self.assertEqual(info["paginas"], 2 + 1 + 12 + 2 + 4 + 6)   # o mês entra sozinho (abas), com divisória e sessões livres

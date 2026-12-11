@@ -48,11 +48,15 @@ class Ctx:
     def __init__(self, **k): self.__dict__.update(k)
 
 
+INTERNOS = {"divisoria", "materia_pag", "negocio_pag", "sessao_livre"}   # o planner põe sozinho; a IA não escolhe
+
+
 def catalogo():
     """Lista de blocos para o prompt da IA: nome, descrição, repetições e parâmetros (JSON Schema)."""
     return [{"bloco": b.nome, "descricao": b.descricao, "repetir": [r for r in b.repetir if r],
-             "params": b.Params.model_json_schema()} for b in BLOCOS.values()]
+             "params": b.Params.model_json_schema()} for b in BLOCOS.values() if b.nome not in INTERNOS]
 
 
 from . import paginas  # noqa: E402,F401  (registra os blocos)
 from . import financas, concurso  # noqa: E402,F401  (lista do Theo: finanças e concurso)
+from . import qualidade  # noqa: E402,F401  (rodada de qualidade 3: blocos novos e refeitos)

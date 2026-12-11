@@ -109,6 +109,8 @@ def indice(x):
 @bloco("calendario_ano", "Ano", "os 12 meses num relance; toque no mês ou na semana", titulo="Calendário {ano}",
        sub=lambda x: "toque no mês ou numa semana", max_qtd=1)
 def calendario_ano(x):
+    from .qualidade import desenhar_ano
+    return desenhar_ano(x)
     P, c, t, f = x.P, x.c, x.t, x.f
     a0, a1 = P.meses[0][0], P.meses[-1][0]
     cols, rows = _cols(x, (6, 2), (3, 4)); gx, gy = 12, 14
@@ -138,7 +140,8 @@ class PCaixas(Params):
 @bloco("mes", "Mês", "calendário do mês com caixas de anotação; liga as abas laterais dos meses", PCaixas,
        titulo="{mes}", repetir=("mensal",), sub=lambda x: str(_mes_de(x)[0]))
 def mes(x):
-    pagina_mes(x.P, x.c, x.mes, list(x.p.caixas), x.y)
+    from .qualidade import desenhar_mes
+    desenhar_mes(x, list(x.p.caixas))
 
 
 class PSemana(Params):
@@ -153,6 +156,8 @@ def _sub_semana(x):
 @bloco("semana", "Semana", "uma página por semana, com os 7 dias e caixas", PSemana, titulo="Semana {n}",
        repetir=("semanal",), sub=_sub_semana)
 def semana(x):
+    from .qualidade import desenhar_semana
+    return desenhar_semana(x)
     P, c, t, f = x.P, x.c, x.t, x.f; ini = P.semanas[x.i]; caixas = list(x.p.caixas)
     nomes = DIAS[P.inicio_semana]; gx = gy = 12
     if f.em_pe:
@@ -705,7 +710,7 @@ def ciclo_estudos(x):
         P.bloco(c, f.x0, base, w2, h2, "Metas desta volta", t.acentos[3], "checks", 30)
         P.bloco(c, f.x0 + w2 + 14, base, w2, h2, "Como foi a volta", t.acentos[4], "linhas", 28)
     if f.em_pe:
-        cw = f.largura - 190
+        cw = f.largura - (0 if t.limpo else 190)
         topo = _cartao(x, f.x0, f.y0, cw, 212, "Voltas completas", 2)
         for k in range(20):
             rr, cc = divmod(k, 5); cx = f.x0 + 18 + cc * (cw - 30) / 5
@@ -714,7 +719,7 @@ def ciclo_estudos(x):
     else:
         sx = f.x0 + tw + 16
         topo = _cartao(x, sx, f.y0, 250, x.y - f.y0, "Voltas completas", 2)
-        linhas_ = min(10, int((topo - f.y0 - 190) / 30))
+        linhas_ = int((topo - f.y0 - 20) / 30) if t.limpo else min(10, int((topo - f.y0 - 190) / 30))
         for k in range(linhas_ * 2):
             rr, cc = divmod(k, 2); cx = sx + 20 + cc * 115
             check(c, cx, topo - 30 - rr * 30, 14, t.suave, 1, 4); txt(c, cx + 22, topo - 27 - rr * 30, f"volta {k + 1}", t.f_negrito, 10.5, t.tinta)

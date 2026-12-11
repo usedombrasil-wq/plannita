@@ -22,7 +22,7 @@ class _Cores:
         alvo = H(alvo)
         if self.tema is None: return alvo
         t = self.tema
-        opcoes = [t.marca] + list(t.acentos) + [t.tinta, t.suave]
+        opcoes = [t.marca] + list(getattr(t, "paleta", t.acentos)) + [t.tinta, t.suave]
         perto = mais_parecida(opcoes, alvo)
         return perto if distancia(perto, alvo) < 32 else misturar(alvo, perto, 0.3)
 
@@ -31,7 +31,7 @@ class _Cores:
             base = [H("#F4A6B8"), H("#F9D77E"), H("#9ED9C7"), H("#B9A6E8"), H("#A9CFE8"), H("#F7C59F")]
             return base[(self.i + k) % len(base)]
         t = self.tema; n = self.i + k
-        return t.marca if n == 0 else t.acentos[n % len(t.acentos)]
+        ac = getattr(t, "paleta", t.acentos); return t.marca if n == 0 else ac[n % len(ac)]
 
     def escuro(self):
         """cor de olhos, lente, miolo: sempre escura, mesmo em tema de fundo escuro (onde a tinta é clara)"""

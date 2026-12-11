@@ -23,17 +23,68 @@ class ErroReceita(ValueError):
         self.problemas = list(problemas); super().__init__("; ".join(self.problemas))
 
 
+GRUPO_PADRAO = {}
+for _g, _bs in {
+    "Planejamento": ("calendario_ano", "mes", "semana", "diaria", "todo_blocos", "checklist", "grade_horario", "plano_dia", "home"),
+    "Rotina e hábitos": ("rotina", "rastreador_mensal", "treino", "controle_remedios", "controle_ciclo", "diario"),
+    "Metas e reflexão": ("metas", "metas_trimestre", "roda_vida", "reflexao_mensal", "quadro_visao", "conquistas", "contagem_regressiva"),
+    "Estudos": ("edital", "ciclo_estudos", "cornell", "caderno_erros", "revisao_espacada", "cronograma_estudos",
+                "controle_questoes", "simulados"),
+    "Finanças": ("orcamento_mes", "dividas", "desafio_economia", "entradas_saidas", "gastos_dia", "contas_pagar",
+                 "metas_dinheiro", "resumo_mes", "calendario_pagamentos"),
+    "Leitura": ("leitura", "leitura_biblioteca", "leitura_review"),
+}.items():
+    for _b in _bs: GRUPO_PADRAO[_b] = _g
+
+
+def grupo_de(e):
+    return e.grupo or GRUPO_PADRAO.get(e.bloco, "Para mim")
+
+
 def _entradas(rec):
-    """lista final de (índice original, Pagina, Bloco, params) — sem capa/índice, com o mês garantido"""
+    """lista final de (id, Pagina, Bloco, params, tipo) — sem capa/índice, com o mês garantido.
+    `materias` abre em uma seção por matéria e `negocio` nas páginas do negócio; cada categoria grande ganha uma
+    divisória antes; as sessões livres do índice vêm no fim."""
+    from .blocos.qualidade import NEGOCIO_PAGINAS, paginas_negocio
     corpo = [(k, e) for k, e in enumerate(rec.paginas) if e.bloco not in AUTOMATICOS]
     precisa_mes = rec.abas_laterais == "meses" or any(e.bloco in ("calendario_ano", "semana") for _, e in corpo)
     if precisa_mes and not any(e.bloco == "mes" for _, e in corpo):
         pos = next((j + 1 for j, (_, e) in enumerate(corpo) if e.bloco == "calendario_ano"), 0)
         corpo.insert(pos, (len(rec.paginas), Pagina(bloco="mes", repetir="mensal")))
-    saida = []
+    exp = []
     for k, e in corpo:
-        b = BLOCOS[e.bloco]
-        saida.append((k, e, b, b.Params.model_validate(e.params or {})))
+        b = BLOCOS[e.bloco]; params = b.Params.model_validate(e.params or {})
+        if e.bloco == "materias":
+            g = e.grupo or params.grupo
+            for s_, m in enumerate(params.materias):
+                pg = Pagina(bloco="materia_pag", titulo=m, rotulo=m[:16], grupo=g,
+                            params={"materia": m, "folhas": params.folhas_cornell, "resumo": params.resumo, "provas": params.provas})
+                bm = BLOCOS["materia_pag"]; exp.append((f"{k}x{s_}", pg, bm, bm.Params.model_validate(pg.params), "materia"))
+        elif e.bloco == "negocio":
+            g = (e.grupo or params.nome)[:28]
+            for s_, tipo in enumerate(paginas_negocio(params)):
+                tit, rot = NEGOCIO_PAGINAS[tipo]
+                pg = Pagina(bloco="negocio_pag", titulo=("Postagens de {mes}" if tipo == "postagens" else tit), rotulo=rot, grupo=g,
+                            repetir="mensal" if tipo == "postagens" else None, quantidade=2 if tipo == "pedidos" else 1,
+                            params={"negocio": params.nome, "tipo": tipo})
+                bn = BLOCOS["negocio_pag"]; exp.append((f"{k}x{s_}", pg, bn, bn.Params.model_validate(pg.params), "negocio"))
+        else:
+            exp.append((str(k), e, b, params, None))
+    ind = next((e for e in rec.paginas if e.bloco == "indice"), None)
+    n_sess = BLOCOS["indice"].Params.model_validate((ind.params if ind else None) or {}).sessoes_livres
+    if n_sess:
+        bs = BLOCOS["sessao_livre"]; exp.append(("s", Pagina(bloco="sessao_livre", quantidade=n_sess, grupo="__sessoes"), bs,
+                                                 bs.Params.model_validate({}), None))
+    tem_mes = any(it[1].bloco == "mes" for it in exp)
+    saida, vistos = [], set()
+    for it in exp:
+        g = grupo_de(it[1])
+        if g not in vistos:
+            vistos.add(g)
+            if it[4] in ("materia", "negocio") or (g == "Planejamento" and tem_mes):
+                bd = BLOCOS["divisoria"]; pd = Pagina(bloco="divisoria", grupo=g, params={"grupo": g})
+                saida.append((f"d{len(vistos)}", pd, bd, bd.Params.model_validate(pd.params), "div:" + (it[4] or "")))
+        saida.append(it)
     return saida
 
 
@@ -43,7 +94,7 @@ def materias_da_receita(rec):
     for pg in rec.paginas:
         p = pg.params or {}
         if pg.bloco in ("edital", "ciclo_estudos"): nomes += [m.get("nome", "") for m in p.get("materias", []) if isinstance(m, dict)]
-        elif pg.bloco in ("cornell", "cronograma_estudos", "controle_questoes"): nomes += [m for m in p.get("materias") or [] if isinstance(m, str)]
+        elif pg.bloco in ("cornell", "cronograma_estudos", "controle_questoes", "materias"): nomes += [m for m in p.get("materias") or [] if isinstance(m, str)]
     vistos, saida = set(), []
     for n in nomes:
         k = n.strip().lower()
@@ -61,7 +112,7 @@ def _serie(e, b, params, n_semanas):
 
 
 def contar_paginas(rec, n_semanas=53):
-    return 2 + sum(_serie(e, b, p, n_semanas)[0] for _, e, b, p in _entradas(rec))
+    return 2 + sum(_serie(e, b, p, n_semanas)[0] for _, e, b, p, _ in _entradas(rec))
 
 
 def _molde(s, vars_):
@@ -75,7 +126,8 @@ def montar(rec):
     P = Planner(t, f, rec.ano, rec.mes_inicio, rec.semana_comeca, rec.nome or "")
     if rec.abas_laterais == "nenhuma": P.abas = None
     entradas = _entradas(rec)
-    P.tem_semanas = any(e.bloco == "semana" for _, e, _, _ in entradas)
+    P.tem_semanas = any(e.bloco == "semana" for _, e, _, _, _ in entradas)
+    P.tem_meses = any(e.bloco == "mes" for _, e, _, _, _ in entradas)
     nome1 = (rec.nome or "").split(" ")[0]
     for m in materias_da_receita(rec): P.cor_materia(m)   # cores das matérias fixadas antes de desenhar
 
@@ -87,23 +139,43 @@ def montar(rec):
     ctx_ind = Ctx(P=P, t=t, f=f, receita=rec, p=pind, i=0, n=1, mes=None, titulo=_molde(tit_ind, {"nome": nome1}), secao="indice")
     P.add("indice", lambda c: _desenhar(P, BLOCOS["indice"], ctx_ind, c))
 
-    for k, e, b, params in entradas:
+    abas_grupo = {}                    # categoria (matérias, negócio) -> abas laterais [(rótulo, chave, cor)]
+    for k, e, b, params, tipo in entradas:
         n, rep = _serie(e, b, params, len(P.semanas))
         if e.bloco == "mes": chaves = [f"m{j}" for j in range(12)]
         elif e.bloco == "semana": chaves = [f"sem{j}" for j in range(n)]
         else: chaves = [f"p{k}_{j}" for j in range(n)]
+        g = grupo_de(e)
         rot = e.rotulo or (e.titulo if e.titulo and len(e.titulo) <= 14 and "{" not in e.titulo else None) or b.rotulo
         desc = " · ".join(x for x in ((e.titulo if e.titulo and e.titulo != rot and "{" not in e.titulo else ""),
                                       f"{n} página{'s' if n > 1 else ''}") if x)
-        P.secao(rot, chaves[0], desc, n)
+        cor, abas, aba_i = None, None, None
+        if tipo == "materia": cor = P.cor_materia(params.materia); rot = params.materia
+        elif tipo == "negocio": cor = P.cor_materia(params.negocio)
+        if tipo in ("materia", "negocio"):
+            abas = abas_grupo.setdefault(g, []); aba_i = len(abas)
+            abas.append(((params.materia if tipo == "materia" else rot), chaves[0], cor))
+            if tipo == "materia" or not any(et[0] == params.negocio for et in P.etiquetas):
+                P.etiquetas.append((params.materia if tipo == "materia" else params.negocio, cor, chaves[0]))
+        if e.bloco == "divisoria":
+            P.divisorias[g] = chaves[0]
+            if tipo == "div:negocio":
+                nxt = next(it for it in entradas if it[4] == "negocio" and grupo_de(it[1]) == g)
+                params = params.model_copy(update={"cor": "#%02X%02X%02X" % tuple(int(v * 255) for v in
+                                                   P.cor_materia(nxt[3].negocio).rgb())})
+        elif e.bloco == "sessao_livre": P.sessoes = list(chaves)
+        else: P.secao(rot, chaves[0], desc, n, grupo=g, cor=cor)
+        if e.bloco in ("todo_blocos", "checklist") and "todo" not in P.nav_chaves: P.nav_chaves["todo"] = chaves[0]
+        if e.bloco in ("sessao_livre", "notas") and "notas" not in P.nav_chaves: P.nav_chaves["notas"] = chaves[0]
         for j in range(n):
             mes = j if rep == "mensal" else (_mes_da_semana(P, j) if rep == "semanal" else None)
             ano, m = P.meses[mes if mes is not None else 0]
-            vars_ = {"mes": MESES[m - 1], "ano": ano if rep else rec.ano, "n": j + 1, "nome": nome1,
+            vars_ = {"mes": MESES[m - 1], "ano": ano if rep else rec.ano, "n": j + 1, "n2": f"{j + 1:02d}", "nome": nome1,
                      "materia": (params.materias[j].nome if e.bloco == "edital" else
-                                 params.materias[j // params.folhas_por_materia] if e.bloco == "cornell" and params.materias else "")}
-            ctx = Ctx(P=P, t=t, f=f, receita=rec, p=params, i=j, n=n, mes=mes, secao=chaves[0],
-                      titulo=_molde(e.titulo or b.titulo, vars_),
+                                 params.materias[j // params.folhas_por_materia] if e.bloco == "cornell" and params.materias else
+                                 params.materia if e.bloco == "materia_pag" else "")}
+            ctx = Ctx(P=P, t=t, f=f, receita=rec, p=params, i=j, n=n, mes=mes, secao=chaves[0], chave=chaves[j], rep=rep,
+                      titulo=_molde(e.titulo or b.titulo, vars_), abas=abas, aba_ativa=aba_i,
                       ant=chaves[j - 1] if j > 0 and e.bloco != "mes" else None,
                       prox=chaves[j + 1] if j < n - 1 and e.bloco != "mes" else None)
             if rep == "mensal" and e.bloco != "mes": P.atalhos.setdefault(j, []).append((rot, chaves[j]))
@@ -123,10 +195,14 @@ def _mes_da_semana(P, j):
 def _desenhar(P, b, ctx, c):
     ctx.c = c; P.t.ornados = 0            # família A: conta os enfeites desta página (máx. 1)
     if not b.cru:
-        P.moldura(c, ctx.secao, ctx.mes)
+        P.moldura(c, ctx.secao, ctx.mes, abas=getattr(ctx, "abas", None), aba_ativa=getattr(ctx, "aba_ativa", None))
         sub = b.sub(ctx) if b.sub else None
-        ctx.y = P.titulo(c, ctx.titulo, sub, ctx.i, nav=bool(ctx.ant or ctx.prox or P.atalhos.get(ctx.mes) and b.nome == 'mes'))
+        ctx.y = P.titulo(c, ctx.titulo, sub, ctx.i)
         if ctx.ant or ctx.prox: P.navegar(c, ctx.ant, ctx.prox)
+        # subabas do mês: Mês · Reflexão · Postagens... (as páginas mensais daquele mês)
+        if ctx.mes is not None and (b.nome == "mes" or getattr(ctx, "rep", "") == "mensal") and P.atalhos.get(ctx.mes):
+            itens = ([("Mês", f"m{ctx.mes}")] if P.tem_meses else []) + P.atalhos[ctx.mes]
+            ctx.y = P.subabas(c, itens, getattr(ctx, "chave", None))
     b.fn(ctx)
 
 

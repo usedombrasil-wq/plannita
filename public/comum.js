@@ -123,25 +123,46 @@
   #aviso-cookies .ac-texto { flex: 1 1 auto; }
   #aviso-cookies .ac-botoes { flex: 0 0 auto; margin-top: 0; }
   #aviso-cookies button { flex: 0 0 auto; }
-}`;
-  function fecharAviso(d) { d.remove(); document.body.style.removeProperty('padding-bottom'); }
+}
+/* /montar (decisão do Theo, opção a): enquanto o aviso está aberto, a barra do "Continuar" fica fixa no rodapé
+   e o aviso empilha logo acima dela, sem sobrepor. Depois da escolha, tudo volta ao normal. */
+body.aviso-sobre-barra .rodape-botoes { position: fixed; left: 0; right: 0; bottom: 0; z-index: 49; box-sizing: border-box;
+  max-width: 480px; margin: 0 auto; padding: 12px 20px; background: var(--bg, #fff4f1); }`;
+  const BARRA_FIXA = location.pathname === '/montar';
+  function fecharAviso(d) {
+    d.remove(); document.body.style.removeProperty('padding-bottom'); document.body.classList.remove('aviso-sobre-barra');
+  }
   function avisoCookies(forcar) {
     if ((!forcar && cookie('plannita_medicao')) || document.getElementById('aviso-cookies')) return;
     if (!document.getElementById('estilo-aviso-cookies')) {
       const st = document.createElement('style'); st.id = 'estilo-aviso-cookies'; st.textContent = ESTILO_AVISO; document.head.appendChild(st);
     }
-    const d = document.createElement('div'); d.id = 'aviso-cookies'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Medição de anúncios');
+    const d = document.createElement('div'); d.id = 'aviso-cookies'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Aviso de cookies');
     d.innerHTML = '<div class="ac-texto"><p>Usamos o Pixel da Meta para medir visitas e compras nos nossos anúncios. Você escolhe. '
       + 'Se recusar, o Pixel não carrega no seu navegador.</p><a href="/privacidade">Política de Privacidade</a></div>'
-      + '<div class="ac-botoes"><button type="button" data-v="aceita">Aceitar</button><button type="button" data-v="recusada">Recusar</button></div>';
+      + '<div class="ac-botoes"><button type="button" data-v="recusada">Recusar</button><button type="button" data-v="aceita">Aceitar</button></div>';
     d.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       escolher(b.dataset.v);
       fecharAviso(d);
     });
     document.body.appendChild(d);
-    const ajustar = () => { if (d.isConnected) document.body.style.paddingBottom = `${d.offsetHeight + 24}px`; };
+    // Fora do /montar: corpo ganha altura do aviso + 24px. No /montar: aviso + barra do "Continuar" + 12px,
+    // e o aviso sobe para ficar logo acima da barra (que muda de altura a cada passo, por isso o observador).
+    const ajustar = () => {
+      if (!d.isConnected) return;
+      const barra = BARRA_FIXA && document.querySelector('.rodape-botoes');
+      document.body.classList.toggle('aviso-sobre-barra', !!barra);
+      const hBarra = barra ? barra.offsetHeight : 0;
+      d.style.bottom = barra ? `${hBarra + 8}px` : '';
+      document.body.style.paddingBottom = `${d.offsetHeight + (barra ? hBarra + 12 : 24)}px`;
+    };
     ajustar(); window.addEventListener('resize', ajustar);
+    if (BARRA_FIXA && window.MutationObserver) {
+      const app = document.getElementById('app') || document.body;
+      const obs = new MutationObserver(() => { if (!d.isConnected) obs.disconnect(); else ajustar(); });
+      obs.observe(app, { childList: true, subtree: true });
+    }
   }
   function escolher(v) {
     const antes = recusou();

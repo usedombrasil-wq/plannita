@@ -288,7 +288,7 @@
       <p class="sub">Sua prévia fica salva nesse e-mail. Depois é só entrar com ele, sem senha.</p>
       <div class="campo"><label for="email">Seu e-mail</label>
         <input class="entrada" id="email" type="email" inputmode="email" autocomplete="email" maxlength="120" value="${esc(est.email || '')}" placeholder="voce@email.com"></div>
-      <label class="check"><input type="checkbox" id="aceite"><span>Concordo que a Plannita use minhas respostas e meu e-mail para montar e entregar o meu planner, conforme a <a href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>
+      <label class="check"><input type="checkbox" id="aceite"><span>Concordo que a Plannita use minhas respostas e meu e-mail para montar e entregar o meu planner, inclusive enviando as respostas aos serviços de IA da Anthropic e da OpenAI, nos Estados Unidos, conforme a <a href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>
       <label class="check"><input type="checkbox" id="lista"><span>Quero receber e-mails sobre o lançamento e novidades da Plannita. Posso cancelar a qualquer momento pelo link no e-mail. <a href="/privacidade" target="_blank">Política de Privacidade</a></span></label>
       <p class="erro" id="erro" role="alert"></p>
       <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="seguir" type="button">Montar o meu planner</button>

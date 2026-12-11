@@ -97,9 +97,28 @@
   // O servidor só manda ativo/pixel com META_PIXEL_ATIVO=true; nada aqui olha o ambiente.
   const cookie = (n) => (document.cookie.match('(?:^|; )' + n + '=([^;]*)') || [])[1] || null;
   let carregou = null;
+  // Recusa da medição de anúncios (Política, seção 6): cookie plannita_medicao, que o servidor também lê
+  const recusou = () => cookie('plannita_medicao') === 'recusada';
+  const guardarEscolha = (v) => { document.cookie = `plannita_medicao=${v}; Max-Age=${365 * 86400}; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; };
+  function avisoMedicao() {
+    if (cookie('plannita_medicao') || document.getElementById('aviso-medicao')) return;
+    const d = document.createElement('div'); d.id = 'aviso-medicao'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Medição de anúncios');
+    d.innerHTML = 'Medimos visitas aos nossos anúncios (Meta). <a href="/privacidade">Saiba mais</a> '
+      + '<button type="button" data-v="recusada">Recusar</button><button type="button" data-v="aceita">Ok</button>';
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      guardarEscolha(b.dataset.v);
+      if (b.dataset.v === 'recusada' && window.fbq) window.fbq('consent', 'revoke');
+      d.remove();
+    });
+    const st = document.createElement('style');
+    st.textContent = '#aviso-medicao { position: fixed; left: 8px; bottom: 8px; z-index: 50; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.96); box-shadow: 0 2px 10px rgba(0,0,0,.12); font-size: 12px; line-height: 1.3; color: var(--ink, #3a2a33); } #aviso-medicao a { color: inherit; } #aviso-medicao button { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border, #ddd); background: transparent; color: inherit; cursor: pointer; }';
+    document.head.appendChild(st); document.body.appendChild(d);
+  }
   function metaCarregar() {
     carregou = carregou || config.then((c) => {
       if (!(c.meta && c.meta.ativo)) return null; // META_PIXEL_ATIVO desligada: nada da Meta, nem chamada ao servidor
+      if (recusou()) return null;                  // recusou no aviso do rodapé: nada da Meta
       const pixel = c.meta.pixel;
       if (!pixel) return false;
       // _fbp e _fbc são gravados pelo próprio Pixel (inclusive o _fbc a partir do fbclid). A Plannita não cria cookies (Política, seção 3).
@@ -125,6 +144,8 @@
     if (ok && window.fbq) window.fbq('track', nome, {}, { eventID: id });
     return id;
   }
+
+  config.then((c) => { if (c.meta && c.meta.ativo) { if (document.body) avisoMedicao(); else document.addEventListener('DOMContentLoaded', avisoMedicao); } }).catch(() => {});
 
   window.PL = { vid, attr, navegador, evento, visita, quandoVisivel, api, sessao, brl, esc, config, COR_NICHO, ESTETICAS, arteEstetica, meta, metaIds };
 })();

@@ -11,7 +11,7 @@ Esta política explica o que a Plannita guarda, para quê, por quanto tempo, com
 ## Resumo
 
 - Usamos as suas respostas para montar o seu planner personalizado.
-- Para montar o planner, usamos serviços de inteligência artificial de terceiros: a Anthropic, que transforma o que você conta em uma estrutura de planner, e a OpenAI, que transforma a sua fala em texto quando você usa a opção de falar (seção 3).
+- Para montar o planner, com o seu consentimento, usamos serviços de inteligência artificial de terceiros nos Estados Unidos: a Anthropic, que transforma o que você conta em uma estrutura de planner, e a OpenAI, que transforma a sua fala em texto quando você usa a opção de falar (seção 3).
 - Quando você fala, o áudio é apagado logo depois de virar texto. Guardamos só o texto.
 - Pedimos o seu e-mail antes da prévia. Usamos esse e-mail para enviar a prévia e o planner. Ofertas e novidades só chegam se você aceitar em uma caixa separada.
 - Você entra em "Meus planners" com o seu e-mail e um código de acesso. Não há senha.
@@ -56,7 +56,7 @@ Você entra na sua conta com o seu e-mail e um código de acesso que enviamos pa
 | Dados de pagamento | Processar a compra | Execução de contrato (inciso V) |
 | Registros de pagamento e de acesso | Obrigação fiscal e registros exigidos pelo Marco Civil da Internet | Cumprimento de obrigação legal (inciso II) |
 | Dados de navegação e origem | Medir o funil de compra | Legítimo interesse (inciso IX), com opção de recusar na seção 6 |
-| Medição de anúncios (Meta Pixel e API de Conversões) | Medir visitas, prévias e compras, e medir os anúncios | Legítimo interesse (inciso IX), com opção de recusar na seção 6 |
+| Medição de anúncios (Meta Pixel e API de Conversões) | Medir prévias, inícios de checkout e compras, e medir os anúncios | Legítimo interesse (inciso IX), com opção de recusar na seção 6 |
 | Endereço IP | Limitar as prévias por endereço e evitar uso abusivo | Legítimo interesse (inciso IX) |
 
 ## 3. Serviços de inteligência artificial de terceiros
@@ -64,22 +64,22 @@ Você entra na sua conta com o seu e-mail e um código de acesso que enviamos pa
 - **Anthropic (EUA):** recebe as respostas, o texto livre e a receita, para montar e checar o seu planner.
 - **OpenAI (EUA):** recebe o áudio somente para transcrição, quando você usa a opção de falar. O áudio é apagado no nosso sistema logo após a transcrição.
 - **Treino:** a Anthropic não treina os seus modelos com o conteúdo que a Plannita envia pela API. A OpenAI não usa dados enviados pela API para treinar os seus modelos, a não ser que o cliente faça um opt-in explícito. A Plannita não faz esse opt-in.
-- **Prazo de guarda pelos fornecedores:** segue os termos de cada empresa. [PENDENTE prazos exatos de guarda da Anthropic e da OpenAI]
+- **Prazo de guarda pelos fornecedores:** pela política publicada por cada empresa, a Anthropic apaga o que recebe pela API em até 30 dias (mais tempo só se o conteúdo for marcado por violar as regras de uso dela ou se a lei exigir), e a OpenAI não guarda o áudio enviado para transcrição.
 - O seu e-mail e os dados de pagamento não são enviados à Anthropic nem à OpenAI.
 
 ## 4. Transferência para fora do Brasil
 
-A Anthropic e a OpenAI processam dados nos Estados Unidos. Essa transferência segue o art. 33 da LGPD. [PENDENTE hipótese do art. 33 aplicada a cada fornecedor]
+A Anthropic e a OpenAI processam dados nos Estados Unidos. Essa transferência é feita com o seu consentimento específico e em destaque (art. 33, inciso VIII, da LGPD), dado na caixa que você marca antes de ver a prévia, que cita o envio aos serviços de IA nos Estados Unidos. Sem essa caixa marcada, o planner não é montado.
 
 ## 5. Quanto tempo guardamos
 
 - **Respostas, receita e pedidos:** enquanto a sua conta existir em "Meus planners", até você pedir para apagar.
 - **Prévias não compradas:** apagadas em 30 dias.
-- **Pedidos pagos:** pelo prazo que a lei fiscal exige para esse registro. [PENDENTE prazo fiscal]
+- **Pedidos pagos:** o registro da venda (data, valor, itens e e-mail) por 5 anos, como exige a lei fiscal.
 - **Áudio:** apagado logo depois da transcrição. Não fica guardado.
-- **Endereço IP do limite de prévias (em hash):** junto com a prévia, apagado em 30 dias se ela não for comprada. Nos pedidos pagos, pelo prazo que a lei exige para esse registro. [PENDENTE prazo do Marco Civil]
+- **Endereço IP (em hash):** nas prévias não compradas, apagado junto com a prévia em 30 dias. Nos registros de acesso e nos pedidos pagos, por 6 meses, como exige o Marco Civil da Internet (art. 15).
 - **E-mail de ofertas (opt-in):** até você pedir a exclusão.
-- **Conta excluída:** [PENDENTE o que acontece com o PDF e a receita depois da exclusão]
+- **Conta excluída:** quando atendemos o pedido de exclusão, apagamos na hora o PDF, a receita, as respostas e o seu e-mail da lista de ofertas. Fica só o registro fiscal dos pedidos pagos, pelo prazo acima.
 - **Armazenamento do navegador:** até você apagar os dados do navegador ou pedir a exclusão.
 
 ## 6. Cookies, armazenamento no navegador e medição
@@ -92,6 +92,7 @@ O site guarda no seu navegador um identificador aleatório da visita e a origem 
 | `plannita_montar` | Armazenamento do navegador | Guardar o rascunho do formulário para você não perder o que escreveu | Até você apagar |
 | `plannita_lead_...` e `planner_entrou` | Armazenamento do navegador | Não contar a mesma prévia ou a mesma visita duas vezes | Até você apagar (o segundo some ao fechar a aba) |
 | `_fbp` e `_fbc` | Cookies da Meta, gravados pelo Pixel | Medição de anúncios (abaixo) | Definida pela Meta |
+| `plannita_medicao` | Cookie da Plannita | Lembrar se você recusou ou aceitou a medição de anúncios | 1 ano |
 
 A Plannita não cria cookies de anúncio próprios.
 
@@ -103,7 +104,7 @@ O Pixel roda no seu navegador e envia à Meta o endereço IP e dados técnicos d
 
 Nunca enviamos à Meta o conteúdo das respostas do formulário nem o seu planner.
 
-[PENDENTE controle para recusar a medição de anúncios: o site ainda não tem esse controle; definir antes de ligar o Pixel]
+Você pode recusar a medição de anúncios no aviso que aparece no rodapé do site, no botão "Recusar". Depois de recusar, o Pixel não é carregado no seu navegador e não enviamos à Meta os seus eventos pela API de Conversões. A escolha fica guardada no cookie `plannita_medicao`, por 1 ano.
 
 ## 7. Com quem compartilhamos
 
@@ -128,7 +129,7 @@ Se você achar que não resolvemos, pode reclamar à Autoridade Nacional de Prot
 
 O serviço é para pessoas a partir de 13 anos. Menores de 18 anos compram somente com autorização do pai, da mãe ou do responsável legal.
 
-**Dados de adolescentes (art. 14 da LGPD).** Quando a pessoa tiver entre 13 e 17 anos, coletamos só o necessário para montar o planner. O pai, a mãe ou o responsável legal pode pedir o acesso aos dados ou a exclusão deles. [PENDENTE forma do consentimento dos pais]
+**Dados de adolescentes (art. 14 da LGPD).** Quando a pessoa tiver entre 13 e 17 anos, coletamos só o necessário para montar o planner. O pai, a mãe ou o responsável legal pode pedir o acesso aos dados ou a exclusão deles. Não pedimos um consentimento separado dos pais: os dados de adolescentes são usados só para montar e entregar o planner, no melhor interesse deles, como pede o art. 14 da LGPD.
 
 ## 10. Segurança
 

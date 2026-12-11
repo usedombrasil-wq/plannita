@@ -95,7 +95,7 @@
     if (!p.obrigatoria) c.insertAdjacentHTML('beforeend', '<p class="dica">Opcional: pode deixar em branco.</p>');
     if (passo === lista.length) {
       // Texto A do jurídico -final (03-consentimento, 10/12), sem idade. Obrigatório, começa desmarcado.
-      c.insertAdjacentHTML('beforeend', `<label class="check"><input type="checkbox" id="aceite"${aceite ? ' checked' : ''}><span>Concordo que a Plannita use minhas respostas e meu e-mail para montar e entregar o meu planner, conforme a <a href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>`);
+      c.insertAdjacentHTML('beforeend', `<label class="check"><input type="checkbox" id="aceite"${aceite ? ' checked' : ''}><span>Concordo que a Plannita use minhas respostas e meu e-mail para montar e entregar o meu planner, inclusive enviando as respostas aos serviços de IA da Anthropic e da OpenAI, nos Estados Unidos, conforme a <a href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>`);
       $('aceite').addEventListener('change', (e) => { aceite = e.target.checked; });
     }
     if (passo === 1 && !iniciou) { iniciou = true; PL.evento('planner_form_inicio', {}, nicho); }

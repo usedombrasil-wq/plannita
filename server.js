@@ -141,7 +141,7 @@ app.post('/api/checkout', async (req, res) => {
     gravarEvento('planner_checkout_iniciado', { visitor_id, nicho, attr, navegador, path: '/api/checkout',
       props: { valor: (valor / 100).toFixed(2), caderno: cad ? cad.id : 'nao' } });
     // Valor e moeda só no Purchase (Jason, 10/12). O Purchase sai do webhook do Stripe, que ainda não existe.
-    meta.enviar('InitiateCheckout', { eventId, fbp, fbc, url: urlDe(req, '/checkout') });
+    if (!meta.recusou(req)) meta.enviar('InitiateCheckout', { eventId, fbp, fbc, url: urlDe(req, '/checkout') });
     // planner_pagou: entra com o webhook do Stripe, antes de ligar o checkout (fora da fase 1).
     res.json({ url: j.url });
   } catch {

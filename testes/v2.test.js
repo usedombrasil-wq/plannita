@@ -656,3 +656,16 @@ t2('gostos da tela do visual: vão nas respostas pra IA; o que não é da lista 
   await ate(p.id, p.chave, (x) => x.status === 'previa');
   assert.deepEqual(chamadas.find((c) => c.rota === '/receita').corpo.respostas.gostos, ['flores', 'cafe']);
 });
+
+// ------------------------------------------------------------------ recusa da medição de anúncios (Política, seção 6)
+t2('recusar medição: o pedido nasce com sem_medicao e o cookie é lido pelo servidor', async () => {
+  const meta = require('../lib/meta');
+  assert.equal(meta.recusou({ headers: { cookie: 'a=1; plannita_medicao=recusada' } }), true);
+  assert.equal(meta.recusou({ headers: { cookie: 'plannita_medicao=aceita' } }), false);
+  assert.equal(meta.recusou({ headers: {} }), false);
+  const r = await req('POST', '/api/pedido', { email: 'recusou@exemplo.com', aceite: true, respostas: RESP }, { ip: '10.7.7.7', cookie: 'plannita_medicao=recusada' });
+  assert.equal(r.status, 200);
+  assert.equal((await db.um('select sem_medicao from pedidos where id = $1', [r.json.id])).sem_medicao, true);
+  const s = await novoPedido('aceitou@exemplo.com');
+  assert.equal((await db.um('select sem_medicao from pedidos where id = $1', [s.id])).sem_medicao, false);
+});

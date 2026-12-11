@@ -1,0 +1,359 @@
+[
+ {
+  "tipo": "fotos",
+  "chave": "estudante",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0706,
+  "segundos": 38.8,
+  "usage": {
+   "input_tokens": 79,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 79
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1835
+  },
+  "quando": "2026-12-11 04:13"
+ },
+ {
+  "tipo": "fotos",
+  "chave": "concurso",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0706,
+  "segundos": 35.8,
+  "usage": {
+   "input_tokens": 69,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 69
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1825
+  },
+  "quando": "2026-12-11 04:14"
+ },
+ {
+  "tipo": "fotos",
+  "chave": "mae_casa",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0706,
+  "segundos": 40.0,
+  "usage": {
+   "input_tokens": 75,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 75
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1831
+  },
+  "quando": "2026-12-11 04:14"
+ },
+ {
+  "tipo": "fotos",
+  "chave": "empreendedora",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0706,
+  "segundos": 41.0,
+  "usage": {
+   "input_tokens": 71,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 71
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1827
+  },
+  "quando": "2026-12-11 04:15"
+ },
+ {
+  "tipo": "fotos",
+  "chave": "financas",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0706,
+  "segundos": 36.4,
+  "usage": {
+   "input_tokens": 69,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 69
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1825
+  },
+  "quando": "2026-12-11 04:16"
+ },
+ {
+  "tipo": "fotos",
+  "chave": "bemestar",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0706,
+  "segundos": 39.6,
+  "usage": {
+   "input_tokens": 74,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 74
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1830
+  },
+  "quando": "2026-12-11 04:16"
+ },
+ {
+  "tipo": "fotos",
+  "chave": "leitura",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0706,
+  "segundos": 41.6,
+  "usage": {
+   "input_tokens": 65,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 65
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1821
+  },
+  "quando": "2026-12-11 04:17"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "estudante",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0708,
+  "segundos": 31.6,
+  "usage": {
+   "input_tokens": 104,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 104
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1860
+  },
+  "quando": "2026-12-11 04:18"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "concurso",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0708,
+  "segundos": 33.3,
+  "usage": {
+   "input_tokens": 103,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 103
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1859
+  },
+  "quando": "2026-12-11 04:18"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "mae_casa",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0708,
+  "segundos": 33.3,
+  "usage": {
+   "input_tokens": 103,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 103
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1859
+  },
+  "quando": "2026-12-11 04:19"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "empreendedora",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0708,
+  "segundos": 34.3,
+  "usage": {
+   "input_tokens": 105,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 105
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1861
+  },
+  "quando": "2026-12-11 04:20"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "financas",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0708,
+  "segundos": 34.3,
+  "usage": {
+   "input_tokens": 103,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 103
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1859
+  },
+  "quando": "2026-12-11 04:20"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "bemestar",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0708,
+  "segundos": 35.5,
+  "usage": {
+   "input_tokens": 104,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 104
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1860
+  },
+  "quando": "2026-12-11 04:21"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "leitura",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0708,
+  "segundos": 34.1,
+  "usage": {
+   "input_tokens": 103,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 103
+   },
+   "output_tokens": 1756,
+   "output_tokens_details": {
+    "image_tokens": 1756,
+    "text_tokens": 0
+   },
+   "total_tokens": 1859
+  },
+  "quando": "2026-12-11 04:21"
+ },
+ {
+  "tipo": "textura",
+  "chave": "renda",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0551,
+  "segundos": 30.1,
+  "usage": {
+   "input_tokens": 53,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 53
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1425
+  },
+  "quando": "2026-12-11 04:22"
+ },
+ {
+  "tipo": "textura",
+  "chave": "floral",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0551,
+  "segundos": 36.1,
+  "usage": {
+   "input_tokens": 52,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 52
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1424
+  },
+  "quando": "2026-12-11 04:22"
+ },
+ {
+  "tipo": "textura",
+  "chave": "xadrez",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0551,
+  "segundos": 23.9,
+  "usage": {
+   "input_tokens": 50,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 50
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1422
+  },
+  "quando": "2026-12-11 04:23"
+ }
+]

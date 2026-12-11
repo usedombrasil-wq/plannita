@@ -216,7 +216,13 @@ def fazer(nicho, saida=SAIDA, semente=7):
     pdf, mapa = desenhar_e_mapear(rec)
     t = tema_da_receita(rec["tema"]); figs = [g for g in _lista_figurinhas(rec_ok, t)][:12]
     pngs_fig = [b for _, b in _pngs(_pdf_soltas(figs), figs, escala=3)]
-    fotos = sorted(glob.glob(os.path.join(FOTOS, f"{nicho}-*.png")))
+    # figurinhas feitas por IA para o nicho (ferramentas/imagens_ia.py) entram primeiro, com o mesmo contorno branco
+    from plannita.extras import contorno_branco
+    ia = []
+    for arq in sorted(glob.glob(os.path.join(RAIZ, "ferramentas", "exemplos_figurinhas", f"{nicho}-[0-9]*.png"))):
+        b = io.BytesIO(); contorno_branco(Image.open(arq), 1, 6).save(b, "PNG"); ia.append(b.getvalue())
+    if ia: pngs_fig = [x for par in zip(ia, pngs_fig) for x in par] + ia[len(pngs_fig):]
+    fotos = sorted(glob.glob(os.path.join(FOTOS, f"{nicho}-*.jpg")))
     os.makedirs(os.path.join(saida, nicho), exist_ok=True)
     textos = {"semana": n["semana"] + n["lista"], "todo": n["lista"], "rotina": n["semana"], "nicho": n["nicho"] or n["lista"]}
     cor_p = tuple(int(n["tema"]["acentos"][0][i:i + 2], 16) for i in (1, 3, 5))

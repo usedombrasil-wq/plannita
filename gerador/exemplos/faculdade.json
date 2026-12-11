@@ -1,0 +1,21 @@
+{
+  "pedido_id": "PL-0001",
+  "nicho": "faculdade",
+  "nome": "Ana Rosa",
+  "estetica": "cachorrinhos",
+  "ano": 2027,
+  "mes_inicio": 2,
+  "semana_comeca": "segunda",
+  "curso": "Biomedicina",
+  "semestre": "3º semestre",
+  "turno": "integral",
+  "materias": [
+    {"nome": "Bioquímica", "professor": "Dra. Helena"},
+    {"nome": "Histologia"},
+    {"nome": "Microbiologia"},
+    {"nome": "Imunologia"},
+    {"nome": "Parasitologia"}
+  ],
+  "paginas_por_materia": 2,
+  "paginas_anotacoes": 6
+}

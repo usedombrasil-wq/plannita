@@ -1,0 +1,24 @@
+{
+  "pedido_id": "PL-0002",
+  "nicho": "concurso",
+  "nome": "Juliana Martins",
+  "estetica": "xadrez",
+  "ano": 2027,
+  "mes_inicio": 1,
+  "semana_comeca": "segunda",
+  "concurso": "TJ-SP",
+  "cargo": "Escrevente Técnico Judiciário",
+  "banca": "Vunesp",
+  "data_prova": "2027-08-15",
+  "horas_por_dia": 3,
+  "dias_estudo_semana": 6,
+  "materias": [
+    {"nome": "Língua Portuguesa", "peso": 2, "topicos": ["Interpretação de texto", "Ortografia oficial", "Acentuação gráfica", "Crase", "Concordância verbal e nominal", "Regência", "Pontuação"]},
+    {"nome": "Direito Processual Civil", "peso": 2, "topicos": ["Normas processuais", "Jurisdição e competência", "Sujeitos do processo", "Atos processuais", "Prazos"]},
+    {"nome": "Direito Constitucional", "peso": 1.5, "topicos": ["Direitos e garantias fundamentais", "Organização do Estado", "Poder Judiciário"]},
+    {"nome": "Matemática", "peso": 1, "topicos": ["Porcentagem", "Razão e proporção", "Regra de três"]},
+    {"nome": "Informática", "peso": 1}
+  ],
+  "paginas_erros": 4,
+  "paginas_anotacoes": 6
+}

@@ -1,0 +1,12 @@
+{
+  "pedido_id": "PL-0004",
+  "nicho": "bem_estar",
+  "nome": "Beatriz Lima",
+  "estetica": "zen",
+  "ano": 2027,
+  "mes_inicio": 1,
+  "semana_comeca": "domingo",
+  "habitos": ["Beber 2 L de água", "Alongar 10 min", "Dormir antes das 23h", "Ler 10 páginas", "Sem celular ao acordar"],
+  "acompanhar": ["humor", "sono", "agua", "gratidao", "leitura"],
+  "paginas_anotacoes": 6
+}

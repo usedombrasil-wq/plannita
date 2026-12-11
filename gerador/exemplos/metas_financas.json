@@ -1,0 +1,14 @@
+{
+  "pedido_id": "PL-0003",
+  "nicho": "metas_financas",
+  "nome": "Carla Souza",
+  "estetica": "it_girl",
+  "ano": 2027,
+  "mes_inicio": 1,
+  "metas": ["Montar a reserva de emergência", "Quitar o cartão de crédito", "Viajar para o Nordeste", "Fazer um curso de inglês"],
+  "fontes_renda": ["Salário", "Freelas"],
+  "despesas_fixas": ["Aluguel", "Condomínio", "Luz e água", "Internet", "Mercado", "Transporte", "Academia"],
+  "controlar_dividas": true,
+  "meta_economia": {"valor": 10000, "objetivo": "reserva de emergência"},
+  "paginas_anotacoes": 4
+}

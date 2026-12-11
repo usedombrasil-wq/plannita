@@ -152,22 +152,22 @@ def capa_aura(c, t, f, titulo, sub, nome):
 def capa_cursiva(c, t, f, titulo, sub, nome):
     """degradê claro (aura rosada embaixo) e o ano por extenso em cursiva, com um coração"""
     w, h = f.w, f.h; base = _cor_capa(t)
-    degrade(c, 0, 0, w, h, H("#F4F2F3"), misturar(white, base, 0.55), "radial", (w * 0.45, h * 0.08))
+    degrade(c, 0, 0, w, h, H("#F4F2F3"), misturar(white, base, 0.75), "radial", (w * 0.45, h * 0.08))
     tinta = H("#231F20")
     ex = w - (w * 0.13 if not f.em_pe else w * 0.16)
     cx = (w * 0.06 + ex - 20) / 2
     frase = ano_por_extenso(t.ano) if t.ano else titulo
     fc = _cursiva(); larg = (ex - 20) - w * 0.1
     partes = frase.split(" ")
-    if len(partes) > 3: linhas = [" ".join(partes[:3]), " ".join(partes[3:])]
-    else: linhas = [frase]
-    tam = min(caber(c, max(linhas, key=len), fc, 62 if f.em_pe else 70, larg, 30), 70)
-    y = h * 0.55
+    # "dois mil" / "e vinte" / "e sete": linhas curtas deixam a cursiva grande, como nas capas de referência
+    linhas = [" ".join(partes[i:i + 2]) for i in range(0, len(partes), 2)] if len(partes) > 3 else [frase]
+    tam = min(caber(c, max(linhas, key=len), fc, 120 if f.em_pe else 92, larg, 30), 120)
+    y = h * 0.5 + (len(linhas) - 1) * tam * 1.05 / 2
     coracao_linha(c, cx, y + tam * 0.95, tam * 0.42, tinta, 1.6)
     for k, ln in enumerate(linhas): txt(c, cx, y - k * tam * 1.05, ln, fc, tam, tinta, "center")
     yb = y - len(linhas) * tam * 1.05 - 10
-    if titulo and t.ano: txt(c, cx, yb, cortar(c, titulo, _fonte_fina(), 22, larg), _fonte_fina(), 22, tinta, "center")
-    if nome: espacado(c, cx, yb - 36, nome.split(" ")[0].upper()[:24], _sans(t), 11, tinta, 2.2)
+    if titulo and t.ano: txt(c, cx, yb - 8, cortar(c, titulo, _fonte_fina(), 30, larg), _fonte_fina(), 30, tinta, "center")
+    if nome: espacado(c, cx, yb - 50, nome.split(" ")[0].upper()[:24], _sans(t), 12, tinta, 2.4)
     espacado(c, cx, 54, "PLANNER DIGITAL", _sans(t), 10, tinta, 2.2)
     elastico(c, ex, 0, h, misturar(base, H("#7A4A5A"), 0.6), 13)
 

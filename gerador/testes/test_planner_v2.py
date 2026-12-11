@@ -170,7 +170,10 @@ class Servico(unittest.TestCase):
 
     def test_gerar_com_previa(self):
         r = self.c.post("/gerar", json={"receita": carregar(EXEMPLOS[1]), "previa": True}).json()
-        self.assertEqual(len(r["previa_png_base64"]), 4); self.assertTrue(r["arquivo"].endswith(".pdf"))
+        self.assertEqual(len(r["previa_png_base64"]), 2); self.assertTrue(r["arquivo"].endswith(".pdf"))   # capa e índice no iPad
+        import base64, io
+        from PIL import Image
+        self.assertEqual(Image.open(io.BytesIO(base64.b64decode(r["previa_png_base64"][0]))).mode, "RGBA")   # moldura com sombra
 
     def test_receita_reprovada_volta_422_com_problemas(self):
         r = self.c.post("/gerar", json={"receita": receita(paginas=[{"bloco": "horoscopo"}])})

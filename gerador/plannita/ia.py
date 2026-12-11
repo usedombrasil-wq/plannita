@@ -202,6 +202,8 @@ def da_ia(d, r, base_fixa=None):
     for k in ("fundo", "papel", "tinta", "marca", "fonte_titulo", "fonte_texto", "fontes", "capa", "familia"):
         v = (tm.get(k) or "").strip()
         if v: tema[k] = v
+    # qualidade 3: a capa padrão é a nova (aura); das antigas só o "ano" gigante segue valendo
+    if tema.get("capa") and tema["capa"] not in ("aura", "cursiva", "ano"): tema.pop("capa")
     if tm.get("acentos"): tema["acentos"] = [a.strip() for a in tm["acentos"]][:6]
     if tm.get("enfeites"): tema["enfeites"] = list(dict.fromkeys(tm["enfeites"]))[:3]
     if tm.get("enfeites_pedidos"): tema["enfeites_pedidos"] = [w.strip()[:30] for w in tm["enfeites_pedidos"] if w.strip()][:8]
@@ -256,8 +258,9 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
   listas e nas caixas (matérias, hábitos, categorias de gasto, tarefas do pet, setores do trabalho).
 - Os nichos marcados são o ponto de partida; o texto livre manda quando os dois discordam. "Outra coisa" ou nada
   marcado: monte pelo texto; texto vazio: planner equilibrado do nicho (ou de rotina e bem-estar).
-- Escolha de 6 a 14 seções. Quase sempre: calendario_ano, mes (repetir "mensal"), e notas no fim. Página semanal
-  (bloco semana, repetir "semanal") só quando fizer sentido para a rotina dela. Capa e índice entram sozinhos.
+- Escolha de 6 a 14 seções. Quase sempre (é o coração de um planner que vende): calendario_ano, mes (repetir
+  "mensal"), semana (repetir "semanal"), todo_blocos, rotina e notas no fim; tire a semana só se ela disser que não
+  quer. Capa e índice entram sozinhos.
 - O planner inteiro tem no máximo 220 páginas: mensal soma 12, semanal soma 53. Não repita sem motivo.
 - Cada seção precisa de um motivo (campo `motivo`): um trecho do texto dela que pede aquilo, ou o nicho marcado.
   Não ponha seção que ela não pediu nem que o nicho dela não pede (dívidas para quem não falou de dívida, treino para

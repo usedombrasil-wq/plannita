@@ -203,3 +203,5 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
 .exemplos .pag-previa img { box-shadow: var(--shadow-lift); background: var(--surface); }
 .etiqueta-exemplo { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: var(--brand-tint); font-size: 14px; line-height: 20px; }
 @media (max-width: 640px) { .exemplos { grid-template-columns: 1fr; } }
+.previa-dela > *, .exemplos > * { min-width: 0; }
+.previa-dela, .exemplos { max-width: 100%; }

@@ -168,13 +168,23 @@ def notas(x):
     _folha(x, x.p.estilo, x.f.y0, x.y)
 
 
+def cor_pauta(t, fundo, alvo):
+    """cor das linhas/pontos de escrever: parte da linha do tema e escurece (ou clareia, no escuro) até ter contraste
+    `alvo` com o fundo. Sem isso, temas claros (girassol, nuvens) ficavam com a pauta quase invisível."""
+    from ..cores import contraste
+    cor = t.linha; k = 0.0
+    while contraste(cor, fundo) < alvo and k < 1: k += 0.05; cor = misturar(t.linha, t.tinta, k)
+    return cor
+
+
 def _folha(x, estilo, y0, y1, x0=None, x1=None):
+    """folha de escrever num cartão de papel; o padrão sempre aparece, em qualquer tema"""
     t, c, f = x.t, x.c, x.f; x0 = f.x0 if x0 is None else x0; x1 = f.x1 if x1 is None else x1
-    cor = t.linha
-    if estilo == "pontilhada": grade(c, x0, y0, x1 - x0, y1 - y0, 18, cor, pontos=True, r=1)
-    elif estilo == "pautada": linhas(c, x0, y0, y1, x1 - x0, 28, cor, 0.8)
-    elif estilo == "quadriculada": grade(c, x0, y0, x1 - x0, y1 - y0, 18, cor, 0.4)
-    else: caixa(c, x0, y0, x1 - x0, y1 - y0, 14, stroke=cor, lw=0.8)
+    caixa(c, x0, y0, x1 - x0, y1 - y0, 14, fill=t.papel, stroke=t.linha, lw=0.8)
+    m = 14; ax0, ay0, ax1, ay1 = x0 + m, y0 + m, x1 - m, y1 - m
+    if estilo == "pontilhada": grade(c, ax0 - 4, ay0 - 4, ax1 - ax0 + 8, ay1 - ay0 + 8, 18, cor_pauta(t, t.papel, 2.2), pontos=True, r=1.25)
+    elif estilo == "pautada": linhas(c, ax0, ay0, ay1, ax1 - ax0, 28, cor_pauta(t, t.papel, 1.5), 0.8)
+    elif estilo == "quadriculada": grade(c, ax0, ay0, ax1 - ax0, ay1 - ay0, 18, cor_pauta(t, t.papel, 1.45), 0.45)
 
 
 # ===================================================================== listas e tabelas
@@ -500,19 +510,34 @@ def contagem_regressiva(x):
 class Materia(Params):
     nome: Curto
     topicos: List[Medio] = Field(default_factory=list, max_length=25)
+    sugeridos: bool = Field(False, description="true quando a cliente não informou os tópicos e eles foram sugeridos "
+                            "(os mais cobrados da matéria): a página marca como sugestão e deixa linhas livres")
 
 
 class PEdital(Params):
     materias: List[Materia] = Field(min_length=1, max_length=30)
 
 
+def _sub_edital(x):
+    """o nome da matéria sempre aparece: no título ({materia}) ou, se o título for outro, no subtítulo"""
+    m = x.p.materias[x.i]
+    nome = "" if m.nome in (getattr(x, "titulo", "") or "") else f"{m.nome} · "
+    return f"{nome}{'' if nome else 'matéria '}{x.i + 1} de {x.n}" + (" · tópicos sugeridos" if m.sugeridos and m.topicos else "")
+
+
 @bloco("edital", "Edital", "edital verticalizado: uma página por matéria, com os tópicos para marcar teoria, questões e revisão",
-       PEdital, titulo="{materia}", sub=lambda x: f"matéria {x.i + 1} de {x.n}", paginas=lambda p: len(p.materias))
+       PEdital, titulo="{materia}", paginas=lambda p: len(p.materias),
+       sub=lambda x: _sub_edital(x))
 def edital(x):
-    mat = x.p.materias[x.i]; f = x.f
+    mat = x.p.materias[x.i]; f = x.f; t = x.t
     cols = [("Tópico", 0.44), ("Teoria", 0.14), ("Questões", 0.14), ("Revisão 1", 0.14), ("Revisão 2", 0.14)]
-    n = max(len(mat.topicos), 14 if not f.em_pe else 22)
-    x.P.tabela(x.c, f.x0, x.y, f.largura, cols, n, checks=[1, 2, 3, 4], valores={k: [v] for k, v in enumerate(mat.topicos)}, ybase=f.y0)
+    sug = mat.sugeridos and mat.topicos
+    n = max(len(mat.topicos) + (4 if sug else 0), 14 if not f.em_pe else 22)
+    x.P.tabela(x.c, f.x0, x.y, f.largura, cols, n, checks=[1, 2, 3, 4], valores={k: [v] for k, v in enumerate(mat.topicos)},
+               ybase=f.y0 + (22 if sug else 0), cor_valores=t.suave if sug else None)
+    if sug:  # deixa claro que é sugestão: a cliente confere no edital dela e risca ou troca
+        txt(x.c, f.x0 + 4, f.y0 + 4, cortar(x.c, "Sugestão da Plannita com os tópicos mais cobrados. Confira no seu edital: risque, troque "
+            "ou escreva os seus nas linhas livres.", t.f_texto, 9.5, f.largura - 8), t.f_texto, 9.5, t.suave)
 
 
 class MateriaCiclo(Params):

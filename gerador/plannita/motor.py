@@ -138,7 +138,7 @@ class Planner:
             h = (ytopo - ybase - 12 * (n - 1)) / n
             for k, tit in enumerate(caixas): self.bloco(c, x, ytopo - (k + 1) * h - k * 12, w, h, tit, self.t.acentos[(i0 + k + 1) % 6], tipo, 24)
 
-    def tabela(self, c, x, ytopo, w, colunas, n, rh=28, checks=(), circulos=(), valores=None, ybase=None):
+    def tabela(self, c, x, ytopo, w, colunas, n, rh=28, checks=(), circulos=(), valores=None, ybase=None, cor_valores=None):
         """colunas: [(título, fração)]; checks/circulos: índices de colunas; valores: {linha: [textos]}"""
         t = self.t; xx = x
         for k, (tit, fr) in enumerate(colunas):
@@ -157,7 +157,7 @@ class Planner:
                     for j in range(5):
                         c.saveState(); c.setStrokeColor(t.suave); c.setLineWidth(0.8); c.circle(xx + 14 + j * 18, y + rh / 2, 5.5, fill=0, stroke=1); c.restoreState()
                 if valores and r in valores and k < len(valores[r]) and valores[r][k]:
-                    v = str(valores[r][k]); txt(c, xx + 10, y + rh / 2 - 4, cortar(c, v, t.f_negrito, 11, cw - 16), t.f_negrito, 11, t.tinta)
+                    v = str(valores[r][k]); txt(c, xx + 10, y + rh / 2 - 4, cortar(c, v, t.f_negrito, 11, cw - 16), t.f_negrito, 11, cor_valores or t.tinta)
                 xx += cw
             c.setStrokeColor(t.linha); c.setLineWidth(0.6); c.line(x, y, x + w, y)
         return ytopo - 30 - n * rh

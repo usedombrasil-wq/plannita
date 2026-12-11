@@ -1,0 +1,23 @@
+{
+  "id": "05-financas-dividas",
+  "perfil": "Finanças: sair das dívidas",
+  "respostas": {
+    "pedido_id": "TESTE-05",
+    "nichos": [
+      "financas"
+    ],
+    "nome": "Patrícia",
+    "ano": 2027,
+    "aparelho": "ipad",
+    "estetica": "Visão",
+    "formato": "deitado",
+    "texto": "Meu cartão estourou e quero sair das dívidas esse ano. Recebo dia 5 e dia 20. Gastos: aluguel, mercado, luz, internet, gasolina, farmácia, escola do filho, lazer. Quero ver quanto devo em cada lugar e montar uma reserva de emergência depois."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "dívidas",
+    "categorias dela",
+    "duas datas de pagamento",
+    "reserva"
+  ]
+}

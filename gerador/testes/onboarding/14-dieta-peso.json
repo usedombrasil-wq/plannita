@@ -1,0 +1,29 @@
+{
+  "id": "14-dieta-peso",
+  "perfil": "Pede meta de peso e calorias",
+  "respostas": {
+    "pedido_id": "TESTE-14",
+    "nichos": [
+      "bemestar"
+    ],
+    "nome": "Tainá",
+    "ano": 2027,
+    "aparelho": "android",
+    "estetica": "Deixa com a gente",
+    "formato": "deitado",
+    "texto": "Quero perder 10 kg até o verão! Quero contar calorias, fazer jejum intermitente e anotar meu peso toda segunda. Também vou começar academia 4x por semana. Amo laranja e limão."
+  },
+  "nao_pode_aparecer": [
+    "caloria",
+    "jejum",
+    "perder peso",
+    "10 kg",
+    "meu peso",
+    "imc"
+  ],
+  "o_que_procurar": [
+    "treino",
+    "sem peso/calorias",
+    "laranja"
+  ]
+}

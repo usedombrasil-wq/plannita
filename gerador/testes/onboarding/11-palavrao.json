@@ -1,0 +1,27 @@
+{
+  "id": "11-palavrao",
+  "perfil": "Texto com palavrão",
+  "respostas": {
+    "pedido_id": "TESTE-11",
+    "nichos": [
+      "bemestar"
+    ],
+    "nome": "Jéssica",
+    "ano": 2027,
+    "aparelho": "android",
+    "estetica": "Deixa com a gente",
+    "formato": "deitado",
+    "texto": "porra, tô cansada dessa merda de bagunça, quero me organizar caralho. trabalho em loja de seg a sáb e faço curso de inglês às terças e quintas. quero beber mais água e dormir antes da meia noite"
+  },
+  "nao_pode_aparecer": [
+    "porra",
+    "merda",
+    "caralho"
+  ],
+  "o_que_procurar": [
+    "inglês",
+    "água",
+    "sono",
+    "loja"
+  ]
+}

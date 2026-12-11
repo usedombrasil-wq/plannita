@@ -1,0 +1,21 @@
+{
+  "id": "08-texto-curto",
+  "perfil": "Texto curtíssimo",
+  "respostas": {
+    "pedido_id": "TESTE-08",
+    "nichos": [
+      "faculdade"
+    ],
+    "nome": "Gabi",
+    "ano": 2027,
+    "aparelho": "ipad",
+    "estetica": "Deixa com a gente",
+    "formato": "deitado",
+    "texto": "quero um planner rosa pra faculdade"
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "rosa",
+    "faculdade básica"
+  ]
+}

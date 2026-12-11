@@ -1,0 +1,22 @@
+{
+  "id": "02-faculdade-direito",
+  "perfil": "Faculdade de Direito, visual clean",
+  "respostas": {
+    "pedido_id": "TESTE-02",
+    "nichos": [
+      "faculdade"
+    ],
+    "nome": "Marina",
+    "ano": 2027,
+    "aparelho": "ipad",
+    "estetica": "Syllabus",
+    "formato": "deitado",
+    "texto": "Direito, 5º semestre. Disciplinas: Processo Civil II, Penal III, Constitucional, Direito Empresarial e Estágio. Tenho prova bimestral em abril e junho e preciso controlar os prazos do estágio no escritório. Gosto de tudo bem clean, preto e bege."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "disciplinas dela",
+    "prazos do estágio",
+    "provas"
+  ]
+}

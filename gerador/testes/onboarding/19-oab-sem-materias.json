@@ -1,0 +1,22 @@
+{
+  "id": "19-oab-sem-materias",
+  "perfil": "OAB sem listar matérias",
+  "respostas": {
+    "pedido_id": "TESTE-19",
+    "nichos": [
+      "concurso"
+    ],
+    "nome": "Letícia",
+    "ano": 2027,
+    "aparelho": "android",
+    "estetica": "Deixa com a gente",
+    "formato": "deitado",
+    "texto": "Vou fazer a 1ª fase da OAB em maio. Não sei nem por onde começar, me ajuda a organizar as matérias que mais caem. Gosto de verde-oliva."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "matérias mais cobradas da OAB",
+    "tópicos sugeridos",
+    "verde-oliva"
+  ]
+}

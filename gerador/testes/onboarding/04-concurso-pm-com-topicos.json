@@ -1,0 +1,22 @@
+{
+  "id": "04-concurso-pm-com-topicos",
+  "perfil": "Concurso com tópicos dela",
+  "respostas": {
+    "pedido_id": "TESTE-04",
+    "nichos": [
+      "concurso"
+    ],
+    "nome": "Raquel",
+    "ano": 2027,
+    "aparelho": "android",
+    "estetica": "Dark Pastel",
+    "formato": "em_pe",
+    "texto": "Concurso da PM. Português: interpretação, crase, concordância, regência. Matemática: porcentagem, regra de três, equações. Direitos Humanos e Legislação da PM (não sei os tópicos ainda). Faço TAF também, quero marcar os treinos de corrida e flexão."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "tópicos dela em Português e Matemática",
+    "sugestão só nas outras",
+    "treino"
+  ]
+}

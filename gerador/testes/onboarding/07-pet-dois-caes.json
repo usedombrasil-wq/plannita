@@ -1,0 +1,23 @@
+{
+  "id": "07-pet-dois-caes",
+  "perfil": "Pet: dois cachorros",
+  "respostas": {
+    "pedido_id": "TESTE-07",
+    "nichos": [
+      "pet"
+    ],
+    "nome": "Bruna",
+    "ano": 2027,
+    "aparelho": "android",
+    "estetica": "Deixa com a gente",
+    "formato": "em_pe",
+    "texto": "Tenho dois cachorros, o Thor (golden, 5 anos) e a Luna (shih tzu, 2 anos). A Luna toma remédio pra alergia de pele. Quero controlar banho e tosa, vacinas, antipulgas, ração e passeios. Ossinhos e patinhas por favor!"
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "Thor e Luna",
+    "banho e tosa",
+    "antipulgas",
+    "patinha/osso"
+  ]
+}

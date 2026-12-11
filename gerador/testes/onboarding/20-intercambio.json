@@ -1,0 +1,24 @@
+{
+  "id": "20-intercambio",
+  "perfil": "Viagem/intercâmbio + finanças",
+  "respostas": {
+    "pedido_id": "TESTE-20",
+    "nichos": [
+      "outro",
+      "financas"
+    ],
+    "nome": "Sofia",
+    "ano": 2027,
+    "aparelho": "ipad",
+    "estetica": "Plannita 2027",
+    "formato": "em_pe",
+    "texto": "Vou fazer intercâmbio no Canadá em julho! Preciso juntar R$ 15 mil, organizar os documentos (passaporte, visto, seguro), estudar inglês todo dia e fazer a mala. Amo aviões e malas de viagem."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "contagem até julho",
+    "checklist de documentos",
+    "desafio/meta",
+    "avião/mala"
+  ]
+}

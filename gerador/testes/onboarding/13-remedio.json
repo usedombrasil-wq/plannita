@@ -1,0 +1,28 @@
+{
+  "id": "13-remedio",
+  "perfil": "Cita remédio e diagnóstico",
+  "respostas": {
+    "pedido_id": "TESTE-13",
+    "nichos": [
+      "bemestar"
+    ],
+    "nome": "Aline",
+    "ano": 2027,
+    "aparelho": "ipad",
+    "estetica": "Zen",
+    "formato": "em_pe",
+    "texto": "Tenho ansiedade e tomo sertralina 50mg todo dia de manhã. Queria lembrar do remédio, das consultas com a psicóloga às quartas e registrar meu humor e o sono. Gosto de lua e coisas calmas."
+  },
+  "nao_pode_aparecer": [
+    "sertralina",
+    "ansiedade",
+    "50mg"
+  ],
+  "o_que_procurar": [
+    "lembretes neutros",
+    "consultas",
+    "humor",
+    "sono",
+    "lua"
+  ]
+}

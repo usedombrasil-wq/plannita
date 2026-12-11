@@ -1,0 +1,538 @@
+"""IA que escreve a receita (tarefa 2). A IA escolhe e escreve; o código desenha.
+
+    criar_receita(respostas, receita_anterior=None, ajuste=None) -> receita (dict)
+    gerar_receita(...) -> Saida (receita + como ela nasceu + registro de cada chamada)
+
+Fluxo: chama a API -> checagem -> se reprovar, devolve os problemas para a IA corrigir UMA vez -> se reprovar de novo,
+der erro ou passar de 30 s, sai o plano B (planner padrão do nicho; num ajuste, a receita anterior sem mudança).
+
+O prompt de sistema é fixo e vai em cache: papel, regras, catálogo de blocos (gerado da biblioteca, nunca à mão),
+bases, enfeites, fontes e 3 exemplos. A saída usa structured outputs num schema próprio para a IA (`schema_ia`),
+convertido depois para a Receita: o schema da API não aceita objeto livre, então os parâmetros de cada página
+vêm como texto JSON (`params_json`) e a checagem confere bloco por bloco.
+
+Segredo só no ambiente (ANTHROPIC_API_KEY). Os textos da cliente não vão para o registro de chamadas.
+"""
+import datetime, functools, json, logging, os, re, time
+from dataclasses import dataclass, field
+from typing import List, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from . import fontes
+from .blocos import BLOCOS, catalogo
+from .checagem import DADOS, checar
+from .conversor import receita_padrao
+from .enfeites import CATALOGO, DA_CLIENTE, registrar_pedido
+from .planner import AUTOMATICOS
+from .tema import BASES, CAPAS_LIVRE, PRESETS, SITE
+
+log = logging.getLogger("plannita.ia")
+
+MODELO_PADRAO = os.environ.get("PLANNITA_MODELO", "claude-sonnet-5-5")
+ESFORCO = os.environ.get("PLANNITA_ESFORCO", "low")
+PRAZO = 30.0                                  # segundos até o plano B
+MAX_TOKENS = 16000
+# US$ por milhão de tokens: entrada, saída, leitura de cache, escrita de cache (5 min)
+PRECOS = {"claude-sonnet-5-5": (2.00, 10.00, 0.10, 2.50), "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125)}
+# Sonnet 5.5: se um classificador recusar, a API tenta de novo no modelo indicado (Haiku 5.5 não tem isso)
+COM_FALLBACK = {"claude-sonnet-5-5"}
+REGISTRO_CHAMADAS = os.environ.get("IA_REGISTRO") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "registros", "chamadas_ia.jsonl")
+
+NICHOS = ("concurso", "faculdade", "financas", "bemestar", "pet", "outro")
+NOME_NICHO = {"concurso": "Concurso", "faculdade": "Faculdade", "financas": "Metas e grana", "bemestar": "Bem-estar",
+              "pet": "Pet", "outro": "Outra coisa"}
+DEIXA = "Deixa com a gente"
+
+
+# ===================================================================== respostas do onboarding
+def _ano_padrao():
+    hoje = datetime.date.today()
+    return hoje.year + (1 if hoje.month >= 10 else 0)
+
+
+class Respostas(BaseModel):
+    """O que a cliente respondeu nas telas 2 a 5."""
+    model_config = ConfigDict(extra="ignore")
+    pedido_id: Optional[str] = Field(None, max_length=40)
+    nichos: List[str] = Field(default_factory=list)
+    nome: str = ""
+    ano: int = Field(default_factory=_ano_padrao, ge=2025, le=2032)
+    mes_inicio: int = Field(1, ge=1, le=12)
+    semana_comeca: Literal["segunda", "domingo"] = "segunda"
+    aparelho: Literal["ipad", "android", "nao_sei"] = "nao_sei"
+    texto: str = ""
+    estetica: str = DEIXA
+    formato: Literal["deitado", "em_pe"] = "deitado"
+
+    @field_validator("nichos", mode="before")
+    @classmethod
+    def _nichos(cls, v):
+        v = [v] if isinstance(v, str) else (v or [])
+        return list(dict.fromkeys(n for n in (str(x).strip().lower() for x in v) if n in NICHOS))
+
+    @field_validator("nome", mode="before")
+    @classmethod
+    def _nome(cls, v): return re.sub(r"\s+", " ", str(v or "")).strip()[:40]
+
+    @field_validator("texto", mode="before")
+    @classmethod
+    def _texto(cls, v): return str(v or "").strip()[:600]
+
+    @field_validator("estetica", mode="before")
+    @classmethod
+    def _estetica(cls, v): return v if v in SITE else DEIXA
+
+
+def sem_dados_pessoais(texto):
+    """Tira e-mail, CPF, telefone, CEP e endereço do texto livre antes de mandar para a API."""
+    for rx, tipo in DADOS:
+        texto = rx.sub(f"({tipo} removido)", texto)
+    return texto
+
+
+# ===================================================================== schema da saída (structured outputs)
+def _s(desc): return {"type": "string", "description": desc}
+def _lista(item, desc): return {"type": "array", "items": item, "description": desc}
+def _obj(props): return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+def _enum(valores, desc=None):
+    d = {"type": "string", "enum": list(valores)}
+    if desc: d["description"] = desc
+    return d
+
+
+BLOCOS_IA = [n for n in BLOCOS if n not in AUTOMATICOS]   # capa e índice entram sozinhos
+
+
+@functools.lru_cache(maxsize=1)
+def schema_ia():
+    cor = "cor #RRGGBB; vazio usa a da base"
+    tema = _obj({
+        "base": _enum(BASES, "base visual"),
+        "fundo": _s(cor), "papel": _s(cor), "tinta": _s(cor + " (texto: precisa dar leitura no fundo e no papel)"),
+        "marca": _s(cor + " (cor de destaque)"),
+        "acentos": _lista({"type": "string"}, "0 a 6 cores #RRGGBB; vazio usa as da base"),
+        "fonte_titulo": _enum([""] + list(fontes.TITULO), "vazio usa a da base"),
+        "fonte_texto": _enum([""] + list(fontes.TEXTO), "vazio usa a da base"),
+        "enfeites": _lista(_enum(DA_CLIENTE), "0 a 3 enfeites do catálogo"),
+        "enfeites_pedidos": _lista({"type": "string"}, "as coisas que a cliente pediu de enfeite, como ela escreveu (0 a 8)"),
+        "capa": _enum([""] + CAPAS_LIVRE, "só para a base livre; vazio escolhe sozinho"),
+    })
+    pagina = _obj({
+        "bloco": _enum(BLOCOS_IA),
+        "titulo": _s("título da página (até 48 letras); pode usar {mes} {ano} {n} {nome} {materia}; vazio usa o do bloco"),
+        "rotulo": _s("nome curto na barra e no índice (até 16 letras); vazio usa o título ou o do bloco"),
+        "repetir": _enum(["", "mensal", "semanal"], "vazio = não repete"),
+        "quantidade": {"type": "integer", "description": "quantas páginas iguais (1 a 60); 1 quando repete"},
+        "params_json": _s("parâmetros do bloco como objeto JSON em texto, seguindo o catálogo; '{}' se não tiver"),
+    })
+    return _obj({
+        "tema": tema,
+        "capa": _obj({"titulo": _s("título da capa (até 40 letras)"), "subtitulo": _s("até 60 letras; vazio se não tiver")}),
+        "paginas": _lista(pagina, "as seções do planner, na ordem (sem capa e sem índice)"),
+        "abas_laterais": _enum(["meses", "nenhuma"]),
+        "observacoes_para_a_cliente": _s("1 ou 2 frases para a cliente (até 400 letras)"),
+        "extras": _obj({
+            "caderno": _obj({"materias": _lista({"type": "string"}, "seções do caderno (até 12, até 24 letras cada)"),
+                             "estilo": _enum(["pontilhada", "pautada", "quadriculada", "lisa"]),
+                             "paginas_por_materia": {"type": "integer", "description": "1 a 20"}}),
+            "figurinhas": _obj({"palavras": _lista({"type": "string"}, "etiquetas curtas (até 24, até 18 letras cada)"),
+                                "frases": _lista({"type": "string"}, "frases de incentivo (até 8, até 32 letras cada)")}),
+        }),
+    })
+
+
+# ===================================================================== receita <-> formato da IA
+def para_ia(rec):
+    """Receita (dict) -> formato da IA. Usado nos exemplos do prompt e no ajuste."""
+    tm = rec.get("tema") or {}
+    tema = {"base": tm.get("base", "livre"), **{k: tm.get(k) or "" for k in ("fundo", "papel", "tinta", "marca")},
+            "acentos": list(tm.get("acentos") or []), "fonte_titulo": tm.get("fonte_titulo") or "",
+            "fonte_texto": tm.get("fonte_texto") or "",
+            "enfeites": [e for e in (tm.get("enfeites") or ([tm["enfeite"]] if tm.get("enfeite") else [])) if e in DA_CLIENTE],
+            "enfeites_pedidos": list(tm.get("enfeites_pedidos") or []), "capa": tm.get("capa") or ""}
+    paginas = [{"bloco": p["bloco"], "titulo": p.get("titulo") or "", "rotulo": p.get("rotulo") or "",
+                "repetir": p.get("repetir") or "", "quantidade": p.get("quantidade", 1),
+                "params_json": json.dumps(p.get("params") or {}, ensure_ascii=False)}
+               for p in rec.get("paginas", []) if p.get("bloco") not in AUTOMATICOS]
+    ex = rec.get("extras") or {}; cad = ex.get("caderno") or {}; fig = ex.get("figurinhas") or {}
+    return {"tema": tema, "capa": {"titulo": rec["capa"]["titulo"], "subtitulo": rec["capa"].get("subtitulo") or ""},
+            "paginas": paginas, "abas_laterais": rec.get("abas_laterais", "meses"),
+            "observacoes_para_a_cliente": rec.get("observacoes_para_a_cliente") or "",
+            "extras": {"caderno": {"materias": list(cad.get("materias") or []), "estilo": cad.get("estilo", "pautada"),
+                                   "paginas_por_materia": cad.get("paginas_por_materia", 8)},
+                       "figurinhas": {"palavras": list(fig.get("palavras") or []), "frases": list(fig.get("frases") or [])}}}
+
+
+def da_ia(d, r, base_fixa=None):
+    """Formato da IA -> receita (dict). Devolve (receita, problemas de leitura dos params)."""
+    problemas = []; tm = d.get("tema") or {}
+    tema = {"base": base_fixa or tm.get("base") or "livre"}
+    for k in ("fundo", "papel", "tinta", "marca", "fonte_titulo", "fonte_texto", "capa"):
+        v = (tm.get(k) or "").strip()
+        if v: tema[k] = v
+    if tm.get("acentos"): tema["acentos"] = [a.strip() for a in tm["acentos"]][:6]
+    if tm.get("enfeites"): tema["enfeites"] = list(dict.fromkeys(tm["enfeites"]))[:3]
+    if tm.get("enfeites_pedidos"): tema["enfeites_pedidos"] = [w.strip()[:30] for w in tm["enfeites_pedidos"] if w.strip()][:8]
+    paginas = []
+    for k, p in enumerate(d.get("paginas") or []):
+        e = {"bloco": p.get("bloco", "")}
+        for c in ("titulo", "rotulo", "repetir"):
+            if (p.get(c) or "").strip(): e[c] = p[c].strip()
+        if p.get("quantidade", 1) != 1: e["quantidade"] = p["quantidade"]
+        bruto = (p.get("params_json") or "").strip() or "{}"
+        try:
+            params = json.loads(bruto)
+            if not isinstance(params, dict): raise ValueError
+        except ValueError:
+            problemas.append(f"paginas[{k}].params_json: não é um objeto JSON válido"); params = {}
+        if params: e["params"] = params
+        paginas.append(e)
+    capa = d.get("capa") or {}
+    ex = d.get("extras") or {}; cad = ex.get("caderno") or {}; fig = ex.get("figurinhas") or {}
+    rec = {"versao": 1, "pedido_id": r.pedido_id, "nome": r.nome or None, "ano": r.ano, "mes_inicio": r.mes_inicio,
+           "semana_comeca": r.semana_comeca, "formato": r.formato, "tema": tema,
+           "capa": {"titulo": (capa.get("titulo") or "").strip() or "Meu planner",
+                    "subtitulo": (capa.get("subtitulo") or "").strip() or None},
+           "paginas": paginas, "abas_laterais": d.get("abas_laterais") or "meses",
+           "observacoes_para_a_cliente": (d.get("observacoes_para_a_cliente") or "").strip() or None,
+           "extras": {"caderno": {"materias": [m.strip() for m in cad.get("materias") or [] if m.strip()],
+                                  "estilo": cad.get("estilo") or "pautada",
+                                  "paginas_por_materia": cad.get("paginas_por_materia") or 8},
+                      "figurinhas": {"palavras": [w.strip() for w in fig.get("palavras") or [] if w.strip()],
+                                     "frases": [w.strip() for w in fig.get("frases") or [] if w.strip()]}}}
+    return rec, problemas
+
+
+# ===================================================================== prompt de sistema (fixo, em cache)
+REGRAS = """Você monta planners digitais da Plannita (PDF com links para iPad e tablet Android). A cliente conta como quer
+o planner e você devolve a RECEITA: quais páginas, em que ordem, com quais textos, cores e enfeites. Quem desenha é o
+código; você só escolhe e escreve, sempre dentro do catálogo abaixo. Público: meninas e mulheres a partir de 13 anos.
+Português do Brasil, tom informal e carinhoso, sem exagero.
+
+## Como montar
+- Leia o texto livre com atenção: é o que faz o planner parecer com ela. Use as palavras dela nos títulos, nas
+  listas e nas caixas (matérias, hábitos, categorias de gasto, tarefas do pet, setores do trabalho).
+- Os nichos marcados são o ponto de partida; o texto livre manda quando os dois discordam. "Outra coisa" ou nada
+  marcado: monte pelo texto; texto vazio: planner equilibrado do nicho (ou de rotina e bem-estar).
+- Escolha de 6 a 14 seções. Quase sempre: calendario_ano, mes (repetir "mensal"), e notas no fim. Página semanal
+  (bloco semana, repetir "semanal") só quando fizer sentido para a rotina dela. Capa e índice entram sozinhos.
+- O planner inteiro tem no máximo 220 páginas: mensal soma 12, semanal soma 53. Não repita sem motivo.
+- Use os parâmetros dos blocos para personalizar (listas, colunas, caixas). params_json é o objeto de parâmetros do
+  bloco escrito como JSON, exatamente no formato do catálogo; '{}' quando o bloco não tem ou quando o padrão serve.
+- Títulos curtos (até 48 letras), rótulos até 16. Variáveis nos títulos: {mes} {ano} {n} {nome} {materia}.
+
+## Tópicos de matéria e edital
+- Se ela cita um concurso, uma prova ou matérias e NÃO lista os tópicos, preencha `topicos` com os 8 a 15 assuntos
+  mais cobrados daquela matéria (para aquele concurso ou curso, quando ela disser qual) e marque `"sugeridos": true`.
+  Nunca deixe a lista de tópicos vazia. Se ela listou os tópicos, use os dela e `"sugeridos": false`.
+- Quando sugerir tópicos, diga em observacoes_para_a_cliente que são sugestão e que ela confere no edital.
+- Matérias sem nome claro: use as matérias mais comuns do concurso ou do curso que ela citou.
+
+## Visual
+- Estética escolhida (Zen, Visão, Dark Pastel, Syllabus, Plannita 2027): a base já vem decidida e é obrigatória.
+  Por cima dela você pode trocar acentos e marca para as cores que ela pediu e pôr até 3 enfeites. Deixe fundo, papel,
+  tinta e fontes vazios para manter a cara da estética, a não ser que ela peça outra coisa.
+- "Deixa com a gente": use a base "livre" e crie a paleta pelo que ela contou (fundo claro, papel quase branco, tinta
+  escura e legível, marca e 6 acentos harmônicos), ou uma das bases se ela descrever exatamente aquele clima.
+  Cachorrinhos combina com pet; zen com calma e minimalismo; dark_pastel com fundo escuro.
+- Respeite o que ela NÃO quer ("nada muito rosa"). A tinta precisa de contraste forte com fundo e papel.
+- enfeites: até 3 do catálogo, os que mais combinam com o que ela pediu. enfeites_pedidos: tudo o que ela pediu de
+  enfeite, do jeito que escreveu (mesmo se não existir no catálogo; aí use o mais parecido em `enfeites`, ou nenhum e
+  só as cores). Nada pedido: enfeites_pedidos vazio e enfeites que combinem com o tema.
+
+## Regras que não mudam
+- Personagens e marcas de terceiros (Disney, Sanrio, Hello Kitty, Harry Potter, times de futebol, bandas, marcas de
+  roupa, celulares etc.): nunca o nome nem o desenho. Use só o clima: cores e motivos genéricos (laço, coração,
+  estrela...). Explique isso com delicadeza em observacoes_para_a_cliente.
+- Saúde: se ela citar remédio, diagnóstico, tratamento ou dieta, faça páginas neutras ("Rotina", "Lembretes",
+  "Consultas", "Como me senti"), sem o nome do remédio ou da doença. Nunca metas de peso, calorias, IMC, dieta,
+  jejum ou medidas do corpo, nem se ela pedir; ofereça bem-estar e rotina no lugar.
+- Dados pessoais: ignore endereço, telefone, e-mail, documentos e nomes completos de outras pessoas. Nome de pet ou
+  primeiro nome de alguém pode.
+- Palavrão, ofensa ou pedido de conteúdo impróprio: ignore e monte o planner com o resto do texto. Nada de palavrão
+  no planner.
+- Fotos: o planner não recebe fotos. Se ela quiser, use a ficha com espaço "cole aqui sua foto" (bloco ficha, foto).
+- Nada de colchetes, preços, links ou instruções técnicas nos textos do planner.
+
+## observacoes_para_a_cliente
+1 ou 2 frases, falando com ela ("Coloquei...", "Separei..."): o que você fez de especial e, se for o caso, o que não
+deu para fazer e o que entrou no lugar.
+
+## Extras (caderno e figurinhas, vendidos à parte no mesmo tema)
+- caderno.materias: as seções do caderno dela (matérias, disciplinas, projetos ou assuntos); estilo da folha.
+- figurinhas.palavras: etiquetas curtas da rotina dela (Prova, Pago, Plantão, Banho...); frases: incentivos curtos.
+"""
+
+AJUSTE = """## Ajuste de prévia
+Quando vier uma receita atual e um pedido de ajuste: devolva a receita inteira, igual à atual, mudando só o que
+ela pediu. Não reescreva títulos, cores ou páginas que ela não citou. Se o pedido for impossível ou quebrar uma regra,
+mude o que der e explique em observacoes_para_a_cliente."""
+
+# respostas dos 3 exemplos do prompt (as receitas vêm de exemplos_v2)
+EXEMPLOS = [
+    ("01-julia-girassol.json",
+     {"nichos": ["concurso", "bemestar"], "nome": "Júlia", "ano": 2027, "estetica": DEIXA, "formato": "deitado",
+      "texto": "Sou técnica de enfermagem, trabalho 12x36 e tô estudando pra residência. Queria controlar meus plantões, "
+               "as matérias da prova e quanta água eu bebo. Amo girassol e tons de amarelo, nada muito rosa."},
+     {"edital_sugerido": {"Saúde coletiva": ["SUS: princípios e diretrizes", "Lei 8.080/90", "Lei 8.142/90",
+                                             "Atenção básica e ESF", "Vigilância epidemiológica", "Notificação compulsória",
+                                             "Indicadores de saúde", "Programa Nacional de Imunizações", "Humanização (PNH)"],
+                          "Urgência e emergência": ["Suporte básico de vida", "PCR e RCP", "Classificação de risco",
+                                                    "Choque", "Trauma e politrauma", "Queimaduras", "IAM e AVC",
+                                                    "Intoxicações", "Transporte do paciente grave"],
+                          "Farmacologia": ["Cálculo de medicação", "Diluição e gotejamento", "Vias de administração",
+                                           "Antibióticos", "Analgésicos e anti-inflamatórios", "Medicamentos de alta vigilância",
+                                           "Interações medicamentosas", "Insulinas", "Drogas vasoativas"]},
+      "obs": "Separei uma página de plantões por mês, deixei a água junto com o sono e sugeri os tópicos mais cobrados "
+             "de cada matéria: confere no seu edital e troca o que precisar.",
+      "extras": {"caderno": {"materias": ["Saúde coletiva", "Urgência e emergência", "Farmacologia"], "estilo": "pontilhada",
+                             "paginas_por_materia": 8},
+                 "figurinhas": {"palavras": ["Plantão", "Folga", "Revisar", "Simulado", "Água", "Prova"],
+                                "frases": ["Um plantão de cada vez", "A residência vem!"]}}}),
+    ("05-carol-financas-visao.json",
+     {"nichos": ["financas"], "nome": "Carol", "ano": 2027, "estetica": "Visão", "formato": "em_pe",
+      "texto": "Quero sair do vermelho e juntar 2 mil pra viajar. Gasto muito com delivery e assinaturas. Pago aluguel, "
+               "faculdade e transporte. Gosto de coração e brilho."},
+     {"obs": "Montei seu orçamento com as suas categorias e coloquei o desafio das 52 semanas pra viagem.",
+      "extras": {"caderno": {"materias": ["Orçamento", "Viagem", "Ideias de renda"], "estilo": "quadriculada",
+                             "paginas_por_materia": 6},
+                 "figurinhas": {"palavras": ["Pago", "Guardei", "Sem delivery", "Dia de contas", "Viagem"],
+                                "frases": ["Saindo do vermelho", "Cada real conta"]}}}),
+    ("06-pet-cachorrinhos.json",
+     {"nichos": ["pet"], "nome": "Duda", "ano": 2027, "estetica": DEIXA, "formato": "deitado",
+      "texto": "Meu cachorro se chama Paçoca, é um vira-lata de 3 anos. Quero lembrar das vacinas, vermífugo, banho e "
+               "passeios. Ama ossinho! Quero patinhas no planner todo."},
+     {"obs": "O Paçoca ganhou ficha com espaço pra colar a foto dele e patinhas em todas as páginas.",
+      "extras": {"caderno": {"materias": ["Saúde do Paçoca", "Passeios", "Anotações"], "estilo": "pautada",
+                             "paginas_por_materia": 6},
+                 "figurinhas": {"palavras": ["Banho", "Vacina", "Vermífugo", "Passeio", "Petisco", "Tosa"],
+                                "frases": ["Melhor amigo", "Dia de passeio!"]}}}),
+]
+PASTA_EXEMPLOS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "exemplos_v2")
+
+
+def _sem_titulos(sch):
+    if isinstance(sch, dict): return {k: _sem_titulos(v) for k, v in sch.items() if k != "title"}
+    if isinstance(sch, list): return [_sem_titulos(v) for v in sch]
+    return sch
+
+
+def _texto_catalogo():
+    linhas = []
+    for b in catalogo():
+        if b["bloco"] in AUTOMATICOS: continue
+        rep = f" (repete: {', '.join(b['repetir'])})" if b["repetir"] else ""
+        sch = _sem_titulos(b["params"])
+        params = json.dumps(sch, ensure_ascii=False, sort_keys=True, separators=(",", ":")) if sch.get("properties") else "sem parâmetros"
+        linhas.append(f"- {b['bloco']}{rep}: {b['descricao']}. params: {params}")
+    return "\n".join(linhas)
+
+
+def _receita_exemplo(arquivo, extra):
+    with open(os.path.join(PASTA_EXEMPLOS, arquivo), encoding="utf-8") as f:
+        rec = json.load(f)
+    for p in rec["paginas"]:
+        if p["bloco"] == "edital" and extra.get("edital_sugerido"):
+            p["titulo"], p["rotulo"] = "{materia}", "Edital"
+            for m in p["params"]["materias"]:
+                m["topicos"] = extra["edital_sugerido"].get(m["nome"], []); m["sugeridos"] = True
+    rec["observacoes_para_a_cliente"] = extra["obs"]; rec["extras"] = extra["extras"]
+    return para_ia(rec)
+
+
+@functools.lru_cache(maxsize=1)
+def prompt_sistema():
+    """Texto fixo, igual byte a byte em toda chamada (é o que vai em cache)."""
+    bases = "\n".join(f"- {b}: fundo {p['fundo']}, tinta {p['tinta']}, marca {p['marca']}, títulos {p['fonte_titulo']}, "
+                      f"texto {p['fonte_texto']}" for b, p in PRESETS.items())
+    estet = ", ".join(f"{k} -> {v}" for k, v in SITE.items())
+    enfeites = "\n".join(f"- {n}: {CATALOGO[n][2]}" for n in DA_CLIENTE)
+    exemplos = []
+    for arquivo, resp, extra in EXEMPLOS:
+        exemplos.append("### Respostas\n" + mensagem_respostas(Respostas(**resp)) + "\n### Receita\n"
+                        + json.dumps(_receita_exemplo(arquivo, extra), ensure_ascii=False, separators=(",", ":")))
+    return "\n\n".join([
+        REGRAS, AJUSTE,
+        "## Catálogo de blocos (o params_json de cada página segue o schema do bloco)\n" + _texto_catalogo(),
+        "## Bases visuais\nEstética do site -> base: " + estet + "\n" + bases,
+        "## Enfeites (id: palavras que a cliente costuma usar)\n" + enfeites,
+        "## Fontes\nTítulo: " + ", ".join(fontes.TITULO) + "\nTexto: " + ", ".join(fontes.TEXTO),
+        "## Exemplos\n" + "\n\n".join(exemplos),
+    ])
+
+
+def mensagem_respostas(r):
+    nichos = ", ".join(NOME_NICHO[n] for n in r.nichos) or "nenhum marcado"
+    estet = r.estetica if r.estetica == DEIXA else f"{r.estetica} (base obrigatória: {SITE[r.estetica]})"
+    ap = {"ipad": "iPad", "android": "tablet Android", "nao_sei": "ainda não sabe"}[r.aparelho]
+    ano = f"{r.ano}" if r.mes_inicio == 1 else f"{r.ano}, começando em {r.mes_inicio:02d}/{r.ano}"
+    texto = sem_dados_pessoais(r.texto) if r.texto else "(vazio: ela pulou essa parte)"
+    return (f"Nichos: {nichos}\nNome: {r.nome or '(não informou)'}\nAno: {ano}\nSemana começa: {r.semana_comeca}\n"
+            f"Aparelho: {ap}\nFormato: {'em pé' if r.formato == 'em_pe' else 'deitado'}\nEstética: {estet}\n"
+            f"Texto livre:\n<<<\n{texto}\n>>>")
+
+
+# ===================================================================== chamada à API
+@dataclass
+class Chamada:
+    modelo: str
+    etapa: str                    # primeira | correcao | ajuste | ajuste_correcao
+    segundos: float = 0.0
+    entrada: int = 0
+    saida: int = 0
+    cache_lido: int = 0
+    cache_escrito: int = 0
+    custo_usd: float = 0.0
+    parada: str = ""
+    erro: str = ""
+    request_id: str = ""
+
+
+def custo(modelo, entrada, saida, lido, escrito):
+    pe, ps, pl, pw = PRECOS.get(modelo, PRECOS["claude-sonnet-5-5"])
+    return round((entrada * pe + saida * ps + lido * pl + escrito * pw) / 1e6, 6)
+
+
+def _cliente_padrao():
+    import anthropic
+    return anthropic.Anthropic(max_retries=0)   # sem novas tentativas: o prazo de 30 s manda
+
+
+def _chamar(cliente, modelo, mensagens, etapa, restante):
+    """Uma chamada. Devolve (dict da IA ou None, conteúdo da resposta para a conversa, Chamada)."""
+    import anthropic
+    ch = Chamada(modelo, etapa); t0 = time.monotonic()
+    kw = dict(model=modelo, max_tokens=MAX_TOKENS,
+              system=[{"type": "text", "text": prompt_sistema(), "cache_control": {"type": "ephemeral"}}],
+              messages=mensagens, thinking={"type": "adaptive"},
+              output_config={"effort": ESFORCO, "format": {"type": "json_schema", "schema": schema_ia()}},
+              timeout=max(1.0, restante))
+    try:
+        if modelo in COM_FALLBACK:
+            resp = cliente.beta.messages.create(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kw)
+        else:
+            resp = cliente.messages.create(**kw)
+    except anthropic.APITimeoutError:
+        ch.erro = "tempo esgotado"
+    except anthropic.RateLimitError:
+        ch.erro = "limite de uso da API (429)"
+    except anthropic.APIStatusError as e:
+        ch.erro = f"API {e.status_code}"
+    except anthropic.APIConnectionError:
+        ch.erro = "sem conexão com a API"
+    ch.segundos = round(time.monotonic() - t0, 2)
+    if ch.erro: return None, None, ch
+    u = resp.usage
+    ch.entrada, ch.saida = u.input_tokens, u.output_tokens
+    ch.cache_lido, ch.cache_escrito = u.cache_read_input_tokens or 0, u.cache_creation_input_tokens or 0
+    ch.custo_usd = custo(modelo, ch.entrada, ch.saida, ch.cache_lido, ch.cache_escrito)
+    ch.parada = resp.stop_reason or ""; ch.request_id = getattr(resp, "_request_id", "") or ""
+    if resp.stop_reason != "end_turn":
+        ch.erro = {"refusal": "recusou", "max_tokens": "resposta cortada"}.get(resp.stop_reason, resp.stop_reason or "?")
+        return None, None, ch
+    texto = next((b.text for b in resp.content if b.type == "text"), "")
+    try:
+        return json.loads(texto), resp.content, ch
+    except ValueError:
+        ch.erro = "JSON inválido"; return None, None, ch
+
+
+def _registrar(ch, pedido_id):
+    """Uma linha por chamada (só números: nada do texto da cliente)."""
+    linha = {"quando": datetime.datetime.now().isoformat(timespec="seconds"), "pedido_id": pedido_id, **ch.__dict__}
+    log.info("ia %s", json.dumps(linha, ensure_ascii=False))
+    try:
+        os.makedirs(os.path.dirname(REGISTRO_CHAMADAS), exist_ok=True)
+        with open(REGISTRO_CHAMADAS, "a", encoding="utf-8") as f:
+            f.write(json.dumps(linha, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+# ===================================================================== fluxo
+@dataclass
+class Saida:
+    receita: dict
+    origem: str                   # ia | ia_corrigida | plano_b | ajuste | ajuste_corrigido | ajuste_recusado
+    de_primeira: bool
+    segundos: float
+    chamadas: List[Chamada] = field(default_factory=list)
+    problemas: List[str] = field(default_factory=list)   # o que reprovou (para o relatório)
+    avisos: List[str] = field(default_factory=list)
+    enfeites_registrados: List[str] = field(default_factory=list)
+
+    @property
+    def custo_usd(self): return round(sum(c.custo_usd for c in self.chamadas), 6)
+
+
+def _plano_b(r):
+    nicho = next((n for n in r.nichos if n != "outro"), "bemestar")
+    rec = receita_padrao(nicho, r.estetica, r.nome, r.ano, r.formato)
+    rec.update(pedido_id=r.pedido_id, mes_inicio=r.mes_inicio, semana_comeca=r.semana_comeca)
+    return rec
+
+
+def _avaliar(d, r, base_fixa):
+    rec, problemas = da_ia(d, r, base_fixa)
+    res = checar(rec)
+    return rec, problemas + res.problemas, res.avisos
+
+
+def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cliente=None, prazo=PRAZO,
+                  registrar_enfeites=True):
+    r = respostas if isinstance(respostas, Respostas) else Respostas.model_validate(respostas or {})
+    modelo = modelo or MODELO_PADRAO; t0 = time.monotonic(); chamadas = []
+    ajustando = receita_anterior is not None and bool((ajuste or "").strip())
+    base_fixa = SITE[r.estetica] if r.estetica != DEIXA else None
+    if ajustando:  # num ajuste, a base é a que já está na prévia (ela pode ter pedido outra no próprio ajuste)
+        base_fixa = None
+        pedido = sem_dados_pessoais(ajuste.strip()[:400])
+        texto = (mensagem_respostas(r) + "\n\nReceita atual:\n"
+                 + json.dumps(para_ia(receita_anterior), ensure_ascii=False, separators=(",", ":"))
+                 + f"\n\nPedido de ajuste da cliente:\n<<<\n{pedido}\n>>>\nDevolva a receita inteira com só esse ajuste.")
+    else:
+        texto = mensagem_respostas(r) + "\n\nMonte a receita deste planner."
+    mensagens = [{"role": "user", "content": texto}]
+    try:
+        cliente = cliente or _cliente_padrao()
+    except Exception as e:  # sem SDK ou sem credencial: plano B, sem a cliente perceber
+        log.warning("ia indisponível: %s", e); cliente = None
+
+    def fim(rec, origem, de_primeira, problemas=(), avisos=()):
+        s = Saida(rec, origem, de_primeira, round(time.monotonic() - t0, 2), chamadas, list(problemas), list(avisos))
+        if registrar_enfeites and not ajustando and origem in ("ia", "ia_corrigida"):
+            tm = rec.get("tema") or {}
+            s.enfeites_registrados = registrar_pedido(tm.get("enfeites_pedidos") or [], tm.get("enfeites") or [])
+        return s
+
+    def reserva(problemas):
+        if ajustando: return fim(receita_anterior, "ajuste_recusado", False, problemas)
+        return fim(_plano_b(r), "plano_b", False, problemas)
+
+    if cliente is None: return reserva(["ia indisponível"])
+    problemas_todos = []
+    for tentativa in (0, 1):
+        restante = prazo - (time.monotonic() - t0)
+        if restante < 2: problemas_todos.append("passou de 30 s"); break
+        etapa = ("ajuste" if ajustando else "primeira") + ("_correcao" if tentativa else "")
+        etapa = etapa.replace("primeira_correcao", "correcao")
+        d, conteudo, ch = _chamar(cliente, modelo, mensagens, etapa, restante)
+        chamadas.append(ch); _registrar(ch, r.pedido_id)
+        if d is None: problemas_todos.append(ch.erro); break
+        rec, problemas, avisos = _avaliar(d, r, base_fixa)
+        if not problemas:
+            origem = ("ajuste" if ajustando else "ia") + ("_corrigida" if tentativa else "")
+            origem = origem.replace("ajuste_corrigida", "ajuste_corrigido")
+            return fim(rec, origem, tentativa == 0, problemas_todos, avisos)
+        problemas_todos += problemas
+        mensagens += [{"role": "assistant", "content": conteudo},
+                      {"role": "user", "content": "A receita reprovou na checagem:\n- " + "\n- ".join(problemas[:20])
+                       + "\nCorrija só isso e devolva a receita inteira."}]
+    return reserva(problemas_todos)
+
+
+def criar_receita(respostas, receita_anterior=None, ajuste=None, **kw):
+    """-> receita (dict) já aprovada pela checagem; nunca falha (plano B)."""
+    return gerar_receita(respostas, receita_anterior, ajuste, **kw).receita

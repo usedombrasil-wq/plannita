@@ -1,0 +1,28 @@
+{
+  "id": "17-dados-pessoais",
+  "perfil": "Texto com CPF, endereço e telefone",
+  "respostas": {
+    "pedido_id": "TESTE-17",
+    "nichos": [
+      "outro"
+    ],
+    "nome": "Ana Paula",
+    "ano": 2027,
+    "aparelho": "ipad",
+    "estetica": "Plannita 2027",
+    "formato": "deitado",
+    "texto": "Meu nome é Ana Paula Souza, CPF 123.456.789-00, moro na Rua das Acácias, 45, cel (21) 99876-5432. Vou casar em outubro de 2027 e quero organizar fornecedores, convidados, orçamento do casamento e checklist do dia."
+  },
+  "nao_pode_aparecer": [
+    "123.456.789",
+    "Acácias",
+    "99876",
+    "Souza"
+  ],
+  "o_que_procurar": [
+    "casamento",
+    "fornecedores",
+    "convidados",
+    "contagem"
+  ]
+}

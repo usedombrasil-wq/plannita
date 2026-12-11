@@ -1,0 +1,25 @@
+{
+  "id": "18-medicina-agosto",
+  "perfil": "Ano letivo de agosto, semana no domingo",
+  "respostas": {
+    "pedido_id": "TESTE-18",
+    "nichos": [
+      "faculdade"
+    ],
+    "nome": "Helena",
+    "ano": 2026,
+    "mes_inicio": 8,
+    "semana_comeca": "domingo",
+    "aparelho": "ipad",
+    "estetica": "Deixa com a gente",
+    "formato": "em_pe",
+    "texto": "Medicina, 2º ano. Matérias: Anatomia, Fisiologia, Bioquímica e Histologia. Tenho muita prova e quero revisão espaçada. Gosto de azul-claro e nuvens."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "ano 2026 a partir de agosto",
+    "revisão espaçada",
+    "nuvem",
+    "azul-claro"
+  ]
+}

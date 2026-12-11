@@ -1,0 +1,23 @@
+{
+  "id": "03-concurso-inss-sem-topicos",
+  "perfil": "Concurseira sem tópicos (testa sugestão)",
+  "respostas": {
+    "pedido_id": "TESTE-03",
+    "nichos": [
+      "concurso"
+    ],
+    "nome": "Camila",
+    "ano": 2027,
+    "aparelho": "ipad",
+    "estetica": "Deixa com a gente",
+    "formato": "deitado",
+    "texto": "Estudo pro INSS (Técnico do Seguro Social), a prova deve ser em março. Matérias: Português, Raciocínio Lógico, Informática, Direito Previdenciário, Seguridade Social e Ética. Estudo 3h por dia, de noite. Quero ciclo de estudos e caderno de erros. Cores calmas, verde e azul."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "edital com tópicos sugeridos",
+    "ciclo",
+    "caderno de erros",
+    "verde e azul"
+  ]
+}

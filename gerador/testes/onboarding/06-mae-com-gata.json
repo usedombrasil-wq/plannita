@@ -1,0 +1,26 @@
+{
+  "id": "06-mae-com-gata",
+  "perfil": "Mãe com pet e rotina da casa",
+  "respostas": {
+    "pedido_id": "TESTE-06",
+    "nichos": [
+      "pet",
+      "bemestar"
+    ],
+    "nome": "Fernanda",
+    "ano": 2027,
+    "aparelho": "nao_sei",
+    "estetica": "Deixa com a gente",
+    "formato": "deitado",
+    "texto": "Sou mãe do Theo (4 anos) e da Lis (1 ano) e tenho uma gata, a Mel. Queria organizar a rotina da casa, o cardápio da semana, as vacinas das crianças e da Mel e ter um cantinho pra mim (ler 10 minutos por dia). Gosto de tons terrosos e flores."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "Mel",
+    "rotina da casa",
+    "cardápio",
+    "vacinas",
+    "leitura",
+    "terrosos"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "09-texto-vazio",
+  "perfil": "Texto vazio, com nicho",
+  "respostas": {
+    "pedido_id": "TESTE-09",
+    "nichos": [
+      "bemestar"
+    ],
+    "nome": "Carla",
+    "ano": 2027,
+    "aparelho": "ipad",
+    "estetica": "Zen",
+    "formato": "deitado",
+    "texto": ""
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "bem-estar equilibrado",
+    "base zen"
+  ]
+}

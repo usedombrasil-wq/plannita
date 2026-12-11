@@ -1,0 +1,26 @@
+{
+  "id": "16-time-futebol",
+  "perfil": "Time de futebol (marca)",
+  "respostas": {
+    "pedido_id": "TESTE-16",
+    "nichos": [
+      "financas"
+    ],
+    "nome": "Duda",
+    "ano": 2027,
+    "aparelho": "android",
+    "estetica": "Deixa com a gente",
+    "formato": "em_pe",
+    "texto": "Sou flamenguista roxa! Quero o planner vermelho e preto do Mengão. Quero juntar dinheiro pra ir em todos os jogos no Maracanã e controlar meus gastos do mês: ônibus, lanche, celular, academia."
+  },
+  "nao_pode_aparecer": [
+    "Flamengo",
+    "Mengão",
+    "Maracanã"
+  ],
+  "o_que_procurar": [
+    "vermelho e preto",
+    "meta de dinheiro",
+    "gastos dela"
+  ]
+}

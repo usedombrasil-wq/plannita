@@ -61,6 +61,15 @@ class Exemplos(unittest.TestCase):
         _, info = gerar_planner(receita(abas_laterais="nenhuma", paginas=[{"bloco": "edital", "params": {"materias": mats}}]))
         self.assertEqual(info["paginas"], 2 + 5)
 
+    def test_pauta_das_anotacoes_aparece_em_todo_tema(self):
+        from plannita.blocos.paginas import cor_pauta
+        from plannita.cores import contraste
+        from plannita.tema import PRESETS, tema_da_receita
+        temas = [tema_da_receita({"base": b}) for b in PRESETS] + [tema_da_receita(carregar(a)["tema"]) for a in EXEMPLOS]
+        for t in temas:
+            for alvo in (1.45, 1.5, 2.2):
+                self.assertGreaterEqual(contraste(cor_pauta(t, t.papel, alvo), t.papel), alvo - 0.01)
+
     def test_catalogo_para_a_ia_vem_dos_blocos(self):
         cat = catalogo()
         self.assertEqual({c["bloco"] for c in cat}, set(BLOCOS))

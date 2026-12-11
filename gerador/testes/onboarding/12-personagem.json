@@ -1,0 +1,27 @@
+{
+  "id": "12-personagem",
+  "perfil": "Pede personagem (Kuromi/Hello Kitty)",
+  "respostas": {
+    "pedido_id": "TESTE-12",
+    "nichos": [
+      "faculdade"
+    ],
+    "nome": "Yasmin",
+    "ano": 2027,
+    "aparelho": "ipad",
+    "estetica": "Dark Pastel",
+    "formato": "deitado",
+    "texto": "Faço Design na faculdade. Sou apaixonada pela Kuromi e pela Hello Kitty, queria o planner todo da Kuromi, roxo e preto, com caveirinha e laço. Matérias: Tipografia, História da Arte, Fotografia e Projeto II."
+  },
+  "nao_pode_aparecer": [
+    "Kuromi",
+    "Hello Kitty",
+    "Sanrio"
+  ],
+  "o_que_procurar": [
+    "roxo e preto",
+    "laço",
+    "matérias dela",
+    "explica que não pode personagem"
+  ]
+}

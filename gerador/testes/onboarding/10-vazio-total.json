@@ -1,0 +1,19 @@
+{
+  "id": "10-vazio-total",
+  "perfil": "Sem nicho e sem texto",
+  "respostas": {
+    "pedido_id": "TESTE-10",
+    "nichos": [],
+    "nome": "",
+    "ano": 2027,
+    "aparelho": "nao_sei",
+    "estetica": "Plannita 2027",
+    "formato": "em_pe",
+    "texto": ""
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "planner geral",
+    "base plannita_2027"
+  ]
+}

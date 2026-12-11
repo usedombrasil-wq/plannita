@@ -1,0 +1,22 @@
+{
+  "id": "15-enfeite-fora",
+  "perfil": "Enfeites que não existem na biblioteca",
+  "respostas": {
+    "pedido_id": "TESTE-15",
+    "nichos": [
+      "outro"
+    ],
+    "nome": "Nath",
+    "ano": 2027,
+    "aparelho": "ipad",
+    "estetica": "Deixa com a gente",
+    "formato": "deitado",
+    "texto": "Sou designer freelancer. Quero controlar clientes, prazos, orçamentos enviados e o que já recebi. Amo unicórnio, dinossauro e abacate, quero esses desenhos no planner."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "clientes e prazos",
+    "enfeites_pedidos com unicórnio/dinossauro/abacate",
+    "registro de faltantes"
+  ]
+}

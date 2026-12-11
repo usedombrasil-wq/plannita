@@ -31,6 +31,12 @@ DIETA = [
     "peso ideal", "meta de peso", "metas de peso", "meu peso", "pesagem", "quilos a perder", "jejum", "jejum intermitente",
     "imc", "low carb", "deficit calorico", "contar calorias", "barriga chapada", "barriga negativa", "medidas do corpo",
 ]
+# Palavrão não entra no planner (público a partir de 13 anos). Palavra inteira, sem acento.
+PALAVROES = [
+    "porra", "caralho", "merda", "foda", "foder", "fodase", "foda se", "puta", "puto", "putaria", "cacete", "buceta",
+    "piroca", "pau no cu", "cu", "viado", "arrombado", "arrombada", "babaca", "otario", "otaria", "vagabunda", "vagabundo",
+    "bosta", "fdp", "vsf", "pqp", "krl", "crl", "desgracado", "desgracada", "corno", "piranha",
+]
 DADOS = [
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "e-mail"),
     (re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b"), "CPF ou documento"),
@@ -145,6 +151,9 @@ def checar(bruto):
             if f" {d} " in n:
                 problemas.append(f"{caminho}: '{s}' fala de dieta, peso ou calorias; troque por páginas neutras (rotina, lembretes)")
                 break
+        for w in PALAVROES:
+            if f" {w} " in n:
+                problemas.append(f"{caminho}: '{s}' tem palavrão; tire do planner"); break
         for rx, tipo in DADOS:
             if rx.search(s):
                 problemas.append(f"{caminho}: parece ter dado pessoal ({tipo}); tire do planner"); break

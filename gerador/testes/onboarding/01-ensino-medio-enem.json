@@ -1,0 +1,24 @@
+{
+  "id": "01-ensino-medio-enem",
+  "perfil": "Estudante do ensino médio (16 anos), ENEM",
+  "respostas": {
+    "pedido_id": "TESTE-01",
+    "nichos": [
+      "outro"
+    ],
+    "nome": "Lívia",
+    "ano": 2027,
+    "semana_comeca": "domingo",
+    "aparelho": "android",
+    "estetica": "Deixa com a gente",
+    "formato": "em_pe",
+    "texto": "tenho 16 anos, tô no 3º ano e vou fazer ENEM e vestibular de psicologia. queria organizar as matérias (matemática, redação, biologia, química, história), os simulados e minhas notas da escola. amo lilás e estrelinhas"
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": [
+    "lilás ou roxo claro",
+    "matérias do ENEM",
+    "simulados",
+    "estrela"
+  ]
+}

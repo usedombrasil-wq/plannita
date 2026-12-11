@@ -13,7 +13,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plannita-v2-'));
 process.env.DATA_DIR = tmp;
 process.env.EMAILS_DIR = path.join(tmp, 'emails');
 process.env.DATABASE_URL = process.env.DATABASE_URL_TESTE || 'postgres://localhost/plannita_teste';
-process.env.PAGAMENTO_TESTE = 'true';
+process.env.PULAR_STRIPE = 'true';
 process.env.AMBIENTE = 'teste';
 process.env.SEGREDO_SESSAO = 'segredo-dos-testes';
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_teste';
@@ -269,9 +269,9 @@ t2('compra: aceite obrigatório, extras nunca marcados, modo de teste aprova; PD
 
 t2('compra: com o checkout desligado e sem modo de teste, 403', async () => {
   const p = await comPrevia('ana@exemplo.com');
-  process.env.PAGAMENTO_TESTE = 'false';
+  process.env.PULAR_STRIPE = 'false';
   const r = await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true }, { chave: p.chave });
-  process.env.PAGAMENTO_TESTE = 'true';
+  process.env.PULAR_STRIPE = 'true';
   assert.equal(r.status, 403);
   assert.equal((await db.um('select status from pedidos')).status, 'previa');
 });
@@ -289,7 +289,28 @@ t2('webhook do Stripe: assinatura conferida, marca pago uma vez só', async () =
   assert.equal((await db.um("select count(*)::int as n from eventos where nome = 'planner_pagou'")).n, 1);
 });
 
-t2('checkout do Stripe: abre com o campo de cupom (allow_promotion_codes)', async () => {
+t2('PULAR_STRIPE não vale no Railway (staging): sem checkout ligado, a compra não é aprovada', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  process.env.RAILWAY_ENVIRONMENT_ID = 'staging-falso';
+  try {
+    const r = await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true }, { chave: p.chave });
+    assert.equal(r.status, 403);
+  } finally { delete process.env.RAILWAY_ENVIRONMENT_ID; }
+  assert.equal((await db.um('select status from pedidos')).status, 'previa');
+});
+
+t2('staging (AMBIENTE=teste): chave sk_live é recusada, nada vai pro Stripe', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  const fetchReal = globalThis.fetch; let chamou = false;
+  globalThis.fetch = async (url, op) => { if (String(url).startsWith('https://api.stripe.com/')) chamou = true; return fetchReal(url, op); };
+  process.env.CHECKOUT_ATIVO = 'true'; process.env.STRIPE_SECRET_KEY = 'sk_live_falsa';
+  try {
+    assert.equal((await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true }, { chave: p.chave })).status, 503);
+  } finally { globalThis.fetch = fetchReal; delete process.env.CHECKOUT_ATIVO; delete process.env.STRIPE_SECRET_KEY; }
+  assert.equal(chamou, false);
+});
+
+t2('checkout do Stripe: abre com o campo de cupom; o pedido só vira pago quando o webhook chega', async () => {
   const p = await comPrevia('ana@exemplo.com');
   const fetchReal = globalThis.fetch; let enviado = null;
   globalThis.fetch = async (url, op) => {
@@ -305,6 +326,7 @@ t2('checkout do Stripe: abre com o campo de cupom (allow_promotion_codes)', asyn
     assert.equal(r.status, 200); assert.equal(r.json.url, 'https://checkout.stripe.com/c/pay/cs_test_1');
   } finally { globalThis.fetch = fetchReal; delete process.env.CHECKOUT_ATIVO; delete process.env.STRIPE_SECRET_KEY; }
   assert.equal(enviado.get('allow_promotion_codes'), 'true');
+  assert.equal((await db.um('select status from pedidos')).status, 'previa');   // abrir o checkout não paga nada
   assert.equal(enviado.get('mode'), 'payment'); assert.equal(enviado.get('metadata[pedido_id]'), p.id);
 });
 

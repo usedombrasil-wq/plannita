@@ -22,8 +22,19 @@ MARCAS = [
     "sailor moon", "naruto", "one piece", "dragon ball", "demon slayer", "studio ghibli", "totoro", "my little pony",
     "care bears", "ursinhos carinhosos", "moranguinho", "smurfs", "pucca", "squishmallow", "labubu", "sylvanian",
     "nike", "adidas", "starbucks", "coca cola", "mcdonalds", "louis vuitton", "chanel", "gucci", "apple", "iphone",
-    "netflix", "spotify", "lego", "flamengo", "corinthians", "palmeiras", "vasco", "fluminense", "botafogo", "gremio",
-    "cruzeiro", "atletico mineiro", "real madrid", "barcelona fc", "bts", "blackpink", "taylor swift",
+    "netflix", "spotify", "lego", "bts", "blackpink", "taylor swift",
+] + [
+    # clubes de futebol: nome, apelido que identifica o clube e torcedor. Cores do time, "dia de jogo" e nomes de
+    # estádios ou lugares públicos (Maracanã, Morumbi) podem. Nomes que também são cidade/estado ("Santos", "Bahia")
+    # só entram na forma que identifica o clube.
+    "flamengo", "mengao", "flamenguista", "corinthians", "timao", "corintiano", "corinthiano", "palmeiras", "verdao",
+    "palmeirense", "vasco da gama", "vasco", "vascao", "vascaino", "fluminense", "fluzao", "tricolor carioca",
+    "tricolor paulista", "botafogo", "botafoguense", "gremio", "gremista", "sport club internacional", "inter de porto alegre",
+    "cruzeiro esporte clube", "cruzeiro", "cruzeirense", "atletico mineiro", "atletico paranaense", "athletico paranaense",
+    "atletico goianiense", "sao paulo fc", "sao paulo futebol clube", "spfc", "sao paulino", "santos fc", "santos futebol clube",
+    "ec bahia", "esporte clube bahia", "ec vitoria", "sport recife", "ceara sporting", "fortaleza ec", "red bull bragantino",
+    "real madrid", "barcelona fc", "fc barcelona", "manchester united", "manchester city", "liverpool fc", "chelsea fc",
+    "juventus", "paris saint germain", "psg", "bayern de munique", "boca juniors", "river plate",
 ]
 # Saúde: nada de metas de peso, calorias ou dieta (páginas neutras: rotina, lembretes).
 DIETA = [

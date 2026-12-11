@@ -17,7 +17,11 @@ from .base import caixa, txt, caber, cortar, grade
 SITE = {"Zen": "zen", "Visão": "visao", "Dark Pastel": "dark_pastel", "Syllabus": "syllabus", "Plannita 2027": "plannita_2027",
         "Deixa com a gente": "livre"}
 BASES = ["livre", "zen", "visao", "dark_pastel", "syllabus", "plannita_2027", "plannita", "cachorrinhos"]
-CAPAS_LIVRE = ["canto", "padrao", "faixa"]       # nomes que a receita aceita (a IA escolhe entre eles)
+CAPAS_LIVRE = ["canto", "padrao", "faixa", "selo"]   # nomes que a receita aceita (a IA escolhe entre eles)
+DESCRICAO_CAPAS = {"canto": "buquê de enfeites num canto, cartão do título ao lado",
+                   "padrao": "moldura de enfeites repetidos em volta, título no centro",
+                   "faixa": "título escrito numa faixa larga de washi tape, com varal de enfeites",
+                   "selo": "título numa etiqueta central, fileiras de enfeites em círculos, fundo xadrez"}
 # composições desenhadas: os nomes da receita apontam para elas; sem escolha, o código sorteia (fixo por tema)
 COMPOSICAO = {"canto": "buque", "padrao": "moldura", "faixa": "washi", "buque": "buque", "moldura": "moldura",
               "washi": "washi", "selo": "selo"}
@@ -109,7 +113,10 @@ def tema_da_receita(rt=None):
     rt = dict(rt or {})
     base = rt.get("base", "livre")
     if base not in PRESETS: raise ValueError(f"base de tema desconhecida: {base}")
-    p = dict(PRESETS[base]); p.update({k: v for k, v in rt.items() if v not in (None, "", [])})
+    p = dict(PRESETS[base])
+    if rt.get("fontes") in fontes.COMBINACOES:   # combinação pronta; fonte_titulo/fonte_texto explícitas ainda mandam
+        p["fonte_titulo"], p["fonte_texto"], p["script"] = fontes.COMBINACOES[rt["fontes"]]
+    p.update({k: v for k, v in rt.items() if v not in (None, "", []) and k != "fontes"})
     ajustes = []
 
     fundo, papel, tinta = H(p["fundo"]), H(p["papel"]), H(p["tinta"])

@@ -72,3 +72,27 @@ class TesteBeleza(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TesteRegrasNovas(unittest.TestCase):
+    def _rec(self, titulo="Meu ano", **tema):
+        r = _ler("02-lara-nuvens.json"); r["capa"]["titulo"] = titulo; r["tema"].update(tema); return r
+
+    def test_clube_reprova_estadio_e_cores_passam(self):
+        from plannita.checagem import checar
+        for t in ("Planner do Mengão", "Sou flamenguista", "Timão 2027", "Corinthians"):
+            self.assertFalse(checar(self._rec(t)).ok, t)
+        for t in ("Dia de jogo no Maracanã", "Meu time do coração", "Santos e praia", "Vermelho e preto"):
+            self.assertTrue(checar(self._rec(t)).ok, t)
+
+    def test_ia_pode_pedir_capa_selo(self):
+        from plannita import ia
+        self.assertIn("selo", ia.schema_ia()["properties"]["tema"]["properties"]["capa"]["enum"])
+        self.assertEqual(tema_da_receita(self._rec(capa="selo")["tema"]).capa_estilo, "selo")
+
+    def test_combinacao_de_fontes(self):
+        from plannita import fontes
+        tm = {"base": "livre", "fontes": "elegante"}
+        t = tema_da_receita(tm)
+        self.assertEqual((t.fonte_titulo, t.fonte_texto), fontes.COMBINACOES["elegante"][:2])
+        self.assertEqual(tema_da_receita({**tm, "fonte_titulo": "Caveat"}).fonte_titulo, "Caveat")   # explícita manda

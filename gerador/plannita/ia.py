@@ -25,7 +25,7 @@ from .checagem import DADOS, checar
 from .conversor import receita_padrao
 from .enfeites import CATALOGO, DA_CLIENTE, registrar_pedido
 from .planner import AUTOMATICOS
-from .tema import BASES, CAPAS_LIVRE, PRESETS, SITE
+from .tema import BASES, CAPAS_LIVRE, DESCRICAO_CAPAS, PRESETS, SITE
 
 log = logging.getLogger("plannita.ia")
 
@@ -115,9 +115,10 @@ def schema_ia():
         "acentos": _lista({"type": "string"}, "0 a 6 cores #RRGGBB; vazio usa as da base"),
         "fonte_titulo": _enum([""] + list(fontes.TITULO), "vazio usa a da base"),
         "fonte_texto": _enum([""] + list(fontes.TEXTO), "vazio usa a da base"),
+        "fontes": _enum([""] + list(fontes.COMBINACOES), "combinação pronta de fontes; vazio usa fonte_titulo/fonte_texto ou as da base"),
         "enfeites": _lista(_enum(DA_CLIENTE), "0 a 3 enfeites do catálogo"),
         "enfeites_pedidos": _lista({"type": "string"}, "as coisas que a cliente pediu de enfeite, como ela escreveu (0 a 8)"),
-        "capa": _enum([""] + CAPAS_LIVRE, "só para a base livre; vazio escolhe sozinho"),
+        "capa": _enum([""] + CAPAS_LIVRE, "composição da capa, só para a base livre; vazio escolhe sozinho"),
     })
     pagina = _obj({
         "bloco": _enum(BLOCOS_IA),
@@ -149,7 +150,7 @@ def para_ia(rec):
     tm = rec.get("tema") or {}
     tema = {"base": tm.get("base", "livre"), **{k: tm.get(k) or "" for k in ("fundo", "papel", "tinta", "marca")},
             "acentos": list(tm.get("acentos") or []), "fonte_titulo": tm.get("fonte_titulo") or "",
-            "fonte_texto": tm.get("fonte_texto") or "",
+            "fonte_texto": tm.get("fonte_texto") or "", "fontes": tm.get("fontes") or "",
             "enfeites": [e for e in (tm.get("enfeites") or ([tm["enfeite"]] if tm.get("enfeite") else [])) if e in DA_CLIENTE],
             "enfeites_pedidos": list(tm.get("enfeites_pedidos") or []), "capa": tm.get("capa") or ""}
     paginas = [{"bloco": p["bloco"], "titulo": p.get("titulo") or "", "rotulo": p.get("rotulo") or "",
@@ -169,7 +170,7 @@ def da_ia(d, r, base_fixa=None):
     """Formato da IA -> receita (dict). Devolve (receita, problemas de leitura dos params)."""
     problemas = []; tm = d.get("tema") or {}
     tema = {"base": base_fixa or tm.get("base") or "livre"}
-    for k in ("fundo", "papel", "tinta", "marca", "fonte_titulo", "fonte_texto", "capa"):
+    for k in ("fundo", "papel", "tinta", "marca", "fonte_titulo", "fonte_texto", "fontes", "capa"):
         v = (tm.get(k) or "").strip()
         if v: tema[k] = v
     if tm.get("acentos"): tema["acentos"] = [a.strip() for a in tm["acentos"]][:6]
@@ -243,9 +244,13 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
   só as cores). Nada pedido: enfeites_pedidos vazio e enfeites que combinem com o tema.
 
 ## Regras que não mudam
-- Personagens e marcas de terceiros (Disney, Sanrio, Hello Kitty, Harry Potter, times de futebol, bandas, marcas de
-  roupa, celulares etc.): nunca o nome nem o desenho. Use só o clima: cores e motivos genéricos (laço, coração,
-  estrela...). Explique isso com delicadeza em observacoes_para_a_cliente.
+- Personagens e marcas de terceiros (Disney, Sanrio, Hello Kitty, Harry Potter, bandas, marcas de roupa, celulares
+  etc.): nunca o nome nem o desenho. Use só o clima: cores e motivos genéricos (laço, coração, estrela...). Explique
+  isso com delicadeza em observacoes_para_a_cliente.
+- Clubes de futebol: nunca o nome do clube, o escudo nem apelido ou palavra de torcedor que identifique o clube
+  (Flamengo, Mengão, flamenguista, Corinthians, Timão, Verdão...). Pode: as cores do time, frases de torcida sem o
+  nome ("dia de jogo", "meu time do coração", "vou ao estádio") e nomes de estádios e lugares públicos (Maracanã,
+  Morumbi, Mineirão).
 - Saúde: se ela citar remédio, diagnóstico, tratamento ou dieta, faça páginas neutras ("Rotina", "Lembretes",
   "Consultas", "Como me senti"), sem o nome do remédio ou da doença. Nunca metas de peso, calorias, IMC, dieta,
   jejum ou medidas do corpo, nem se ela pedir; ofereça bem-estar e rotina no lugar.
@@ -358,7 +363,9 @@ def prompt_sistema():
         "## Catálogo de blocos (o params_json de cada página segue o schema do bloco)\n" + _texto_catalogo(),
         "## Bases visuais\nEstética do site -> base: " + estet + "\n" + bases,
         "## Enfeites (id: palavras que a cliente costuma usar)\n" + enfeites,
-        "## Fontes\nTítulo: " + ", ".join(fontes.TITULO) + "\nTexto: " + ", ".join(fontes.TEXTO),
+        "## Fontes\nTítulo: " + ", ".join(fontes.TITULO) + "\nTexto: " + ", ".join(fontes.TEXTO)
+        + "\nCombinações prontas (campo fontes): " + "; ".join(f"{k} = {v[0]} + {v[1]}" for k, v in fontes.COMBINACOES.items()),
+        "## Capas (campo capa, base livre)\n" + "\n".join(f"- {k}: {v}" for k, v in DESCRICAO_CAPAS.items()),
         "## Exemplos\n" + "\n\n".join(exemplos),
     ])
 

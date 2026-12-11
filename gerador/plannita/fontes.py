@@ -25,6 +25,12 @@ TEXTO = {
     "Quicksand": ("Quicksand-Medium", "Quicksand-Bold"), "Nunito": ("Nunito-Regular", "Nunito-SemiBold"),
     "DM Sans": ("DMSans-Regular", "DMSans-Medium"), "Manrope": ("Manrope-Regular", "Manrope-SemiBold"),
 }
+# combinações prontas (provisórias, até chegarem as referências visuais): título, texto, cursiva
+COMBINACOES = {
+    "fofa": ("Fredoka", "Quicksand", "Caveat"),           # redondinha, alegre
+    "elegante": ("Playfair Leve", "DM Sans", "Playfair Itálico"),  # serifada, delicada
+    "caderno": ("Caveat", "Nunito", "Caveat"),            # escrita à mão
+}
 # letra cursiva de detalhe
 SCRIPT = {"Caveat": "Caveat-Bold", "Playfair Itálico": "Playfair-Italic", "Cormorant Itálico": "Cormorant-Italic", "Caveat Leve": "Caveat-Regular"}
 

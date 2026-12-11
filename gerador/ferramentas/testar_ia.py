@@ -120,7 +120,7 @@ def tabela(resultados, notas=None):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--pasta", action="append", help="pasta com os textos (pode repetir); padrão testes/onboarding")
-    ap.add_argument("--modelos", default="sonnet,haiku")
+    ap.add_argument("--modelos", default="sonnet")    # Haiku fora por enquanto (decisão do Brenno); ainda dá para pedir
     ap.add_argument("--so", nargs="*", help="só os ids que começam com isso (ex.: 03 12)")
     ap.add_argument("--saida", required=True)
     ap.add_argument("--prazo", type=float, default=ia.PRAZO)

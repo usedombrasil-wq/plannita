@@ -19,6 +19,9 @@ class _M(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+_COMBOS = tuple(fontes.COMBINACOES)
+
+
 class TemaReceita(_M):
     base: Literal[tuple(BASES)] = "livre"
     fundo: Optional[Hex] = None
@@ -28,6 +31,7 @@ class TemaReceita(_M):
     acentos: Optional[List[Hex]] = Field(None, min_length=1, max_length=6)
     fonte_titulo: Optional[Literal[tuple(fontes.TITULO)]] = None
     fonte_texto: Optional[Literal[tuple(fontes.TEXTO)]] = None
+    fontes: Optional[Literal[_COMBOS]] = Field(None, description="combinação pronta de fontes (título, texto e cursiva)")
     enfeites: List[Texto(30)] = Field(default_factory=list, max_length=6,
                                       description="até 3 enfeites do catálogo para desenhar (id ou palavra)")
     enfeites_pedidos: List[Texto(30)] = Field(default_factory=list, max_length=8,

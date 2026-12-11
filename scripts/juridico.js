@@ -10,6 +10,8 @@ const LINKS = { '01-politica-de-privacidade-final.md': '/privacidade' };
 function inline(s) {
   return esc(s)
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, t, u) => `<a href="${LINKS[u] || u}">${t}</a>`)
+    // Texto final cita "Política de Privacidade, em /privacidade" sem link: vira link clicável, sem mudar palavra.
+    .replace(/Política de Privacidade, em \/privacidade/g, '<a href="/privacidade">Política de Privacidade</a>, em /privacidade')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\[((?:CONFIRMAR|DATA DE PUBLICAÇÃO|BASE LEGAL)[^\]]*)\]/g, '<mark class="pendente">[$1]</mark>')

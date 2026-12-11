@@ -103,3 +103,11 @@ Vale colocar isso na página de produto e no e-mail de entrega.
 - Mudar textos de uma página: `plannita/nichos.py` (cada nicho tem sua função `montar_...`).
 - Mudar cores ou fontes de uma estética: `plannita/temas.py`.
 - Novo campo no formulário: validar em `plannita/pedido.py`, usar em `plannita/nichos.py`, documentar em `CAMPOS.md`.
+
+## Enfeites (v2)
+
+- Biblioteca em `plannita/enfeites.py`: 50 enfeites desenhados em código, cada um chapado (páginas) e com contorno (figurinhas), pintados com as cores do tema. Folha de conferência: `.venv/bin/python ferramentas/folha_enfeites.py saida/enfeites`.
+- Palavra pedida sem enfeite: `enfeites.registrar_pedido(palavras, usados)` grava data, palavra e o que foi usado no lugar, uma vez por pedido, sem dado pessoal. O registro fica em `registros/enfeites_pedidos.jsonl` (ou `ENFEITES_REGISTRO`).
+- Relatório semanal das palavras mais pedidas sem enfeite:
+  `.venv/bin/python -m plannita.relatorio_enfeites` (opções `--dias 30`, `--tudo`, `--top 50`, `--csv`).
+- Testes: `.venv/bin/python -m unittest discover -s testes -t .`

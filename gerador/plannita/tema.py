@@ -11,7 +11,7 @@ import math, random
 from reportlab.lib.colors import white
 from .cores import H, hexa, contraste, ajustar, clarear, escurecer, misturar, luminancia
 from . import fontes
-from .enfeites import desenhar, DA_CLIENTE
+from .enfeites import desenhar, DA_CLIENTE, reconhecer
 from .base import caixa, txt, caber, cortar, grade
 
 SITE = {"Zen": "zen", "Visão": "visao", "Dark Pastel": "dark_pastel", "Syllabus": "syllabus", "Plannita 2027": "plannita_2027",
@@ -114,7 +114,8 @@ def tema_da_receita(rt=None):
     fs = fontes.script(p.get("script", "Caveat"))
 
     enfeites = []
-    for e in (rt.get("enfeites") or ([rt["enfeite"]] if rt.get("enfeite") else [])):
+    for e in (rt.get("enfeites") or ([rt["enfeite"]] if rt.get("enfeite") else []))[:6]:
+        e = e if e in DA_CLIENTE else reconhecer(e)          # aceita o id do catálogo ou a palavra dela ("morangos")
         if e in DA_CLIENTE and e not in enfeites: enfeites.append(e)
     capa_estilo = rt.get("capa") if base == "livre" else base
     if base == "livre" and capa_estilo not in CAPAS_LIVRE: capa_estilo = "canto"

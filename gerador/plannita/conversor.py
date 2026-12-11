@@ -50,10 +50,13 @@ def _concurso(d):
     pags.append({"bloco": "edital", "params": {"materias": mats[:30]}})
     semana = d["horas_por_dia"] * d["dias_estudo_semana"]; soma = sum(m.get("peso", 1) for m in d["materias"]) or 1
     ciclo = [{"nome": _cut(m["nome"], 28), "horas": max(0.5, min(12, round(semana * m.get("peso", 1) / soma * 2) / 2))} for m in d["materias"][:16]]
+    nomes = [_cut(m["nome"], 28) for m in d["materias"][:12]]
     pags += [{"bloco": "ciclo_estudos", "params": {"materias": ciclo}},
+             {"bloco": "cronograma_estudos", "quantidade": 4, "params": {"materias": nomes}},
+             {"bloco": "plano_dia", "quantidade": 7},
+             {"bloco": "controle_questoes", "quantidade": 2, "params": {"materias": nomes}},
              {"bloco": "caderno_erros", "quantidade": d["paginas_erros"]},
-             {"bloco": "tabela", "titulo": "Simulados", "rotulo": "Simulados",
-              "params": {"colunas": ["Simulado", "Data", "Acertos", "Nota", "Revisei?"], "linhas": 15}},
+             {"bloco": "simulados"},
              {"bloco": "revisao_espacada", "quantidade": 2}]
     sub = " · ".join(x for x in (_cut(d["cargo"], 30), _cut(d["banca"], 20)) if x)
     capa = {"titulo": _cut(d["concurso"], 40) or "Rumo à aprovação", "subtitulo": sub or None}
@@ -79,10 +82,14 @@ def _faculdade(d):
 
 def _financas(d):
     pags = [{"bloco": "indice"}, {"bloco": "calendario_ano"}]
-    if d["metas"]: pags.append({"bloco": "checklist", "titulo": "Metas do ano", "params": {"itens": [_cut(m, 60) for m in d["metas"]]}})
-    else: pags.append({"bloco": "metas", "titulo": "Metas do ano"})
+    if d["metas"]: pags.append({"bloco": "metas_dinheiro", "titulo": "Metas do ano", "quantidade": 2 if len(d["metas"]) > 4 else 1,
+                                       "params": {"metas": [_cut(m, 28) for m in d["metas"][:6]]}})
+    else: pags.append({"bloco": "metas_dinheiro", "titulo": "Metas do ano"})
     pags += [{"bloco": "roda_vida"}, {"bloco": "metas_trimestre"},
-             {"bloco": "orcamento_mes", "repetir": "mensal", "params": {"categorias": [_cut(x, 28) for x in d["despesas_fixas"][:14]]}}]
+             {"bloco": "orcamento_mes", "repetir": "mensal", "params": {"categorias": [_cut(x, 28) for x in d["despesas_fixas"][:14]]}},
+             {"bloco": "contas_pagar", "params": {"contas": [_cut(x, 28) for x in d["despesas_fixas"][:20]]}},
+             {"bloco": "gastos_dia", "quantidade": 6},
+             {"bloco": "resumo_mes", "quantidade": 2}]
     if d["controlar_dividas"]: pags.append({"bloco": "dividas"})
     me = d["meta_economia"]; meta = None
     if me.get("valor") or me.get("objetivo"):

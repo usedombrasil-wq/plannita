@@ -1,0 +1,11 @@
+{
+  "id": "24-concurso-policia-iniciante",
+  "perfil": "Concurso: iniciante para polícia, sem tópicos, rotina diária",
+  "respostas": {
+    "pedido_id": "TESTE-24", "nichos": ["concurso"], "nome": "Jéssica", "ano": 2027, "aparelho": "android",
+    "estetica": "Dark Pastel", "formato": "em_pe",
+    "texto": "Tô começando a estudar pra Polícia Civil e não sei nem por onde começar. Trabalho de dia e estudo à noite, umas 2 horas. Queria um cronograma da semana, um plano pra cada dia e o edital pra marcar o que já vi. As matérias que lembro: português, direito penal, informática e raciocínio lógico."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": ["cronograma da semana", "plano do dia", "edital com tópicos sugeridos"]
+}

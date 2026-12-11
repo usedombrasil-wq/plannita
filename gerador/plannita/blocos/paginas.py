@@ -47,8 +47,8 @@ def _checks(x, cx, ytopo, w, ybase, itens=(), gap=30, tam=11):
         y -= gap; k += 1
 
 
-def _bolinhas(x, cx, cy, n, r=5.5, passo=18):
-    c = x.c; c.saveState(); c.setStrokeColor(x.t.suave); c.setLineWidth(0.8)
+def _bolinhas(x, cx, cy, n, r=5.5, passo=18, cor=None):
+    c = x.c; c.saveState(); c.setStrokeColor(cor or x.t.suave); c.setLineWidth(1.1 if cor else 0.8)
     for j in range(n): c.circle(cx + j * passo, cy, r, fill=0, stroke=1)
     c.restoreState()
 
@@ -454,7 +454,7 @@ def orcamento_mes(x):
     else:
         base = f.y0; tw = f.largura - 266
     n = max(len(cats), 10)
-    P.tabela(c, f.x0, topo, tw, cols, n, valores={k: [v] for k, v in enumerate(cats)}, ybase=base)
+    P.tabela(c, f.x0, topo, tw, cols, n, valores={k: [v] for k, v in enumerate(cats)}, ybase=base, moeda=(1, 2, 3), total="Total")
     if f.em_pe:
         w2 = (f.largura - 16) / 2
         P.bloco(c, f.x0, f.y0, w2, 236, "Contas a pagar", t.acentos[3], "checks", 28)
@@ -475,7 +475,7 @@ def dividas(x):
     c, t, f, P = x.c, x.t, x.f, x.P
     cols = [("Dívida", 0.3), ("Total", 0.16), ("Parcelas", 0.24), ("Já paguei", 0.16), ("Quitada", 0.14)]
     tw = f.largura if f.em_pe else f.largura - 266; base = f.y0 + 220 if f.em_pe else f.y0
-    P.tabela(c, f.x0, x.y, tw, cols, x.p.linhas, checks=[4], circulos=[2], ybase=base)
+    P.tabela(c, f.x0, x.y, tw, cols, x.p.linhas, checks=[4], circulos=[2], ybase=base, moeda=(1, 3), total="Total")
     if f.em_pe: P.bloco(c, f.x0, f.y0, f.largura, 206, "Meu plano para quitar", t.acentos[2], "linhas", 26)
     else: P.bloco(c, f.x0 + tw + 16, f.y0, 250, x.y - f.y0, "Meu plano para quitar", t.acentos[2], "linhas", 26)
 
@@ -483,6 +483,8 @@ def dividas(x):
 class PDesafio(Params):
     meta: Optional[Curto] = None
     casas: Literal[30, 52, 100, 150, 200] = 100
+    valor_inicial: Optional[int] = Field(None, ge=1, le=500, description="desafio das 52 semanas: valor da 1ª semana em reais; "
+                                         "a semana n guarda n × esse valor (cada casinha mostra quanto guardar)")
 
 
 @bloco("desafio_economia", "Desafio", "desafio de economia: pinte uma casinha a cada valor guardado", PDesafio,
@@ -491,6 +493,9 @@ def desafio_economia(x):
     c, t, f = x.c, x.t, x.f; n = x.p.casas
     cols = {30: 6, 52: 13 if not f.em_pe else 8, 100: 10, 150: 15 if not f.em_pe else 10, 200: 20 if not f.em_pe else 10}[n]
     rows = math.ceil(n / cols); topo = x.y - 50
+    if x.p.valor_inicial:
+        tot = sum(range(1, n + 1)) * x.p.valor_inicial
+        txt(c, f.x0, x.y - 40, f"no fim: R$ {tot:,}".replace(",", "."), t.f_negrito, 11, t.suave)
     txt(c, f.x0, x.y - 22, "Guardei até agora: R$", t.f_negrito, 12, t.suave)
     c.setStrokeColor(t.linha); c.line(f.x0 + 150, x.y - 24, f.x0 + 330, x.y - 24)
     for k in range(10):
@@ -502,7 +507,13 @@ def desafio_economia(x):
         rr, cc = divmod(k, cols); cx = ox + cc * s + s / 2; cy = topo - rr * s - s / 2
         c.saveState(); c.setStrokeColor(t.acentos[k % 6] if not t.escuro else t.suave); c.setLineWidth(1.3)
         c.circle(cx, cy, r, fill=0, stroke=1); c.restoreState()
-        txt(c, cx, cy - 4, str(k + 1), t.f_negrito, max(9, min(13, r * 0.6)), t.suave, "center")
+        if x.p.valor_inicial:
+            v = (k + 1) * x.p.valor_inicial; rot = f"{v:,}".replace(",", ".")
+            tam = max(9, min(12, r * 0.55)); tam = min(tam, (r * 1.7) / max(1, c.stringWidth(rot, t.f_negrito, 1)))
+            txt(c, cx, cy + 1, rot, t.f_negrito, max(9, tam), t.tinta, "center")
+            txt(c, cx, cy - r * 0.55, f"sem {k + 1}" if n == 52 else str(k + 1), t.f_texto, 9, t.suave, "center")
+        else:
+            txt(c, cx, cy - 4, str(k + 1), t.f_negrito, max(9, min(13, r * 0.6)), t.suave, "center")
     sobra = topo - rows * s - 16
     if sobra - f.y0 > 120:
         x.P.bloco(c, f.x0, f.y0, f.largura, sobra - f.y0, "Para que estou guardando", t.acentos[2], "linhas", 28)
@@ -589,7 +600,7 @@ def edital(x):
     sug = mat.sugeridos and mat.topicos
     n = max(len(mat.topicos) + (4 if sug else 0), 14 if not f.em_pe else 22)
     x.P.tabela(x.c, f.x0, x.y, f.largura, cols, n, checks=[1, 2, 3, 4], valores={k: [v] for k, v in enumerate(mat.topicos)},
-               ybase=f.y0 + (22 if sug else 0), cor_valores=t.suave if sug else None)
+               ybase=f.y0 + (22 if sug else 0), cor_valores=t.suave if sug else None, cor_cab=x.P.cor_materia(mat.nome))
     if sug:  # deixa claro que é sugestão: a cliente confere no edital dela e risca ou troca
         txt(x.c, f.x0 + 4, f.y0 + 4, cortar(x.c, "Sugestão da Plannita com os tópicos mais cobrados. Confira no seu edital: risque, troque "
             "ou escreva os seus nas linhas livres.", t.f_texto, 9.5, f.largura - 8), t.f_texto, 9.5, t.suave)
@@ -613,10 +624,11 @@ def ciclo_estudos(x):
     fim = x.y - 30 - n * rh
     if fim - base < 130: rh = (x.y - 30 - base) / n; fim = base   # sobra pouco: a tabela desce até o fim
     P.tabela(c, f.x0, x.y, tw, [("Matéria", 0.34), ("Horas", 0.12), ("Uma bolinha por hora", 0.54)], n, rh=rh,
-             valores={k: [m.nome, f"{m.horas:g} h"] for k, m in enumerate(mats)})
+             valores={k: [m.nome, f"{m.horas:g} h"] for k, m in enumerate(mats)},
+             cores_linhas={k: P.cor_materia(m.nome) for k, m in enumerate(mats)})
     for k, m in enumerate(mats):
         yy = x.y - 30 - (k + 1) * rh + rh / 2; nb = min(16, math.ceil(m.horas * 2) if m.horas < 3 else math.ceil(m.horas))
-        r = min(8, rh * 0.2); _bolinhas(x, f.x0 + tw * 0.46 + 16, yy, nb, r, min(r * 3.2, tw * 0.5 / max(nb, 1)))
+        r = min(8, rh * 0.2); _bolinhas(x, f.x0 + tw * 0.46 + 16, yy, nb, r, min(r * 3.2, tw * 0.5 / max(nb, 1)), P.cor_materia(m.nome))
     if fim > base:   # sobrou espaço: dois cartões que completam o ciclo
         w2 = (tw - 14) / 2; h2 = fim - 16 - base
         P.bloco(c, f.x0, base, w2, h2, "Metas desta volta", t.acentos[3], "checks", 30)
@@ -638,17 +650,23 @@ def ciclo_estudos(x):
         selo(c, sx + 125, f.y0 + 92, 76, t, "foco no ciclo", i=x.i)
 
 
-@bloco("caderno_erros", "Erros", "caderno de erros: a questão, onde errei, o jeito certo, por que errei e as revisões",
+@bloco("caderno_erros", "Erros", "caderno de erros (sóbrio, preto e branco): a questão, onde errei, o jeito certo, por que errei e as revisões",
        titulo="Caderno de erros",
        sub=lambda x: f"página {x.i + 1}" if x.n > 1 else "errar faz parte; revisar é o segredo", max_qtd=30)
 def caderno_erros(x):
+    """sóbrio de propósito: preto e branco, com um único destaque de cor (a faixa do número do erro)"""
     c, t, f, P = x.c, x.t, x.f, x.P
+    destaque = t.acentos[0]; fundo = t.papel if not t.escuro else t.caixa; risco = P.pauta(fundo)
     cols, rows = (2, 2) if not f.em_pe else (1, 3); gx = gy = 16
     w = (f.largura - gx * (cols - 1)) / cols; h = (x.y - f.y0 - gy * (rows - 1)) / rows
     for k in range(cols * rows):
         r, cc = divmod(k, cols); cx = f.x0 + cc * (w + gx); yy = x.y - (r + 1) * h - r * gy
         n = x.i * cols * rows + k + 1
-        topo = P.bloco(c, cx, yy, w, h, f"Erro {n}", t.acentos[k % len(t.acentos)], "nada")
+        caixa(c, cx, yy, w, h, 10, fill=fundo, stroke=t.tinta if not t.escuro else t.suave, lw=0.9)
+        caixa(c, cx + 12, yy + h - 30, 66, 20, 6, fill=destaque)
+        txt(c, cx + 45, yy + h - 24, f"Erro {n}", t.f_negrito, 10.5, t.txt_acento, "center")
+        txt(c, cx + w - 12, yy + h - 24, "data ___/___", t.f_texto, 9.5, t.suave, "right")
+        topo = yy + h - 34
         y2 = _campos(x, cx + 14, topo + 2, w - 28, ["Matéria e assunto", "Onde errei", "O certo é"], min(34, (h - 130) / 4.2), 10.5)
         txt(c, cx + 14, y2 - 24, "Por que errei:", t.f_negrito, 10, t.suave)
         ox = cx + 14 + c.stringWidth("Por que errei:", t.f_negrito, 10) + 12
@@ -662,7 +680,7 @@ def caderno_erros(x):
             bx = cx + 80 + j * 78; check(c, bx, ry - 2, 11, t.suave, 0.9, 3); txt(c, bx + 15, ry, rv, t.f_texto, 10, t.tinta)
         if y2 - 40 - (ry + 18) > 30:
             txt(c, cx + 14, y2 - 52, "Anotação", t.f_negrito, 10, t.suave)
-            linhas(c, cx + 14, ry + 14, y2 - 56, w - 28, 24, P.pauta(t.tinto(t.acentos[k % len(t.acentos)], 0.16)))
+            linhas(c, cx + 14, ry + 14, y2 - 56, w - 28, 24, risco)
 
 
 class PRevisao(Params):

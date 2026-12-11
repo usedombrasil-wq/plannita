@@ -36,6 +36,21 @@ class Planner:
         self.abas_min = 12        # altura das abas = espaço / max(abas_min, nº de abas)
         self.atalhos = {}          # mês -> [(rótulo, chave)] das outras páginas mensais (plantões, água...)
         self._fitas = 0; self._pag = 0  # washi tapes já postas nesta página / nº da página (varia os adornos)
+        self.cores_materias = {}   # concurso: cada matéria tem uma cor fixa no planner inteiro (e no caderno)
+        self.abas_cores = None     # cores das abas laterais (o caderno usa as cores das matérias)
+
+    def cor_materia(self, nome):
+        """a mesma cor para a mesma matéria em qualquer página; na ordem em que as matérias aparecem"""
+        import unicodedata
+        k = unicodedata.normalize("NFKD", str(nome or "").strip().lower()).encode("ascii", "ignore").decode()
+        if not k: return self.t.acentos[0]
+        if k not in self.cores_materias:
+            n = len(self.cores_materias); ac = self.t.acentos
+            cor = ac[n % len(ac)]
+            if n >= len(ac):  # mais matérias que cores: a segunda volta mistura duas cores vizinhas (mesma claridade, outro tom)
+                cor = misturar(cor, ac[(n + 2) % len(ac)], 0.5)
+            self.cores_materias[k] = cor
+        return self.cores_materias[k]
 
     # ------------------------------------------------------------ registro
     def add(self, chave, fn): self.paginas.append((chave, fn))
@@ -63,7 +78,7 @@ class Planner:
         ah = (A - 40) / max(self.abas_min, len(abas)) if abas else 0
         for i, (rot, chave) in enumerate(abas):
             y = A - 20 - (i + 1) * ah; atv = mes == i
-            cor = t.acentos[i % len(t.acentos)]
+            cor = self.abas_cores[i] if self.abas_cores and i < len(self.abas_cores) else t.acentos[i % len(t.acentos)]
             x = W - f.aba + (0 if atv else 8)
             caixa(c, x, y + 2, f.aba + 12, ah - 4, 10, fill=cor if (atv or not t.escuro) else t.caixa)
             enf = t.enfeites and ah > 50
@@ -163,19 +178,33 @@ class Planner:
             h = (ytopo - ybase - 12 * (n - 1)) / n
             for k, tit in enumerate(caixas): self.bloco(c, x, ytopo - (k + 1) * h - k * 12, w, h, tit, self.t.acentos[(i0 + k + 1) % 6], tipo, 24)
 
-    def tabela(self, c, x, ytopo, w, colunas, n, rh=28, checks=(), circulos=(), valores=None, ybase=None, cor_valores=None):
-        """colunas: [(título, fração)]; checks/circulos: índices de colunas; valores: {linha: [textos]}"""
-        t = self.t; xx = x
-        if ybase is not None: rh = (ytopo - 30 - ybase) / n
-        fim = ytopo - 30 - n * rh; listra = t.tinto(t.acentos[0], 0.13)
+    def tabela(self, c, x, ytopo, w, colunas, n, rh=28, checks=(), circulos=(), valores=None, ybase=None, cor_valores=None,
+               moeda=(), total=None, cor_cab=None, cores_linhas=None, sobrio=False):
+        """colunas: [(título, fração)]; checks/circulos: índices de colunas; valores: {linha: [textos]}
+        moeda: colunas de dinheiro ("R$" no cabeçalho, valores à direita); total: rótulo da linha de total em destaque;
+        cor_cab: uma cor só para o cabeçalho (ex.: a cor da matéria); cores_linhas: {linha: cor} faixa na ponta da linha;
+        sobrio: preto e branco com um único destaque de cor (caderno de erros, finanças família A)"""
+        t = self.t; xx = x; nl = n + (1 if total else 0)
+        if ybase is not None: rh = (ytopo - 30 - ybase) / nl
+        fim = ytopo - 30 - nl * rh; listra = t.tinto(t.acentos[0], 0.13)
         caixa(c, x, fim - 4, w, ytopo - fim + 4, 12, fill=t.papel if not t.escuro else t.caixa, stroke=None if t.escuro else misturar(t.papel, t.acentos[0], 0.7), lw=0.9)
         for k, (tit, fr) in enumerate(colunas):
             cw = w * fr
-            caixa(c, xx + 1, ytopo - 28, cw - 2, 28, 9, fill=t.acentos[k % len(t.acentos)])
-            txt(c, xx + 10, ytopo - 18, cortar(c, tit, t.f_negrito, 10.5, cw - 16), t.f_negrito, 10.5, t.txt_acento); xx += cw
+            if sobrio:
+                c.setStrokeColor(t.tinta); c.setLineWidth(1.1); c.line(xx + 4, ytopo - 28, xx + cw - 4, ytopo - 28); cor_txt = t.tinta
+            else:
+                caixa(c, xx + 1, ytopo - 28, cw - 2, 28, 9, fill=cor_cab or t.acentos[k % len(t.acentos)]); cor_txt = t.txt_acento
+            if k in moeda:
+                w_rs = c.stringWidth("R$", t.f_negrito, 10.5)
+                txt(c, xx + 10, ytopo - 18, cortar(c, tit, t.f_negrito, 10.5, cw - 26 - w_rs), t.f_negrito, 10.5, cor_txt)
+                txt(c, xx + cw - 10, ytopo - 18, "R$", t.f_negrito, 10.5, cor_txt, "right")
+            else:
+                txt(c, xx + 10, ytopo - 18, cortar(c, tit, t.f_negrito, 10.5, cw - 16), t.f_negrito, 10.5, cor_txt)
+            xx += cw
         for r in range(n):
             y = ytopo - 30 - (r + 1) * rh
-            if r % 2 == 0: caixa(c, x + 2, y, w - 4, rh, 4, fill=listra)
+            if r % 2 == 0 and not sobrio: caixa(c, x + 2, y, w - 4, rh, 4, fill=listra)
+            if cores_linhas and r in cores_linhas: caixa(c, x + 3, y + 3, 6, rh - 6, 3, fill=cores_linhas[r])
             xx = x
             for k, (tit, fr) in enumerate(colunas):
                 cw = w * fr
@@ -184,10 +213,25 @@ class Planner:
                     for j in range(5):
                         c.saveState(); c.setStrokeColor(t.suave); c.setLineWidth(0.8); c.circle(xx + 14 + j * 18, y + rh / 2, 5.5, fill=0, stroke=1); c.restoreState()
                 if valores and r in valores and k < len(valores[r]) and valores[r][k]:
-                    v = str(valores[r][k]); txt(c, xx + 10, y + rh / 2 - 4, cortar(c, v, t.f_negrito, 11, cw - 16), t.f_negrito, 11, cor_valores or t.tinta)
+                    v = cortar(c, str(valores[r][k]), t.f_negrito, 11, cw - 16)
+                    if k in moeda: txt(c, xx + cw - 10, y + rh / 2 - 4, v, t.f_negrito, 11, cor_valores or t.tinta, "right")
+                    else: txt(c, xx + (14 if cores_linhas and k == 0 else 10), y + rh / 2 - 4, v, t.f_negrito, 11, cor_valores or t.tinta)
                 xx += cw
-            c.setStrokeColor(self.pauta(t.papel)); c.setLineWidth(0.6); c.line(x + 4, y, x + w - 4, y)
-        return ytopo - 30 - n * rh
+            c.setStrokeColor(self.pauta(t.papel)); c.setLineWidth(0.5 if sobrio else 0.6); c.line(x + 4, y, x + w - 4, y)
+        if total:   # linha de total: fundo da cor de destaque, traço mais grosso em cima, valores à direita
+            y = ytopo - 30 - nl * rh
+            caixa(c, x + 2, y + 1, w - 4, rh - 2, 6, fill=t.tinto(t.acentos[0], 0.35) if not t.escuro else t.acentos[0])
+            c.setStrokeColor(t.tinta if not t.escuro else t.suave); c.setLineWidth(1.2); c.line(x + 4, y + rh, x + w - 4, y + rh)
+            cor_tot = t.tinta if not t.escuro else t.txt_acento
+            ate = next((k for k in moeda if k > 0), len(colunas)) if moeda else min(2, len(colunas))   # o rótulo usa as colunas antes do dinheiro
+            larg_rot = w * sum(fr for _, fr in colunas[:ate]) - 16
+            txt(c, x + 10, y + rh / 2 - 4, cortar(c, total, t.f_negrito, 11.5, larg_rot), t.f_negrito, 11.5, cor_tot)
+            xx = x
+            for k, (tit, fr) in enumerate(colunas):
+                cw = w * fr
+                if k in moeda and k > 0: txt(c, xx + cw - 10, y + rh / 2 - 4, "R$", t.f_negrito, 10, cor_tot, "right")
+                xx += cw
+        return fim
 
     # ------------------------------------------------------------ montagem
     def montar(self, destino, titulo_pdf):

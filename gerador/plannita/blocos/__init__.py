@@ -55,3 +55,4 @@ def catalogo():
 
 
 from . import paginas  # noqa: E402,F401  (registra os blocos)
+from . import financas, concurso  # noqa: E402,F401  (lista do Theo: finanças e concurso)

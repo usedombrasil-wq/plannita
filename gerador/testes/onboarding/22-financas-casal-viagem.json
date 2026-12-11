@@ -1,0 +1,11 @@
+{
+  "id": "22-financas-casal-viagem",
+  "perfil": "Finanças: casal juntando para viagem e controlando o mês",
+  "respostas": {
+    "pedido_id": "TESTE-22", "nichos": ["financas"], "nome": "Bia", "ano": 2027, "aparelho": "android",
+    "estetica": "Dark Pastel", "formato": "em_pe",
+    "texto": "Eu e meu namorado vamos casar em 2028 e queremos juntar 30 mil pra festa e 8 mil pra lua de mel. Recebo salário fixo e às vezes faço freela. Quero ver entradas e saídas de cada mês, separar os gastos fixos dos variáveis e acompanhar quanto já juntamos de cada meta. Também queria um calendário com o dia que vence cada conta."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": ["entradas e saídas", "metas com barra", "calendário de pagamentos"]
+}

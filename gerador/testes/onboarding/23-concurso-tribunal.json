@@ -1,0 +1,11 @@
+{
+  "id": "23-concurso-tribunal",
+  "perfil": "Concurso: tribunal, com matérias e controle de questões",
+  "respostas": {
+    "pedido_id": "TESTE-23", "nichos": ["concurso"], "nome": "Camila", "ano": 2027, "aparelho": "ipad",
+    "estetica": "Zen", "formato": "deitado",
+    "texto": "Estudo pro TJ-SP, escrevente técnico. Minhas matérias: Português, Direito Penal, Processo Penal, Direito Constitucional, Direito Administrativo, Matemática e Informática. Estudo 4 horas por dia de segunda a sábado. Faço muita questão e quero ver meu percentual de acerto por matéria, anotar os erros e fazer 1 simulado por semana. Quero cada matéria com uma cor."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": ["controle de questões por matéria", "simulados", "caderno de erros", "cor por matéria"]
+}

@@ -37,6 +37,20 @@ def _entradas(rec):
     return saida
 
 
+def materias_da_receita(rec):
+    """matérias citadas nas páginas, na ordem em que aparecem: cada uma ganha uma cor fixa no planner e no caderno"""
+    nomes = []
+    for pg in rec.paginas:
+        p = pg.params or {}
+        if pg.bloco in ("edital", "ciclo_estudos"): nomes += [m.get("nome", "") for m in p.get("materias", []) if isinstance(m, dict)]
+        elif pg.bloco in ("cornell", "cronograma_estudos", "controle_questoes"): nomes += [m for m in p.get("materias") or [] if isinstance(m, str)]
+    vistos, saida = set(), []
+    for n in nomes:
+        k = n.strip().lower()
+        if k and k not in vistos: vistos.add(k); saida.append(n.strip()[:24])
+    return saida[:12]
+
+
 def _serie(e, b, params, n_semanas):
     """quantas páginas o item gera e como ele se repete"""
     if e.bloco == "mes": return 12, "mensal"
@@ -63,6 +77,7 @@ def montar(rec):
     entradas = _entradas(rec)
     P.tem_semanas = any(e.bloco == "semana" for _, e, _, _ in entradas)
     nome1 = (rec.nome or "").split(" ")[0]
+    for m in materias_da_receita(rec): P.cor_materia(m)   # cores das matérias fixadas antes de desenhar
 
     # capa e índice
     P.add("capa", lambda c: _desenhar(P, BLOCOS["capa"], Ctx(P=P, t=t, f=f, receita=rec, i=0, n=1, mes=None), c))

@@ -23,16 +23,9 @@ def _receita_ok(receita):
 
 
 def _materias_do_planner(rec):
-    """matérias citadas no planner (edital, ciclo, horário) para virar as abas do caderno"""
-    nomes = []
-    for pg in rec.paginas:
-        p = pg.params or {}
-        if pg.bloco in ("edital", "ciclo_estudos"): nomes += [m.get("nome", "") for m in p.get("materias", []) if isinstance(m, dict)]
-    vistos, saida = set(), []
-    for n in nomes:
-        k = n.strip().lower()
-        if k and k not in vistos: vistos.add(k); saida.append(n.strip()[:24])
-    return saida[:12]
+    """matérias citadas no planner para virar as abas do caderno (mesma ordem e mesmas cores do planner)"""
+    from .planner import materias_da_receita
+    return materias_da_receita(rec)
 
 
 # ===================================================================== caderno
@@ -42,6 +35,8 @@ def gerar_caderno(receita):
     t = tema_da_receita(rec.tema.model_dump(exclude_none=True)); f = formato_de(rec.formato)
     P = Planner(t, f, rec.ano, rec.mes_inicio, rec.semana_comeca, rec.nome or "")
     P.abas = [(m, f"c{k}") for k, m in enumerate(mats)]; P.abas_min = 7
+    for m in _materias_do_planner(rec): P.cor_materia(m)       # mesma ordem de cores do planner
+    P.abas_cores = [P.cor_materia(m) for m in mats]
     n = cfg.paginas_por_materia; nome1 = (rec.nome or "").split(" ")[0]
     for k, m in enumerate(mats): P.secao(m, f"c{k}", f"{n} páginas {cfg.estilo}s", n + 1)
 

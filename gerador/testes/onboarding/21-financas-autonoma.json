@@ -1,0 +1,11 @@
+{
+  "id": "21-financas-autonoma",
+  "perfil": "Finanças: autônoma que quer organizar contas e gastos do dia",
+  "respostas": {
+    "pedido_id": "TESTE-21", "nichos": ["financas"], "nome": "Larissa", "ano": 2027, "aparelho": "ipad",
+    "estetica": "Zen", "formato": "deitado",
+    "texto": "Sou manicure autônoma e meu dinheiro entra picado, cada dia um valor. Quero anotar tudo que gasto no dia (pago muito no pix e no crédito) e ver no fim do mês pra onde foi. Tenho conta de luz, água, internet, aluguel do salão e o MEI todo mês e vivo esquecendo o vencimento. Quero fazer o desafio das 52 semanas começando com 5 reais."
+  },
+  "nao_pode_aparecer": [],
+  "o_que_procurar": ["gastos do dia com forma de pagamento", "contas a pagar com vencimento", "52 semanas com valor", "resumo do mês"]
+}

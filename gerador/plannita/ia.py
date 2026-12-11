@@ -229,6 +229,12 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
   rotina e contagem servem a qualquer planner.
 - Matérias: liste em `materias_citadas` toda matéria ou disciplina que ela citou pelo nome. Cada uma ganha página
   própria: no edital (concurso, vestibular, prova com conteúdo) ou no cornell com params.materias (aulas da faculdade).
+- Finanças: prefira os blocos próprios (entradas_saidas, gastos_dia, contas_pagar, metas_dinheiro, resumo_mes,
+  calendario_pagamentos, orcamento_mes, dividas, desafio_economia) a uma tabela livre; eles já trazem "R$" no
+  cabeçalho, valores à direita e linha de total. Desafio das 52 semanas: desafio_economia com casas 52 e valor_inicial.
+- Concurso: o edital verticalizado, o caderno de erros e a revisão espaçada são o diferencial; use também ciclo_estudos,
+  cronograma_estudos, controle_questoes, plano_dia e simulados quando fizer sentido. Repita as MESMAS matérias (mesmo
+  nome) no edital, no ciclo, no cronograma e no controle de questões: cada matéria ganha uma cor fixa no planner todo.
 - Contagem regressiva: uma para cada prova ou evento com data que ela citou. Com o dia, ponha `data` (AAAA-MM-DD);
   com só o mês, ponha `mes` (1 a 12) e deixe `data` vazia: a página mostra "data: ___/MM" para ela preencher.
 - Use os parâmetros dos blocos para personalizar (listas, colunas, caixas). params_json é o objeto de parâmetros do
@@ -284,8 +290,11 @@ deu para fazer e o que entrou no lugar.
 
 AJUSTE = """## Ajuste de prévia
 Quando vier uma receita atual e um pedido de ajuste: devolva a receita inteira, igual à atual, mudando só o que
-ela pediu. Não reescreva títulos, cores ou páginas que ela não citou. Se o pedido for impossível ou quebrar uma regra,
-mude o que der e explique em observacoes_para_a_cliente."""
+ela pediu. Não reescreva títulos, cores ou páginas que ela não citou.
+- Página nova que ela pediu sempre entra. Se passar do limite de páginas, abra espaço no que ela NÃO pediu (notas,
+  páginas repetidas, páginas que repetem todo mês) e diga numa frase o que diminuiu.
+- Só recuse se for impossível ou quebrar uma regra (personagem, marca, meta de peso...). Aí devolva a receita igual
+  e explique numa frase gentil em observacoes_para_a_cliente, sem culpa nem jargão."""
 
 # respostas dos 3 exemplos do prompt (as receitas vêm de exemplos_v2)
 EXEMPLOS = [
@@ -510,8 +519,18 @@ def _plano_b(r):
     return rec
 
 
-def _avaliar(d, r, base_fixa):
+def _avaliar(d, r, base_fixa, anterior=None):
     rec, problemas = da_ia(d, r, base_fixa)
+    if anterior is not None:  # ajuste: se não couber, o código abre espaço no que ela não pediu
+        try:
+            from .espaco import abrir_espaco
+            cabe, frase = abrir_espaco(rec, anterior)
+            if cabe is not None and frase:
+                obs = (cabe.get("observacoes_para_a_cliente") or "").strip()
+                cabe["observacoes_para_a_cliente"] = (f"{obs} {frase}" if obs else frase)[:400]
+                rec = cabe
+        except Exception as e:  # receita inválida: a checagem abaixo explica o problema para a IA
+            log.debug("abrir espaço: %s", e)
     res = checar(rec)
     pedido = checar_pedido(rec, r.texto, r.nichos, d.get("materias_citadas") or [],
                            [p.get("motivo") for p in d.get("paginas") or []])
@@ -575,7 +594,7 @@ def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cl
                                   ao_texto=antecipado.ver_texto if antecipado and tentativa == 0 else None)
         chamadas.append(ch); _registrar(ch, r.pedido_id)
         if d is None: problemas_todos.append(ch.erro); break
-        rec, problemas, avisos = _avaliar(d, r_checagem, base_fixa)
+        rec, problemas, avisos = _avaliar(d, r_checagem, base_fixa, receita_anterior if ajustando else None)
         if not problemas:
             origem = ("ajuste" if ajustando else "ia") + ("_corrigida" if tentativa else "")
             origem = origem.replace("ajuste_corrigida", "ajuste_corrigido")

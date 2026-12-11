@@ -1,0 +1,30 @@
+{
+ "kit": "bichinhos",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "gatinho",
+   "arquivo": "01-gatinho.png"
+  },
+  {
+   "nome": "cachorrinho",
+   "arquivo": "02-cachorrinho.png"
+  },
+  {
+   "nome": "coelhinho",
+   "arquivo": "03-coelhinho.png"
+  },
+  {
+   "nome": "ursinho",
+   "arquivo": "04-ursinho.png"
+  },
+  {
+   "nome": "patinho",
+   "arquivo": "05-patinho.png"
+  },
+  {
+   "nome": "sapinho",
+   "arquivo": "06-sapinho.png"
+  }
+ ]
+}

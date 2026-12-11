@@ -1,0 +1,30 @@
+{
+ "kit": "pet",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "osso",
+   "arquivo": "01-osso.png"
+  },
+  {
+   "nome": "patinha",
+   "arquivo": "02-patinha.png"
+  },
+  {
+   "nome": "tigela",
+   "arquivo": "03-tigela.png"
+  },
+  {
+   "nome": "bolinha",
+   "arquivo": "04-bolinha.png"
+  },
+  {
+   "nome": "coleira",
+   "arquivo": "05-coleira.png"
+  },
+  {
+   "nome": "casinha de cachorro",
+   "arquivo": "06-casinha-de-cachorro.png"
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "kit": "syllabus",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "lápis",
+   "arquivo": "01-lapis.png"
+  },
+  {
+   "nome": "caderno",
+   "arquivo": "02-caderno.png"
+  },
+  {
+   "nome": "régua",
+   "arquivo": "03-regua.png"
+  },
+  {
+   "nome": "maçã",
+   "arquivo": "04-maca.png"
+  },
+  {
+   "nome": "clipe",
+   "arquivo": "05-clipe.png"
+  },
+  {
+   "nome": "borracha",
+   "arquivo": "06-borracha.png"
+  }
+ ]
+}

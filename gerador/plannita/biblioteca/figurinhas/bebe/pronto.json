@@ -1,0 +1,30 @@
+{
+ "kit": "bebe",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "mamadeira",
+   "arquivo": "01-mamadeira.png"
+  },
+  {
+   "nome": "chupeta",
+   "arquivo": "02-chupeta.png"
+  },
+  {
+   "nome": "body",
+   "arquivo": "03-body.png"
+  },
+  {
+   "nome": "ursinho",
+   "arquivo": "04-ursinho.png"
+  },
+  {
+   "nome": "carrinho",
+   "arquivo": "05-carrinho.png"
+  },
+  {
+   "nome": "blocos",
+   "arquivo": "06-blocos.png"
+  }
+ ]
+}

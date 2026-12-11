@@ -336,11 +336,34 @@ def _folha(rec, t, f, figs):
     c.save(); return buf.getvalue(), pag
 
 
+def _da_biblioteca(rec):
+    """figurinhas ilustradas da biblioteca fixa (rodada final): os kits do planner dela + universal e laços"""
+    from reportlab.lib.utils import ImageReader
+    from .biblioteca import kits_do_planner, figurinhas
+    kits = kits_do_planner(rec)
+    for k in ("universal", "lacos", "estrelas_lua"):
+        if len(kits) < 8 and k not in kits: kits.append(k)
+    figs, arquivos = [], []
+    for kit, _, nome, arq in figurinhas(kits):
+        img = ImageReader(arq); iw, ih = img.getSize(); e = 88 / max(iw, ih)
+        figs.append(_Fig(f"{kit}-{_slug(nome)}", iw * e, ih * e,
+                         lambda c, cx, cy, img=img, w=iw * e, h=ih * e: c.drawImage(img, cx - w / 2, cy - h / 2, w, h, mask="auto")))
+        arquivos.append(arq)
+    return figs, arquivos
+
+
 def gerar_figurinhas(receita):
     inicio = time.time(); rec = _receita_ok(receita)
     t = tema_da_receita(rec.tema.model_dump(exclude_none=True)); f = formato_de(rec.formato)
-    figs = _lista_figurinhas(rec, t)
-    pngs = _pngs(_pdf_soltas(figs), figs)
+    ilustradas, arquivos = _da_biblioteca(rec)
+    # as ilustradas vêm da biblioteca; as desenhadas em código ficam só as de texto (frases, nome, dias, etiquetas, meses)
+    texto = [g for g in _lista_figurinhas(rec, t) if not g.nome.startswith("enfeite") or not ilustradas]
+    figs = ilustradas + texto
+    def _rgba(a):   # a biblioteca guarda em paleta (leve); a cliente recebe RGBA, que todo app aceita
+        from PIL import Image
+        b = io.BytesIO(); Image.open(a).convert("RGBA").save(b, "PNG", optimize=True); return b.getvalue()
+    pngs = [(f"{i + 1:02d}-{g.nome}.png", _rgba(a)) for i, (g, a) in enumerate(zip(ilustradas, arquivos))]
+    pngs += [(f"{len(pngs) + i + 1:02d}-{n.split('-', 1)[1]}", b) for i, (n, b) in enumerate(_pngs(_pdf_soltas(texto), texto))]
     folha, pags = _folha(rec, t, f, figs)
     zbuf = io.BytesIO()
     with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as z:

@@ -210,4 +210,38 @@ def _bloco_titulo(c, titulo, fonte, larg, alto, tmax, tmin):
     return tmin, quebrar(c, titulo, fonte, tmin, larg)[:3]
 
 
-DESENHO = {"aura": capa_aura, "cursiva": capa_cursiva, "visao": capa_visao2}
+def capa_textura(c, t, f, titulo, sub, nome):
+    """estampa da biblioteca fixa (feita por IA uma vez) cobrindo a capa, o título numa etiqueta limpa e o elástico"""
+    import os
+    from reportlab.lib.utils import ImageReader
+    w, h = f.w, f.h; base = _cor_capa(t)
+    arq = os.path.join(os.path.dirname(__file__), "biblioteca", "capas", f"{t.textura}.jpg")
+    if os.path.exists(arq):
+        img = ImageReader(arq); iw, ih = img.getSize(); esc = max(w / iw, h / ih)
+        c.saveState(); p = c.beginPath(); p.rect(0, 0, w, h); c.clipPath(p, stroke=0, fill=0)
+        c.drawImage(img, (w - iw * esc) / 2, (h - ih * esc) / 2, iw * esc, ih * esc); c.restoreState()
+    else:                                                           # sem a imagem: cai num degradê, nunca quebra
+        degrade(c, 0, 0, w, h, misturar(white, base, 0.7), misturar(white, base, 0.9))
+    ex = w - (w * 0.13 if not f.em_pe else w * 0.16)
+    cx = (w * 0.06 + ex - 22) / 2
+    lw = min((ex - 22 - w * 0.06) * 0.86, 520); lh = lw * (0.82 if f.em_pe else 0.62); cy = h * 0.53
+    x0, y0 = cx - lw / 2, cy - lh / 2
+    papel = H("#FFFDF9"); tinta = H("#2E2628"); linha = misturar(base, tinta, 0.35)
+    c.saveState(); c.setFillColor(black); c.setFillAlpha(0.13)                     # sombra macia da etiqueta
+    for k in range(4): c.roundRect(x0 + 3 + k, y0 - 5 - k, lw, lh, 18, stroke=0, fill=1)
+    c.restoreState()
+    c.setFillColor(papel); c.roundRect(x0, y0, lw, lh, 18, stroke=0, fill=1)
+    c.setStrokeColor(linha); c.setLineWidth(0.8); c.roundRect(x0 + 9, y0 + 9, lw - 18, lh - 18, 12, stroke=1, fill=0)
+    if t.ano: espacado(c, cx, y0 + lh - 46, str(t.ano), _fonte_fina(), 20, linha, 6)
+    ff = _fonte_fina(); tam, ls = _bloco_titulo(c, titulo or "Meu planner", ff, lw - 70, lh * 0.42, 46, 24)
+    yt = cy + (len(ls) - 1) * tam * 1.02 / 2 + tam * 0.18
+    for k, l in enumerate(ls): txt(c, cx, yt - k * tam * 1.02, l, ff, tam, tinta, "center")
+    yb = yt - (len(ls) - 1) * tam * 1.02
+    if nome: txt(c, cx, yb - 44, cortar(c, nome.split(" ")[0], _cursiva(), 30, lw - 80), _cursiva(), 30, linha, "center")
+    espacado(c, cx, y0 + 30, "PLANNER DIGITAL", _sans(t), 9.5, tinta, 2.4)
+    elastico(c, ex, 0, h, misturar(base, black, 0.15) if luminancia(base) > 0.25 else misturar(base, white, 0.25))
+    if t.familia == "B" or "laco" in (t.enfeites or []):
+        laco(c, ex + 7, h * 0.16, 22, misturar(base, H("#E8A0B4"), 0.5))
+
+
+DESENHO = {"aura": capa_aura, "cursiva": capa_cursiva, "visao": capa_visao2, "textura": capa_textura}

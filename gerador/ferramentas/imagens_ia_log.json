@@ -355,5 +355,782 @@
    "total_tokens": 1422
   },
   "quando": "2026-12-11 04:23"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "zen",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0558,
+  "segundos": 26.5,
+  "usage": {
+   "input_tokens": 184,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 184
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1556
+  },
+  "quando": "2026-12-11 04:33"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "plannita",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0558,
+  "segundos": 24.3,
+  "usage": {
+   "input_tokens": 182,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 182
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1554
+  },
+  "quando": "2026-12-11 04:34"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "visao",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0558,
+  "segundos": 25.4,
+  "usage": {
+   "input_tokens": 177,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 177
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1549
+  },
+  "quando": "2026-12-11 04:34"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "syllabus",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 26.6,
+  "usage": {
+   "input_tokens": 171,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 171
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1543
+  },
+  "quando": "2026-12-11 04:34"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "dark_pastel",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 27.7,
+  "usage": {
+   "input_tokens": 171,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 171
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1543
+  },
+  "quando": "2026-12-11 04:34"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "universal",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0558,
+  "segundos": 26.2,
+  "usage": {
+   "input_tokens": 176,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 176
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1548
+  },
+  "quando": "2026-12-11 04:34"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "saude",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0558,
+  "segundos": 27.7,
+  "usage": {
+   "input_tokens": 176,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 176
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1548
+  },
+  "quando": "2026-12-11 04:34"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "moda",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0558,
+  "segundos": 27.4,
+  "usage": {
+   "input_tokens": 178,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 178
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1550
+  },
+  "quando": "2026-12-11 04:34"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "concurso",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 28.0,
+  "usage": {
+   "input_tokens": 171,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 171
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1543
+  },
+  "quando": "2026-12-11 04:34"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "faculdade",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 28.0,
+  "usage": {
+   "input_tokens": 168,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 168
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1540
+  },
+  "quando": "2026-12-11 04:35"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "pet",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 25.6,
+  "usage": {
+   "input_tokens": 169,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 169
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1541
+  },
+  "quando": "2026-12-11 04:35"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "casa",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 27.6,
+  "usage": {
+   "input_tokens": 166,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 166
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1538
+  },
+  "quando": "2026-12-11 04:35"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "bebe",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 27.3,
+  "usage": {
+   "input_tokens": 171,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 171
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1543
+  },
+  "quando": "2026-12-11 04:35"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "financas",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0558,
+  "segundos": 27.1,
+  "usage": {
+   "input_tokens": 174,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 174
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1546
+  },
+  "quando": "2026-12-11 04:35"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "leitura",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 27.7,
+  "usage": {
+   "input_tokens": 168,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 168
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1540
+  },
+  "quando": "2026-12-11 04:35"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "academia",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 27.0,
+  "usage": {
+   "input_tokens": 168,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 168
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1540
+  },
+  "quando": "2026-12-11 04:35"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "viagem",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 27.8,
+  "usage": {
+   "input_tokens": 168,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 168
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1540
+  },
+  "quando": "2026-12-11 04:35"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "cozinha",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 25.5,
+  "usage": {
+   "input_tokens": 165,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 165
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1537
+  },
+  "quando": "2026-12-11 04:36"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "cafe",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 26.1,
+  "usage": {
+   "input_tokens": 165,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 165
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1537
+  },
+  "quando": "2026-12-11 04:36"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "flores",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 27.3,
+  "usage": {
+   "input_tokens": 162,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 162
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1534
+  },
+  "quando": "2026-12-11 04:36"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "lacos",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 26.4,
+  "usage": {
+   "input_tokens": 166,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 166
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1538
+  },
+  "quando": "2026-12-11 04:36"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "estrelas_lua",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 25.5,
+  "usage": {
+   "input_tokens": 171,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 171
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1543
+  },
+  "quando": "2026-12-11 04:36"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "bichinhos",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 30.9,
+  "usage": {
+   "input_tokens": 163,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 163
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1535
+  },
+  "quando": "2026-12-11 04:36"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "frutas",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 27.5,
+  "usage": {
+   "input_tokens": 159,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 159
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1531
+  },
+  "quando": "2026-12-11 04:36"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "livros",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0558,
+  "segundos": 29.0,
+  "usage": {
+   "input_tokens": 175,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 175
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1547
+  },
+  "quando": "2026-12-11 04:36"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "praia",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 26.3,
+  "usage": {
+   "input_tokens": 166,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 166
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1538
+  },
+  "quando": "2026-12-11 04:37"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "plantas",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 28.8,
+  "usage": {
+   "input_tokens": 164,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 164
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1536
+  },
+  "quando": "2026-12-11 04:37"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "doces",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0557,
+  "segundos": 28.0,
+  "usage": {
+   "input_tokens": 164,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 164
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1536
+  },
+  "quando": "2026-12-11 04:37"
+ },
+ {
+  "tipo": "capa",
+  "chave": "floral_azul",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0552,
+  "segundos": 34.4,
+  "usage": {
+   "input_tokens": 60,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 60
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1432
+  },
+  "quando": "2026-12-11 04:37"
+ },
+ {
+  "tipo": "capa",
+  "chave": "xadrez_azul",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0552,
+  "segundos": 24.6,
+  "usage": {
+   "input_tokens": 59,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 59
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1431
+  },
+  "quando": "2026-12-11 04:37"
+ },
+ {
+  "tipo": "capa",
+  "chave": "poa",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0552,
+  "segundos": 24.6,
+  "usage": {
+   "input_tokens": 61,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 61
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1433
+  },
+  "quando": "2026-12-11 04:37"
+ },
+ {
+  "tipo": "capa",
+  "chave": "listras_rosa",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0552,
+  "segundos": 24.0,
+  "usage": {
+   "input_tokens": 58,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 58
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1430
+  },
+  "quando": "2026-12-11 04:37"
+ },
+ {
+  "tipo": "capa",
+  "chave": "listras_verde",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0552,
+  "segundos": 24.8,
+  "usage": {
+   "input_tokens": 58,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 58
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1430
+  },
+  "quando": "2026-12-11 04:37"
+ },
+ {
+  "tipo": "capa",
+  "chave": "linho",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0552,
+  "segundos": 23.6,
+  "usage": {
+   "input_tokens": 57,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 57
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1429
+  },
+  "quando": "2026-12-11 04:37"
+ },
+ {
+  "tipo": "capa",
+  "chave": "aquarela_lilas",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0552,
+  "segundos": 29.7,
+  "usage": {
+   "input_tokens": 58,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 58
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1430
+  },
+  "quando": "2026-12-11 04:37"
+ },
+ {
+  "tipo": "capa",
+  "chave": "marmore",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0552,
+  "segundos": 28.5,
+  "usage": {
+   "input_tokens": 56,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 56
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1428
+  },
+  "quando": "2026-12-11 04:37"
+ },
+ {
+  "tipo": "capa",
+  "chave": "ceu",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0552,
+  "segundos": 32.9,
+  "usage": {
+   "input_tokens": 59,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 59
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1431
+  },
+  "quando": "2026-12-11 04:38"
  }
 ]

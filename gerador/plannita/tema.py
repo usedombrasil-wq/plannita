@@ -17,8 +17,11 @@ from .base import caixa, txt, caber, cortar, grade
 SITE = {"Zen": "zen", "Visão": "visao", "Dark Pastel": "dark_pastel", "Syllabus": "syllabus", "Plannita 2027": "plannita_2027",
         "Deixa com a gente": "livre"}
 BASES = ["livre", "zen", "visao", "dark_pastel", "syllabus", "plannita_2027", "plannita", "cachorrinhos"]
-CAPAS_LIVRE = ["aura", "cursiva", "canto", "padrao", "faixa", "selo", "ano", "arcos", "editorial"]   # nomes que a receita aceita (a IA escolhe entre eles)
-CAPAS_QUALQUER = ("aura", "cursiva", "ano", "arcos", "editorial")   # valem em qualquer base
+CAPAS_LIVRE = ["aura", "cursiva", "textura", "canto", "padrao", "faixa", "selo", "ano", "arcos", "editorial"]   # nomes que a receita aceita (a IA escolhe entre eles)
+CAPAS_QUALQUER = ("aura", "cursiva", "textura", "ano", "arcos", "editorial")
+# capas de textura (biblioteca fixa feita por IA uma vez, em plannita/biblioteca/capas/<nome>.jpg)
+TEXTURAS = ["renda_rosa", "floral_rosa", "floral_azul", "xadrez_amarelo", "xadrez_azul", "poa", "listras_rosa", "listras_verde",
+            "aquarela_lilas", "marmore", "linho", "ceu"]   # valem em qualquer base
 CAPAS_A = ("ano", "arcos", "editorial")           # composições da família A: valem em qualquer base
 FAMILIA_BASE = {"zen": "A", "syllabus": "A"}   # as outras estéticas são B (Visão pode ir para A se ela pedir)
 # família A ("Deixa com a gente"): creme, tinta marrom-escuro, serifa; a IA ainda pode trocar as cores
@@ -26,6 +29,7 @@ PADRAO_A = dict(fundo="#FAF7F2", papel="#FFFDF9", tinta="#3B332E", caixa="#F5F1E
                 acentos=["#C9A98C", "#A7B89A", "#D9B8B0", "#B7C4CF", "#E3CFA6", "#BFA6B8"])   # 1 destaque + tons suaves
 DESCRICAO_CAPAS = {"aura": "PADRÃO: cor sólida ou degradê suave, o ano gigante em serifa fina, o nome em cursiva, 'Planner digital' e um elástico lateral",
                    "cursiva": "degradê claro com o ano por extenso em letra cursiva (dois mil e vinte e sete) e um coração; delicada",
+                   "textura": "estampa de fundo (escolha em tema.textura: renda, floral, xadrez, poá, listras, aquarela, mármore, linho, céu) com o título numa etiqueta limpa e um elástico",
                    "canto": "buquê de enfeites num canto, cartão do título ao lado",
                    "padrao": "moldura de enfeites repetidos em volta, título no centro",
                    "faixa": "título escrito numa faixa larga de washi tape, com varal de enfeites",
@@ -34,7 +38,7 @@ DESCRICAO_CAPAS = {"aura": "PADRÃO: cor sólida ou degradê suave, o ano gigant
                    "arcos": "família A: 3 molduras em arco vazias (cole aqui suas fotos) com o título embaixo",
                    "editorial": "família A: faixa larga de cor atravessando a capa com o título grande em serifa"}
 # composições desenhadas: os nomes da receita apontam para elas; sem escolha, o código sorteia (fixo por tema)
-COMPOSICAO = {"aura": "aura", "cursiva": "cursiva", "canto": "buque", "padrao": "moldura", "faixa": "washi", "buque": "buque", "moldura": "moldura",
+COMPOSICAO = {"aura": "aura", "cursiva": "cursiva", "textura": "textura", "canto": "buque", "padrao": "moldura", "faixa": "washi", "buque": "buque", "moldura": "moldura",
               "washi": "washi", "selo": "selo", "ano": "ano", "arcos": "arcos", "editorial": "editorial"}
 COMPOSICOES = ["aura", "cursiva", "visao2", "buque", "moldura", "washi", "selo"]
 
@@ -104,7 +108,7 @@ class Tema:
     def resumo(self):
         return {"base": self.base, "fundo": hexa(self.fundo), "papel": hexa(self.papel), "tinta": hexa(self.tinta), "marca": hexa(self.marca),
                 "acentos": [hexa(a) for a in self.acentos], "fonte_titulo": self.fonte_titulo, "fonte_texto": self.fonte_texto,
-                "enfeites": list(self.enfeites), "capa": self.capa_estilo}
+                "enfeites": list(self.enfeites), "capa": self.capa_estilo, "textura": getattr(self, "textura", None)}
 
 
 def _sat(cor):
@@ -221,6 +225,10 @@ def tema_da_receita(rt=None):
              fonte_titulo=p["fonte_titulo"], fonte_texto=p["fonte_texto"], enfeites=enfeites[:3],
              ornamento=p.get("ornamento", "coracao"), padrao={k: H(v) for k, v in p.get("padrao", {}).items()},
              capa_estilo=capa_estilo, ajustes=ajustes, familia=familia, ornados=0, ano=None)
+    t.textura = rt.get("textura") if rt.get("textura") in TEXTURAS else None
+    if capa_estilo == "textura" and not t.textura:            # sem estampa escolhida: uma fixa por tema
+        import zlib
+        t.textura = TEXTURAS[zlib.crc32("|".join(hexa(a) for a in acentos).encode()) % len(TEXTURAS)]
     if base == "livre" and not t.enfeites: t.enfeites = []
     if familia == "A":
         t.enfeites = t.enfeites[:1]                       # enfeite mínimo: um só motivo, pequeno
@@ -797,7 +805,7 @@ def desenhar_capa(c, t, f, titulo, sub, nome, ano=None):
     for k, v in getattr(t, "capa_cores", {}).items(): setattr(t, k, v)
     limpo = getattr(t, "limpo", False); t.limpo = False
     try:
-        if t.capa_estilo in ("aura", "cursiva"): return DESENHO[t.capa_estilo](c, t, f, titulo, sub, nome)
+        if t.capa_estilo in ("aura", "cursiva", "textura"): return DESENHO[t.capa_estilo](c, t, f, titulo, sub, nome)
         if t.capa_estilo == "visao2": return DESENHO["visao"](c, t, f, titulo, sub, nome)
         if t.capa_estilo in CAPAS_A:
             return {"ano": capa_ano, "arcos": capa_arcos, "editorial": capa_editorial}[t.capa_estilo](c, t, f, titulo, sub, nome)

@@ -1,0 +1,30 @@
+{
+ "kit": "faculdade",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "capelo",
+   "arquivo": "01-capelo.png"
+  },
+  {
+   "nome": "mochila",
+   "arquivo": "02-mochila.png"
+  },
+  {
+   "nome": "notebook",
+   "arquivo": "03-notebook.png"
+  },
+  {
+   "nome": "fichário",
+   "arquivo": "04-fichario.png"
+  },
+  {
+   "nome": "caneca",
+   "arquivo": "05-caneca.png"
+  },
+  {
+   "nome": "calculadora",
+   "arquivo": "06-calculadora.png"
+  }
+ ]
+}

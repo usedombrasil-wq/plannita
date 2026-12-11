@@ -1,0 +1,30 @@
+{
+ "kit": "lacos",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "laço rosa",
+   "arquivo": "01-laco-rosa.png"
+  },
+  {
+   "nome": "laço azul",
+   "arquivo": "02-laco-azul.png"
+  },
+  {
+   "nome": "laço xadrez",
+   "arquivo": "03-laco-xadrez.png"
+  },
+  {
+   "nome": "laço vermelho",
+   "arquivo": "04-laco-vermelho.png"
+  },
+  {
+   "nome": "laço de bolinha",
+   "arquivo": "05-laco-de-bolinha.png"
+  },
+  {
+   "nome": "laço lilás",
+   "arquivo": "06-laco-lilas.png"
+  }
+ ]
+}

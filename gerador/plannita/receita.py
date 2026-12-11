@@ -6,7 +6,7 @@ from typing import Annotated, List, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from . import fontes
-from .tema import BASES, CAPAS_LIVRE
+from .tema import BASES, CAPAS_LIVRE, TEXTURAS
 
 LIMITE_PAGINAS = 220        # páginas no PDF
 LIMITE_TIPOS = 40           # itens na lista `paginas`
@@ -38,6 +38,7 @@ class TemaReceita(_M):
                                               description="as palavras que a cliente pediu de enfeite, como ela escreveu")
     enfeite: Optional[Texto(30)] = None          # formato antigo (um só); vira `enfeites`
     capa: Optional[Literal[tuple(CAPAS_LIVRE)]] = None
+    textura: Optional[Literal[tuple(TEXTURAS)]] = Field(None, description="estampa da capa 'textura' (biblioteca fixa)")
     familia: Optional[Literal["A", "B"]] = Field(None, description="A = clean editorial (creme, serifa, enfeite mínimo); "
                                                  "B = fofa ilustrada (pastel, enfeites, washi)")
 
@@ -87,6 +88,11 @@ class Receita(_M):
     abas_laterais: Literal["meses", "nenhuma"] = "meses"
     observacoes_para_a_cliente: Optional[Texto(400)] = None
     # exemplos preenchidos que a prévia mostra (qualidade 3); não muda o PDF
+    figurinhas_kits: List[Literal["saude", "moda", "concurso", "faculdade", "casa", "pet", "bebe", "financas", "leitura",
+                                  "academia", "viagem", "cozinha"]] = Field(default_factory=list, max_length=4,
+                                  description="kits de figurinha de contexto deduzidos do texto dela")
+    gostos: List[Literal["flores", "cafe", "lacos", "bichinhos", "estrelas_lua", "frutas", "livros", "plantas", "praia", "doces"]] = \
+        Field(default_factory=list, max_length=10, description="o que ela marcou em 'Do que você gosta?' (tela do visual)")
     nichos_exemplo: List[Literal["estudante", "concurso", "mae_casa", "empreendedora", "financas", "bemestar", "leitura"]] = \
         Field(default_factory=list, max_length=2)
     frases: List[Texto(60)] = Field(default_factory=list, max_length=12,

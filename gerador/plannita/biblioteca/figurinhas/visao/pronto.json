@@ -1,0 +1,30 @@
+{
+ "kit": "visao",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "óculos escuros",
+   "arquivo": "01-oculos-escuros.png"
+  },
+  {
+   "nome": "batom",
+   "arquivo": "02-batom.png"
+  },
+  {
+   "nome": "laço preto",
+   "arquivo": "03-laco-preto.png"
+  },
+  {
+   "nome": "taça",
+   "arquivo": "04-taca.png"
+  },
+  {
+   "nome": "perfume",
+   "arquivo": "05-perfume.png"
+  },
+  {
+   "nome": "salto",
+   "arquivo": "06-salto.png"
+  }
+ ]
+}

@@ -235,6 +235,8 @@
     return `<div class="fontes" id="fontes">${FONTES.map((f) => `<button type="button" class="fonte ${f.cls}" data-f="${f.id}" aria-pressed="${(atual || '') === f.id}">
       <span class="amostra">${f.amostra}</span><span class="nome">${f.nome}</span></button>`).join('')}</div>`;
   }
+  const GOSTOS = [['flores', 'Flores'], ['cafe', 'Café'], ['lacos', 'Laços'], ['bichinhos', 'Bichinhos'], ['estrelas_lua', 'Estrelas e lua'],
+    ['frutas', 'Frutas'], ['livros', 'Livros'], ['plantas', 'Plantas'], ['praia', 'Praia'], ['doces', 'Doces']];
   function visual() {
     const dt = doTexto(est.respostas.texto);
     mostrar(`${topo(4, 'conta')}
@@ -251,7 +253,16 @@
         <button type="button" class="pilula" data-v="deitado" aria-pressed="${est.formato === 'deitado'}">Deitado</button>
         <button type="button" class="pilula" data-v="em_pe" aria-pressed="${est.formato === 'em_pe'}">Em pé</button></div></div>
       <div class="campo"><span class="rot">Letra dos títulos</span>${blocoFontes(est.fonte)}</div>
+      <div class="campo"><span class="rot">Do que você gosta? <small>(opcional)</small></span>
+        <div class="chips-gosto" id="gostos">${GOSTOS.map(([v, n]) => `<button type="button" class="chip-gosto" data-g="${v}" aria-pressed="${(est.gostos || []).includes(v)}">${n}</button>`).join('')}</div>
+        <p class="nota" style="text-align:left;margin:6px 0 0">Vira figurinha no seu planner. Pode marcar quantos quiser.</p></div>
       <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button></div>`, 'visual');
+    $('gostos').addEventListener('click', (e) => {
+      const b = e.target.closest('.chip-gosto'); if (!b) return;
+      const g = b.dataset.g; const l = new Set(est.gostos || []);
+      if (l.has(g)) l.delete(g); else l.add(g);
+      est.gostos = [...l]; salvar(); b.setAttribute('aria-pressed', l.has(g));
+    });
     app.querySelectorAll('[data-e]').forEach((b) => b.addEventListener('click', () => {
       est.estetica = b.dataset.e; salvar();
       app.querySelectorAll('[data-e]').forEach((x) => x.setAttribute('aria-pressed', x === b));
@@ -307,7 +318,7 @@
       chaves.guardar(ped.id, ped.chave);
       est.pedido = ped.id; salvar();
       history.replaceState(history.state, '', `/montar?pedido=${ped.id}`);
-      await api(`/api/pedido/${ped.id}/gerar`, { estetica: est.estetica, formato: est.formato, fonte: est.fonte || null }, { chave: ped.chave });
+      await api(`/api/pedido/${ped.id}/gerar`, { estetica: est.estetica, formato: est.formato, fonte: est.fonte || null, gostos: est.gostos || [] }, { chave: ped.chave });
       ir('montando');
     } catch (e) {
       bt.disabled = false;
@@ -345,7 +356,7 @@
         $('erro').textContent = p.erro || 'Não deu para montar agora.';
         $('acoes').innerHTML = '<button class="pl-btn pl-btn--primary" id="denovo" type="button" style="margin-top:20px">Tentar de novo</button>';
         $('denovo').onclick = async () => {
-          try { await api(`/api/pedido/${est.pedido}/gerar`, { estetica: est.estetica, formato: est.formato, fonte: est.fonte || null }, { chave: chave() }); montando(); }
+          try { await api(`/api/pedido/${est.pedido}/gerar`, { estetica: est.estetica, formato: est.formato, fonte: est.fonte || null, gostos: est.gostos || [] }, { chave: chave() }); montando(); }
           catch (e) { $('erro').textContent = e.message; }
         };
         return;
@@ -369,8 +380,9 @@
       <p class="etiqueta-exemplo">Exemplo de uso. Seu planner chega em branco, pronto pra você preencher.</p>
       <div class="exemplos">${pags.map(([n, arq, rot]) => `<figure class="pag-previa">
         <figcaption>${esc(rot)} <span>· exemplo ${esc(NOME_EXEMPLO[n] || '')}</span></figcaption>
-        <a href="/exemplos-preenchidos/${n}/${arq}.png" target="_blank" rel="noopener"><img src="/exemplos-preenchidos/${n}/${arq}.png"
-          alt="${esc(rot)} preenchida, exemplo de uso" loading="lazy"></a></figure>`).join('')}</div>`;
+        <a href="/exemplos-preenchidos/${n}/${arq}.png" target="_blank" rel="noopener"><picture>
+          <source media="(max-width: 640px)" srcset="/exemplos-preenchidos/${n}/${arq}-zoom.png">
+          <img src="/exemplos-preenchidos/${n}/${arq}.png" alt="${esc(rot)} preenchida, exemplo de uso" loading="lazy"></picture></a></figure>`).join('')}</div>`;
   }
 
   let previaVista = false;

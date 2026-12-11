@@ -1,0 +1,30 @@
+{
+ "kit": "doces",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "cupcake",
+   "arquivo": "01-cupcake.png"
+  },
+  {
+   "nome": "macaron",
+   "arquivo": "02-macaron.png"
+  },
+  {
+   "nome": "sorvete",
+   "arquivo": "03-sorvete.png"
+  },
+  {
+   "nome": "rosquinha",
+   "arquivo": "04-rosquinha.png"
+  },
+  {
+   "nome": "pirulito",
+   "arquivo": "05-pirulito.png"
+  },
+  {
+   "nome": "bolo",
+   "arquivo": "06-bolo.png"
+  }
+ ]
+}

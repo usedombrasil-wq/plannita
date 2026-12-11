@@ -1,0 +1,30 @@
+{
+ "kit": "viagem",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "mala",
+   "arquivo": "01-mala.png"
+  },
+  {
+   "nome": "avião",
+   "arquivo": "02-aviao.png"
+  },
+  {
+   "nome": "passaporte",
+   "arquivo": "03-passaporte.png"
+  },
+  {
+   "nome": "mapa",
+   "arquivo": "04-mapa.png"
+  },
+  {
+   "nome": "câmera",
+   "arquivo": "05-camera.png"
+  },
+  {
+   "nome": "chapéu",
+   "arquivo": "06-chapeu.png"
+  }
+ ]
+}

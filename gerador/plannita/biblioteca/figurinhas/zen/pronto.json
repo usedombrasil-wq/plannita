@@ -1,0 +1,30 @@
+{
+ "kit": "zen",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "folha",
+   "arquivo": "01-folha.png"
+  },
+  {
+   "nome": "chá",
+   "arquivo": "02-cha.png"
+  },
+  {
+   "nome": "vela",
+   "arquivo": "03-vela.png"
+  },
+  {
+   "nome": "pedras",
+   "arquivo": "04-pedras.png"
+  },
+  {
+   "nome": "eucalipto",
+   "arquivo": "05-eucalipto.png"
+  },
+  {
+   "nome": "lótus",
+   "arquivo": "06-lotus.png"
+  }
+ ]
+}

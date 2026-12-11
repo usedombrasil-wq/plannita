@@ -1,0 +1,30 @@
+{
+ "kit": "financas",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "cofrinho",
+   "arquivo": "01-cofrinho.png"
+  },
+  {
+   "nome": "moedas",
+   "arquivo": "02-moedas.png"
+  },
+  {
+   "nome": "carteira",
+   "arquivo": "03-carteira.png"
+  },
+  {
+   "nome": "plantinha",
+   "arquivo": "04-plantinha.png"
+  },
+  {
+   "nome": "gráfico",
+   "arquivo": "05-grafico.png"
+  },
+  {
+   "nome": "pote",
+   "arquivo": "06-pote.png"
+  }
+ ]
+}

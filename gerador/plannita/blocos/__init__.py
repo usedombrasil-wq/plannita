@@ -48,7 +48,7 @@ class Ctx:
     def __init__(self, **k): self.__dict__.update(k)
 
 
-INTERNOS = {"divisoria", "materia_pag", "negocio_pag", "sessao_livre"}   # o planner põe sozinho; a IA não escolhe
+INTERNOS = {"divisoria", "materia_pag", "negocio_pag", "sessao_livre", "figurinhas_kit"}   # o planner põe sozinho; a IA não escolhe
 
 
 def catalogo():

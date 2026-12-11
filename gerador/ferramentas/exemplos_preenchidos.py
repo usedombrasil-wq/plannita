@@ -42,7 +42,7 @@ NICHOS = {
                   "Comprar jaleco", "Ler artigo", "Separar marca-textos", "Agendar monitoria"],
         "nicho": ["Ossos do crânio", "frontal, parietal, temporal", "occipital, esfenoide", "etmoide", "Suturas: coronal,",
                   "sagital, lambdoide", "Fontanelas no bebê", "Revisar no atlas p. 32", "Pergunta pra monitoria"],
-        "pilulas": ["PROVA", "ENTREGA"], "frase": "um dia de cada vez",
+        "pilulas": ["PROVA", "ENTREGA", "AULA"], "frase": "um dia de cada vez",
     },
     "concurso": {
         "tema": {"base": "livre", "familia": "A", "acentos": ["#A9CFE8"], "marca": "#2F5D8A", "enfeites": ["livro"]},
@@ -54,7 +54,7 @@ NICHOS = {
         "lista": ["Baixar edital novo", "Resolver 30 questões", "Revisar erros", "Resumo de regência", "Pagar inscrição",
                   "Mapa mental de direitos", "Assistir aula 12", "Organizar ciclo"],
         "nicho": ["30 questões de crase", "Resumo de regência", "Revisar art. 5º", "Lógica: 20 questões", "Simulado sábado",
-                  "Foi bem, errei pouco", "Faltou tempo pra info", "Próxima: mais lógica"], "pilulas": ["SIMULADO", "REVISÃO"], "frase": "constância vence",
+                  "Foi bem, errei pouco", "Faltou tempo pra info", "Próxima: mais lógica"], "pilulas": ["SIMULADO", "REVISÃO", "PROVA"], "frase": "constância vence",
     },
     "mae_casa": {
         "tema": {"base": "livre", "familia": "B", "acentos": ["#A7C4A0"], "marca": "#5E7F57", "enfeites": ["coracao"]},
@@ -65,7 +65,7 @@ NICHOS = {
                   "Separar roupas de doação", "Pagar escola", "Presente da Lia"],
         "nicho": ["Pipoca", "vira-lata caramelo", "3 anos", "ração 2x ao dia", "ama bolinha", "veterinária: Dra. Lu",
                   "banho a cada 15 dias", "vacina em março"],
-        "pilulas": ["ESCOLA", "PET"], "frase": "casa leve, coração leve",
+        "pilulas": ["ESCOLA", "PET", "MÉDICO"], "frase": "casa leve, coração leve",
     },
     "empreendedora": {
         "tema": {"base": "livre", "familia": "B", "acentos": ["#E8B4A0"], "marca": "#B5654A", "enfeites": ["laco"]},
@@ -77,7 +77,9 @@ NICHOS = {
                   "Trocar tamanho da Bia", "Atualizar planilha", "Ideias de reels"],
         "nicho": ["#1023 · Carla", "vestido floral M", "#1024 · Ju", "calça wide 38", "#1025 · Mari", "cropped P",
                   "#1026 · Bia", "troca: M -> G"],
-        "pilulas": ["ENVIO", "LIVE"], "frase": "feito é melhor que perfeito",
+        "pilulas": ["ENVIO", "LIVE", "REUNIÃO"], "frase": "feito é melhor que perfeito",
+        "tabela": [["12/03", "Carla", "vestido floral M", "89", "ok", "ok"], ["12/03", "Ju", "calça wide 38", "120", "ok", ""],
+                   ["13/03", "Mari", "cropped P", "59", "", ""]],
     },
     "financas": {
         "tema": {"base": "livre", "familia": "A", "acentos": ["#9ED9C7"], "marca": "#2E7D6B", "enfeites": ["estrela"]},
@@ -87,7 +89,7 @@ NICHOS = {
         "lista": ["Cancelar assinatura", "Negociar internet", "Separar reserva", "Anotar gastos do fim de semana",
                   "Pagar boleto da facul", "Vender o que não uso", "Juntar pra viagem"],
         "nicho": ["Salário", "Freela", "Aluguel", "Mercado", "Transporte", "Lazer", "Guardei"],
-        "pilulas": ["PAGO", "GUARDEI"], "frase": "cada real conta",
+        "pilulas": ["PAGO", "GUARDEI", "VENCE"], "frase": "cada real conta",
     },
     "bemestar": {
         "tema": {"base": "livre", "familia": "B", "acentos": ["#F4A6B8"], "marca": "#C2185B", "enfeites": ["flor"]},
@@ -98,7 +100,7 @@ NICHOS = {
                   "Ler 20 páginas", "Caminhar no parque"],
         "nicho": ["Voltei a caminhar", "e dormi melhor", "Me cobrei demais", "no trabalho", "Lição: pedir ajuda",
                   "e respeitar meu tempo", "leve", "Mais pausas"],
-        "pilulas": ["EU", "PAUSA"], "frase": "devagar também é caminho",
+        "pilulas": ["EU", "PAUSA", "TERAPIA"], "frase": "devagar também é caminho",
     },
     "leitura": {
         "tema": {"base": "livre", "familia": "A", "acentos": ["#D9B8B0"], "marca": "#7A3E48", "enfeites": ["livro"]},
@@ -109,7 +111,7 @@ NICHOS = {
                   "Comprar marcador", "Escrever resenha"],
         "nicho": ["A casa do lago", "R. Moreira", "romance", "312", "02/03", "19/03", "Final emocionante,",
                   "chorei no cap. 18", "Personagem favorita:", "a avó Lúcia"],
-        "pilulas": ["LIDO", "CLUBE"], "frase": "mais um capítulo",
+        "pilulas": ["LIDO", "CLUBE", "META"], "frase": "mais um capítulo",
     },
 }
 
@@ -132,6 +134,8 @@ def desenhar_e_mapear(rec):
     def line(self, x1, y1, x2, y2):
         if abs(y1 - y2) < 0.01 and abs(x2 - x1) >= 40 and getattr(self, "_lineWidth", 1) < 0.6:   # só pauta fina
             mapa.setdefault(self.getPageNumber() - 1, {"linhas": [], "bolas": []})["linhas"].append((min(x1, x2), max(x1, x2), y1))
+        if abs(x1 - x2) < 0.01 and abs(y2 - y1) >= 40 and getattr(self, "_lineWidth", 1) < 0.6:   # colunas de tabela
+            mapa.setdefault(self.getPageNumber() - 1, {"linhas": [], "bolas": []}).setdefault("verticais", []).append((x1, min(y1, y2), max(y1, y2)))
         return orig_line(self, x1, y1, x2, y2)
 
     def circle(self, x, y, r, stroke=1, fill=0):
@@ -149,47 +153,125 @@ def _fonte(tam, negrito=False):
     return ImageFont.truetype(os.path.join(RAIZ, "fontes", "Caveat-Bold.ttf" if negrito else "Caveat-Regular.ttf"), int(tam))
 
 
-def preencher(png, mapa, f, textos, rnd, figurinhas=(), fotos=(), pilulas=(), cor_pilula=(240, 200, 210), faixa=(0.3, 0.55)):
+def blocos_da_pagina(mapa, f):
+    """linhas de escrever -> blocos (colunas de linhas com o mesmo espaçamento; um salto maior abre outro bloco).
+    Linhas muito espaçadas (divisórias entre dias) não são de escrever e ficam de fora."""
+    cols = {}
+    for x1, x2, y in mapa.get("linhas", []):
+        if y < f.h - 96: cols.setdefault((round(x1), round(x2)), []).append(y)
+    blocos = []
+    for (x1, x2), ys in cols.items():
+        ys = sorted(set(round(y, 1) for y in ys), reverse=True)
+        if len(ys) < 2:
+            continue
+        passo = min(ys[i] - ys[i + 1] for i in range(len(ys) - 1))
+        if passo > 60: continue
+        atual = [ys[0]]
+        for a, b in zip(ys, ys[1:]):
+            if a - b > passo * 1.4: blocos.append({"x1": x1, "x2": x2, "ys": atual, "passo": passo}); atual = []
+            atual.append(b)
+        blocos.append({"x1": x1, "x2": x2, "ys": atual, "passo": passo})
+    for b in blocos: b["topo"], b["base"] = b["ys"][0] + b["passo"] * 0.8, b["ys"][-1]
+    return sorted(blocos, key=lambda b: (round(b["x1"] / 150), -b["topo"]))
+
+
+def quantos(nome, b, rnd):
+    """quantos itens escrever no bloco: pouco texto, como num planner de verdade"""
+    n = len(b["ys"])
+    if nome == "semana": return min(n, rnd.choice([1, 2, 2]) if n <= 8 else 4)
+    if nome == "todo": return min(n, rnd.choice([2, 3, 4]))
+    if nome == "rotina": return min(n, rnd.choice([0, 1, 1, 2]) if n <= 6 else 3)
+    return min(n, rnd.choice([3, 4, 5]) if n > 8 else 2)
+
+
+def _sobrepoe(a, b, folga=6):
+    return not (a[2] + folga < b[0] or b[2] + folga < a[0] or a[3] + folga < b[1] or b[3] + folga < a[1])
+
+
+def _linhas_tabela(mapa, f):
+    """tabela de linhas altas (pedidos, orçamento): linhas que cruzam a página e as colunas"""
+    largas = [(x1, x2, y) for x1, x2, y in mapa.get("linhas", []) if x2 - x1 > f.largura * 0.7]
+    if len(largas) < 3: return None
+    hs = sorted({round(y, 1) for _, _, y in largas}, reverse=True)
+    xa, xb = min(l[0] for l in largas), max(l[1] for l in largas)
+    vs = sorted({round(x, 1) for x, _, _ in mapa.get("verticais", []) if xa + 5 < x < xb - 5})
+    return hs, [xa] + vs + [xb]
+
+
+def preencher(png, mapa, f, nome, textos, rnd, figurinhas=(), fotos=(), pilulas=(), cores_pilula=((240, 200, 210),), tabela=None):
     im = Image.open(io.BytesIO(png)).convert("RGBA"); k = im.width / f.w
     camada = Image.new("RGBA", im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(camada)
     px = lambda x, y: (x * k, (f.h - y) * k)
-    linhas = [l for l in mapa.get("linhas", []) if l[2] < f.h - 96]       # abaixo do título
-    # junta as linhas em colunas (mesmo começo), de cima para baixo
-    cols = {}
-    for x1, x2, y in linhas: cols.setdefault((round(x1 / 6), round(x2 / 6)), []).append((x1, x2, y))
-    ordem = sorted(cols.values(), key=lambda v: (round(v[0][0] / 120), -max(l[2] for l in v)))
-    fila = list(textos); escritos = []
-    fonte = _fonte(15 * k)
-    for col in ordem:
-        col.sort(key=lambda l: -l[2])
-        alvo_ = rnd.uniform(*faixa); seguindo = rnd.random() < 0.7    # escreve em blocos de 2 a 4 linhas, pela página toda
-        for j, (x1, x2, y) in enumerate(col):
+    blocos = blocos_da_pagina(mapa, f)
+    grade = _linhas_tabela(mapa, f) if tabela else None
+    if grade:   # metades da tabela viram lugar de figurinha (sem escrita: ys vazio)
+        hs, bordas = grade; meio = (hs[0] + hs[-1]) / 2
+        blocos += [{"x1": bordas[0], "x2": bordas[-1], "ys": [], "passo": 0, "topo": hs[0], "base": meio},
+                   {"x1": bordas[0], "x2": bordas[-1], "ys": [], "passo": 0, "topo": meio, "base": hs[-1]}]
+    # lugares ocupados (em pt, retângulos x0, y0, x1, y1 com y para cima): fotos primeiro
+    ocupado = [(fx - 4, fy - fw * 1.25, fx + fw + 24, fy + 8) for _, (fx, fy, fw, _) in fotos]
+    # figurinhas grandes AO LADO do conteúdo: no fim de blocos largos, reservando a direita do bloco
+    tam = 138 if nome != "rotina" else 112
+    reserva = {}
+    cand = [b for b in blocos if b["x2"] - b["x1"] >= tam + 120 and b["topo"] - b["base"] >= tam * 0.55]
+    rnd.shuffle(cand)
+    for b in sorted(cand, key=lambda b: -(b["topo"] - b["base"])):
+        if len(reserva) >= len(figurinhas): break
+        cy = (b["topo"] + b["base"]) / 2
+        r = (b["x2"] - tam - 2, cy - tam / 2, b["x2"] - 2, cy + tam / 2)
+        if r[3] > f.h - 100 or r[1] < 20 or any(_sobrepoe(r, o, 20) for o in ocupado): continue
+        reserva[id(b)] = r; ocupado.append(r)
+    fila = list(textos); rnd.shuffle(fila); escritos = []
+    fonte = _fonte(18.5 * k, True); fp = _fonte(12 * k, True)
+    for b in blocos:
+        n = quantos(nome, b, rnd)
+        limite = (reserva[id(b)][0] - 8) if id(b) in reserva else b["x2"] - 6
+        for o in ocupado[:len(fotos)]:                                   # não escreve por baixo da foto
+            if o[0] > b["x1"] and _sobrepoe(o, (b["x1"], b["base"], b["x2"], b["topo"])): limite = min(limite, o[0] - 6)
+        for y in b["ys"][:n]:
             if not fila: fila = list(textos); rnd.shuffle(fila)
-            seguindo = rnd.random() < (0.62 if seguindo else alvo_ * 0.55)
-            if not seguindo: continue
-            s = fila.pop(0); larg = (x2 - x1 - 8) * k
+            usados = {e[5] for e in escritos}
+            s = next((t for t in fila if t not in usados), fila[0]); fila.remove(s)
+            x0, yb = px(b["x1"] + 5 + rnd.uniform(0, 3), y + 2.5)
+            if pilulas and rnd.random() < (0.32 if nome in ("semana", "todo", "rotina") else 0.15) and limite - b["x1"] > 150:
+                p = rnd.choice(pilulas); wp = fp.getlength(p) + 14 * k
+                d.rounded_rectangle((x0, yb - 15.5 * k, x0 + wp, yb - 1 * k), radius=7.5 * k, fill=cores_pilula[pilulas.index(p) % len(cores_pilula)] + (255,))
+                d.text((x0 + 7 * k, yb - 15.8 * k), p, font=fp, fill=(55, 38, 48, 255)); x0 += wp + 6 * k
+            larg = limite * k - x0
             while fonte.getlength(s) > larg and len(s) > 3: s = s[:-1]
             tinta = TINTA[0] if rnd.random() < 0.8 else TINTA[1]
-            x0, yb = px(x1 + 5 + rnd.uniform(0, 4), y + 2.5)
-            if pilulas and rnd.random() < 0.07 and (x2 - x1) > 160:
-                p = rnd.choice(pilulas); fp = _fonte(11 * k, True); wp = fp.getlength(p) + 14 * k
-                d.rounded_rectangle((x0, yb - 15 * k, x0 + wp, yb - 1 * k), radius=7 * k, fill=cor_pilula + (255,))
-                d.text((x0 + 7 * k, yb - 15.5 * k), p, font=fp, fill=(60, 40, 50, 255)); x0 += wp + 6 * k
-            d.text((x0, yb - 19 * k), s, font=fonte, fill=tinta + (255,))
-            escritos.append((x0, yb, fonte.getlength(s), x1, y))
-    # marca-texto em 2 escritos
+            d.text((x0, yb - 22 * k), s, font=fonte, fill=tinta + (255,))
+            escritos.append((x0, yb, fonte.getlength(s), b["x1"], y, s))
+    if grade:   # tabela: célula por célula nas primeiras linhas; "ok" vira check na caixinha
+        hs, bordas = grade
+        pares = list(zip(hs, hs[1:])); alt = sorted(a_ - b_ for a_, b_ in pares)[len(pares) // 2]
+        pares = [(a_, b_) for a_, b_ in pares if abs((a_ - b_) - alt) < alt * 0.2]      # só linhas de altura normal
+        pares = [(hs[0] + alt, hs[0])] + pares        # a 1ª linha fica sob o traço grosso do cabeçalho (fora do mapa)
+        for linha, (ya, yb_) in zip(tabela, pares):
+            cy = (ya + yb_) / 2
+            for (c0, c1), val in zip(zip(bordas, bordas[1:]), linha):
+                if not val: continue
+                if val == "ok":
+                    cx, cyy = px((c0 + c1) / 2, cy)
+                    d.line([(cx - 5 * k, cyy), (cx - 1 * k, cyy + 5 * k), (cx + 8 * k, cyy - 8 * k)], fill=TINTA[0] + (255,), width=int(2.4 * k))
+                    continue
+                x0, yb = px(c0 + 6, cy - 7)
+                while fonte.getlength(val) > (c1 - c0 - 10) * k and len(val) > 3: val = val[:-1]
+                d.text((x0, yb - 22 * k), val, font=fonte, fill=TINTA[0] + (255,))
+                escritos.append((x0, yb, fonte.getlength(val), c0, cy, val))
+    # marca-texto em 2 ou 3 itens
     marca = Image.new("RGBA", im.size, (0, 0, 0, 0)); dm = ImageDraw.Draw(marca)
-    for x0, yb, w, *_ in rnd.sample(escritos, min(2, len(escritos))):
-        dm.rounded_rectangle((x0 - 3 * k, yb - 13 * k, x0 + w + 3 * k, yb - 1 * k), radius=3 * k, fill=MARCA_TEXTO)
+    for x0, yb, w, *_ in rnd.sample(escritos, min(rnd.choice([2, 3]), len(escritos))):
+        dm.rounded_rectangle((x0 - 3 * k, yb - 14 * k, x0 + w + 3 * k, yb - 1 * k), radius=3 * k, fill=MARCA_TEXTO)
     im = Image.alpha_composite(im, marca)
     # checks nas bolinhas de tarefa ao lado de linhas escritas
-    feitos = {(round(x1), round(y)) for *_, x1, y in escritos}
+    feitos = [(e[3], e[4]) for e in escritos]
     for x, y, r in mapa.get("bolas", []):
-        if any(abs(x + 10 - fx) < 6 and abs(y - 5 - fy) < 3 for fx, fy in feitos) and rnd.random() < 0.6:
+        if any(abs(x + 10 - fx) < 8 and abs(y - 5 - fy) < 4 for fx, fy in feitos) and rnd.random() < 0.55:
             cx, cy = px(x, y)
-            d.line([(cx - 4 * k, cy), (cx - 1 * k, cy + 4 * k), (cx + 6 * k, cy - 6 * k)], fill=TINTA[0] + (255,), width=int(2 * k))
+            d.line([(cx - 4 * k, cy), (cx - 1 * k, cy + 4 * k), (cx + 6 * k, cy - 6 * k)], fill=TINTA[0] + (255,), width=int(2.2 * k))
     im = Image.alpha_composite(im, camada)
-    # fotos coladas (com fita) e figurinhas
+    # fotos coladas (polaroide com fita)
     for (foto, (fx, fy, fw, ang)) in fotos:
         ft = Image.open(foto).convert("RGB"); ft.thumbnail((int(fw * k), int(fw * k)))
         pol = Image.new("RGBA", (ft.width + int(16 * k), ft.height + int(40 * k)), (255, 255, 255, 255))
@@ -199,14 +281,49 @@ def preencher(png, mapa, f, textos, rnd, figurinhas=(), fotos=(), pilulas=(), co
         pol = pol.rotate(ang, expand=True, resample=Image.BICUBIC)
         sombra = Image.new("RGBA", pol.size, (0, 0, 0, 60)); sombra.putalpha(pol.getchannel("A").point(lambda v: 50 if v else 0))
         x0, y0 = px(fx, fy); im.alpha_composite(sombra, (int(x0 + 4), int(y0 + 6))); im.alpha_composite(pol, (int(x0), int(y0)))
-    for (fig, (gx, gy, gw, ang)) in figurinhas:
-        g = Image.open(io.BytesIO(fig)).convert("RGBA"); g.thumbnail((int(gw * k), int(gw * k)))
-        g = g.rotate(ang, expand=True, resample=Image.BICUBIC); x0, y0 = px(gx, gy)
-        im.alpha_composite(g, (int(x0), int(y0)))
+    # figurinhas grandes nos lugares reservados, com sombrinha
+    for fig, r in zip(figurinhas, reserva.values()):
+        g = Image.open(io.BytesIO(fig)).convert("RGBA"); lado = int((r[2] - r[0]) * k)
+        g.thumbnail((lado, lado), Image.LANCZOS); g = g.rotate(rnd.uniform(-9, 9), expand=True, resample=Image.BICUBIC)
+        cx, cy = px((r[0] + r[2]) / 2, (r[1] + r[3]) / 2); x0, y0 = int(cx - g.width / 2), int(cy - g.height / 2)
+        sombra = Image.new("RGBA", g.size, (0, 0, 0, 0)); sombra.putalpha(g.getchannel("A").point(lambda v: 40 if v > 40 else 0))
+        im.alpha_composite(sombra, (x0 + 3, y0 + 5)); im.alpha_composite(g, (x0, y0))
     b = io.BytesIO(); im.convert("RGB").save(b, "PNG", optimize=True); return b.getvalue()
 
 
+def zoom(png, f, nome):
+    """recorte de meia página (a parte de cima, onde está o mais bonito) pra prévia no celular"""
+    im = Image.open(io.BytesIO(png)).convert("RGB"); k = im.width / f.w
+    topo = 20 * k; alt = im.height * 0.52
+    c = im.crop((0, int(topo), im.width, int(topo + alt)))
+    c.thumbnail((1100, 1100), Image.LANCZOS)
+    m = Image.new("L", c.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, c.width - 1, c.height - 1), radius=28, fill=255)
+    o = Image.new("RGBA", c.size, (0, 0, 0, 0)); o.paste(c, (0, 0), m)
+    b = io.BytesIO(); o.save(b, "PNG", optimize=True); return b.getvalue()
+
+
 # ----------------------------------------------------------------------------- um nicho
+KITS_DO_NICHO = {"estudante": ["faculdade", "syllabus", "plannita"], "concurso": ["concurso", "universal"],
+                 "mae_casa": ["casa", "pet", "bebe"], "empreendedora": ["moda", "plannita"], "financas": ["financas", "universal"],
+                 "bemestar": ["zen", "flores"], "leitura": ["leitura", "livros"]}
+
+
+def figurinhas_do_nicho(nicho, rec_ok):
+    """figurinhas da biblioteca feita por IA (plannita/biblioteca); se ainda não houver, as do teste da rodada 3 e,
+    por último, as desenhadas em código"""
+    from plannita.extras import contorno_branco
+    arqs = []
+    for kit in KITS_DO_NICHO[nicho]:
+        arqs += sorted(glob.glob(os.path.join(RAIZ, "plannita", "biblioteca", "figurinhas", kit, "[0-9]*.png")))
+    if not arqs: arqs = sorted(glob.glob(os.path.join(RAIZ, "ferramentas", "exemplos_figurinhas", f"{nicho}-[0-9]*.png")))
+    random.Random(nicho).shuffle(arqs)
+    saida = []
+    for a in arqs[:12]:
+        b = io.BytesIO(); Image.open(a).convert("RGBA").save(b, "PNG"); saida.append(b.getvalue())
+    if len(saida) < 3:
+        t = tema_da_receita(rec_ok.tema.model_dump()); figs = _lista_figurinhas(rec_ok, t)[:6]
+        saida += [b for _, b in _pngs(_pdf_soltas(figs), figs, escala=3)]
+    return saida
 def fazer(nicho, saida=SAIDA, semente=7):
     n = NICHOS[nicho]; rec = receita_de(nicho)
     rec_ok = Receita.model_validate(rec); P = montar(rec_ok); f = formato_de("em_pe")
@@ -214,29 +331,24 @@ def fazer(nicho, saida=SAIDA, semente=7):
     alvo = {"semana": secs["Semana"] + 1, "todo": secs["To-do"], "rotina": secs["Rotina"],
             "nicho": next(i for r, i in secs.items() if n["chave_nicho"] in r)}
     pdf, mapa = desenhar_e_mapear(rec)
-    t = tema_da_receita(rec["tema"]); figs = [g for g in _lista_figurinhas(rec_ok, t)][:12]
-    pngs_fig = [b for _, b in _pngs(_pdf_soltas(figs), figs, escala=3)]
-    # figurinhas feitas por IA para o nicho (ferramentas/imagens_ia.py) entram primeiro, com o mesmo contorno branco
-    from plannita.extras import contorno_branco
-    ia = []
-    for arq in sorted(glob.glob(os.path.join(RAIZ, "ferramentas", "exemplos_figurinhas", f"{nicho}-[0-9]*.png"))):
-        b = io.BytesIO(); contorno_branco(Image.open(arq), 1, 6).save(b, "PNG"); ia.append(b.getvalue())
-    if ia: pngs_fig = [x for par in zip(ia, pngs_fig) for x in par] + ia[len(pngs_fig):]
+    pngs_fig = figurinhas_do_nicho(nicho, rec_ok)
     fotos = sorted(glob.glob(os.path.join(FOTOS, f"{nicho}-*.jpg")))
     os.makedirs(os.path.join(saida, nicho), exist_ok=True)
-    textos = {"semana": n["semana"] + n["lista"], "todo": n["lista"], "rotina": n["semana"], "nicho": n["nicho"] or n["lista"]}
-    cor_p = tuple(int(n["tema"]["acentos"][0][i:i + 2], 16) for i in (1, 3, 5))
+    textos = {"semana": n["semana"] + n["lista"], "todo": n["lista"] + n["semana"], "rotina": n["semana"], "nicho": n["nicho"] or n["lista"]}
+    acento = tuple(int(n["tema"]["acentos"][0][i:i + 2], 16) for i in (1, 3, 5))
+    cores = [acento, (255, 214, 165), (186, 222, 205)]                  # acento do tema + pêssego + menta
     for j, (nome, pag) in enumerate(alvo.items()):
         rnd = random.Random(semente + j)
         png = png_paginas(pdf, [pag], ESCALA)[0]
-        figs_pag = [(pngs_fig[(j * 2 + q) % len(pngs_fig)], pos) for q, pos in enumerate(
-            [(f.w - 160, f.h - 70, 70, -8), (f.w - 150, 130, 80, 10)])] if pngs_fig else []
+        qtd = 3 if nome in ("semana", "todo") else 2
+        figs_pag = [pngs_fig[(j * 3 + q) % len(pngs_fig)] for q in range(qtd)] if pngs_fig else []
         fts = []
         if fotos and nome in ("semana", "nicho"):
-            fts = [(fotos[(j // 3) % len(fotos)], (f.w - 330, 330 if nome == "semana" else 420, 190, -5))]
-        cheio = preencher(png, mapa.get(pag, {}), f, textos[nome] if textos[nome] else n["lista"], rnd, figs_pag, fts,
-                          n["pilulas"], cor_p, (0.15, 0.35) if nome == "rotina" else (0.3, 0.55))
+            fts = [(fotos[0], (f.w - 300, 330 if nome == "semana" else 420, 170, -5))]
+        cheio = preencher(png, mapa.get(pag, {}), f, nome, textos[nome], rnd, figs_pag, fts, n["pilulas"], cores,
+                          tabela=n.get("tabela") if nome == "nicho" else None)
         with open(os.path.join(saida, nicho, f"{nome}.png"), "wb") as arq: arq.write(ipad(cheio, largura=1100))
+        with open(os.path.join(saida, nicho, f"{nome}-zoom.png"), "wb") as arq: arq.write(zoom(cheio, f, nome))
     return [os.path.join(saida, nicho, f"{x}.png") for x in alvo]
 
 

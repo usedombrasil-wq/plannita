@@ -1,0 +1,30 @@
+{
+ "kit": "concurso",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "checklist",
+   "arquivo": "01-checklist.png"
+  },
+  {
+   "nome": "cronômetro",
+   "arquivo": "02-cronometro.png"
+  },
+  {
+   "nome": "livros",
+   "arquivo": "03-livros.png"
+  },
+  {
+   "nome": "troféu",
+   "arquivo": "04-trofeu.png"
+  },
+  {
+   "nome": "marca-texto",
+   "arquivo": "05-marca-texto.png"
+  },
+  {
+   "nome": "ideia",
+   "arquivo": "06-ideia.png"
+  }
+ ]
+}

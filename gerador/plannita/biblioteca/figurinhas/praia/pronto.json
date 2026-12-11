@@ -1,0 +1,30 @@
+{
+ "kit": "praia",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "concha",
+   "arquivo": "01-concha.png"
+  },
+  {
+   "nome": "prancha",
+   "arquivo": "02-prancha.png"
+  },
+  {
+   "nome": "coqueiro",
+   "arquivo": "03-coqueiro.png"
+  },
+  {
+   "nome": "sol",
+   "arquivo": "04-sol.png"
+  },
+  {
+   "nome": "onda",
+   "arquivo": "05-onda.png"
+  },
+  {
+   "nome": "guarda-sol",
+   "arquivo": "06-guarda-sol.png"
+  }
+ ]
+}

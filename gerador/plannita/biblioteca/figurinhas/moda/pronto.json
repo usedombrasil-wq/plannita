@@ -1,0 +1,30 @@
+{
+ "kit": "moda",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "vestido",
+   "arquivo": "01-vestido.png"
+  },
+  {
+   "nome": "sacola",
+   "arquivo": "02-sacola.png"
+  },
+  {
+   "nome": "caixa de envio",
+   "arquivo": "03-caixa-de-envio.png"
+  },
+  {
+   "nome": "fita métrica",
+   "arquivo": "04-fita-metrica.png"
+  },
+  {
+   "nome": "arara",
+   "arquivo": "05-arara.png"
+  },
+  {
+   "nome": "etiqueta",
+   "arquivo": "06-etiqueta.png"
+  }
+ ]
+}

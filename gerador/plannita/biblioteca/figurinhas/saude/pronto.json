@@ -1,0 +1,30 @@
+{
+ "kit": "saude",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "microscópio",
+   "arquivo": "01-microscopio.png"
+  },
+  {
+   "nome": "tubo de ensaio",
+   "arquivo": "02-tubo-de-ensaio.png"
+  },
+  {
+   "nome": "DNA",
+   "arquivo": "03-dna.png"
+  },
+  {
+   "nome": "jaleco",
+   "arquivo": "04-jaleco.png"
+  },
+  {
+   "nome": "estetoscópio",
+   "arquivo": "05-estetoscopio.png"
+  },
+  {
+   "nome": "placa de petri",
+   "arquivo": "06-placa-de-petri.png"
+  }
+ ]
+}

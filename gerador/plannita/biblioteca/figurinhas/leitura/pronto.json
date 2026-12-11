@@ -1,0 +1,30 @@
+{
+ "kit": "leitura",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "livro aberto",
+   "arquivo": "01-livro-aberto.png"
+  },
+  {
+   "nome": "marcador",
+   "arquivo": "02-marcador.png"
+  },
+  {
+   "nome": "chá",
+   "arquivo": "03-cha.png"
+  },
+  {
+   "nome": "óculos",
+   "arquivo": "04-oculos.png"
+  },
+  {
+   "nome": "pilha de livros",
+   "arquivo": "05-pilha-de-livros.png"
+  },
+  {
+   "nome": "abajur",
+   "arquivo": "06-abajur.png"
+  }
+ ]
+}

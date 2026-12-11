@@ -75,6 +75,12 @@ def _entradas(rec):
     if n_sess:
         bs = BLOCOS["sessao_livre"]; exp.append(("s", Pagina(bloco="sessao_livre", quantidade=n_sess, grupo="__sessoes"), bs,
                                                  bs.Params.model_validate({}), None))
+    # figurinhas: nunca sai um planner sem (kit da estética + contexto + gostos), no fim, em "Para mim"
+    from .biblioteca import kits_do_planner
+    kits = kits_do_planner(rec)
+    if kits:
+        bf = BLOCOS["figurinhas_kit"]; pf = Pagina(bloco="figurinhas_kit", rotulo="Figurinhas", grupo="Para mim", params={"kits": kits, "por_pagina": 2 if rec.formato == "em_pe" else 4})
+        exp.append(("fig", pf, bf, bf.Params.model_validate(pf.params), None))
     tem_mes = any(it[1].bloco == "mes" for it in exp)
     saida, vistos = [], set()
     for it in exp:

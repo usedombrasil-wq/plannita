@@ -1,0 +1,858 @@
+{
+ "figurinhas": {
+  "plannita": {
+   "tipo": "estetica",
+   "rotulo": "Plannita 2027",
+   "itens": [
+    {
+     "nome": "laço rosa",
+     "arquivo": "01-laco-rosa.png"
+    },
+    {
+     "nome": "coração",
+     "arquivo": "02-coracao.png"
+    },
+    {
+     "nome": "café com chantilly",
+     "arquivo": "03-cafe-com-chantilly.png"
+    },
+    {
+     "nome": "estrelinhas",
+     "arquivo": "04-estrelinhas.png"
+    },
+    {
+     "nome": "envelope",
+     "arquivo": "05-envelope.png"
+    },
+    {
+     "nome": "cereja",
+     "arquivo": "06-cereja.png"
+    }
+   ]
+  },
+  "zen": {
+   "tipo": "estetica",
+   "rotulo": "Zen",
+   "itens": [
+    {
+     "nome": "folha",
+     "arquivo": "01-folha.png"
+    },
+    {
+     "nome": "chá",
+     "arquivo": "02-cha.png"
+    },
+    {
+     "nome": "vela",
+     "arquivo": "03-vela.png"
+    },
+    {
+     "nome": "pedras",
+     "arquivo": "04-pedras.png"
+    },
+    {
+     "nome": "eucalipto",
+     "arquivo": "05-eucalipto.png"
+    },
+    {
+     "nome": "lótus",
+     "arquivo": "06-lotus.png"
+    }
+   ]
+  },
+  "visao": {
+   "tipo": "estetica",
+   "rotulo": "Visão",
+   "itens": [
+    {
+     "nome": "óculos escuros",
+     "arquivo": "01-oculos-escuros.png"
+    },
+    {
+     "nome": "batom",
+     "arquivo": "02-batom.png"
+    },
+    {
+     "nome": "laço preto",
+     "arquivo": "03-laco-preto.png"
+    },
+    {
+     "nome": "taça",
+     "arquivo": "04-taca.png"
+    },
+    {
+     "nome": "perfume",
+     "arquivo": "05-perfume.png"
+    },
+    {
+     "nome": "salto",
+     "arquivo": "06-salto.png"
+    }
+   ]
+  },
+  "dark_pastel": {
+   "tipo": "estetica",
+   "rotulo": "Dark Pastel",
+   "itens": [
+    {
+     "nome": "lua",
+     "arquivo": "01-lua.png"
+    },
+    {
+     "nome": "estrelas",
+     "arquivo": "02-estrelas.png"
+    },
+    {
+     "nome": "nuvem",
+     "arquivo": "03-nuvem.png"
+    },
+    {
+     "nome": "planeta",
+     "arquivo": "04-planeta.png"
+    },
+    {
+     "nome": "cristal",
+     "arquivo": "05-cristal.png"
+    },
+    {
+     "nome": "cometa",
+     "arquivo": "06-cometa.png"
+    }
+   ]
+  },
+  "syllabus": {
+   "tipo": "estetica",
+   "rotulo": "Syllabus",
+   "itens": [
+    {
+     "nome": "lápis",
+     "arquivo": "01-lapis.png"
+    },
+    {
+     "nome": "caderno",
+     "arquivo": "02-caderno.png"
+    },
+    {
+     "nome": "régua",
+     "arquivo": "03-regua.png"
+    },
+    {
+     "nome": "maçã",
+     "arquivo": "04-maca.png"
+    },
+    {
+     "nome": "clipe",
+     "arquivo": "05-clipe.png"
+    },
+    {
+     "nome": "borracha",
+     "arquivo": "06-borracha.png"
+    }
+   ]
+  },
+  "universal": {
+   "tipo": "estetica",
+   "rotulo": "Universal",
+   "itens": [
+    {
+     "nome": "laço",
+     "arquivo": "01-laco.png"
+    },
+    {
+     "nome": "café",
+     "arquivo": "02-cafe.png"
+    },
+    {
+     "nome": "coração",
+     "arquivo": "03-coracao.png"
+    },
+    {
+     "nome": "post-it",
+     "arquivo": "04-post-it.png"
+    },
+    {
+     "nome": "estrelas",
+     "arquivo": "05-estrelas.png"
+    },
+    {
+     "nome": "washi",
+     "arquivo": "06-washi.png"
+    }
+   ]
+  },
+  "saude": {
+   "tipo": "contexto",
+   "rotulo": "Saúde e biomedicina",
+   "itens": [
+    {
+     "nome": "microscópio",
+     "arquivo": "01-microscopio.png"
+    },
+    {
+     "nome": "tubo de ensaio",
+     "arquivo": "02-tubo-de-ensaio.png"
+    },
+    {
+     "nome": "DNA",
+     "arquivo": "03-dna.png"
+    },
+    {
+     "nome": "jaleco",
+     "arquivo": "04-jaleco.png"
+    },
+    {
+     "nome": "estetoscópio",
+     "arquivo": "05-estetoscopio.png"
+    },
+    {
+     "nome": "placa de petri",
+     "arquivo": "06-placa-de-petri.png"
+    }
+   ]
+  },
+  "moda": {
+   "tipo": "contexto",
+   "rotulo": "Loja e moda",
+   "itens": [
+    {
+     "nome": "vestido",
+     "arquivo": "01-vestido.png"
+    },
+    {
+     "nome": "sacola",
+     "arquivo": "02-sacola.png"
+    },
+    {
+     "nome": "caixa de envio",
+     "arquivo": "03-caixa-de-envio.png"
+    },
+    {
+     "nome": "fita métrica",
+     "arquivo": "04-fita-metrica.png"
+    },
+    {
+     "nome": "arara",
+     "arquivo": "05-arara.png"
+    },
+    {
+     "nome": "etiqueta",
+     "arquivo": "06-etiqueta.png"
+    }
+   ]
+  },
+  "concurso": {
+   "tipo": "contexto",
+   "rotulo": "Concurso",
+   "itens": [
+    {
+     "nome": "checklist",
+     "arquivo": "01-checklist.png"
+    },
+    {
+     "nome": "cronômetro",
+     "arquivo": "02-cronometro.png"
+    },
+    {
+     "nome": "livros",
+     "arquivo": "03-livros.png"
+    },
+    {
+     "nome": "troféu",
+     "arquivo": "04-trofeu.png"
+    },
+    {
+     "nome": "marca-texto",
+     "arquivo": "05-marca-texto.png"
+    },
+    {
+     "nome": "ideia",
+     "arquivo": "06-ideia.png"
+    }
+   ]
+  },
+  "faculdade": {
+   "tipo": "contexto",
+   "rotulo": "Faculdade",
+   "itens": [
+    {
+     "nome": "capelo",
+     "arquivo": "01-capelo.png"
+    },
+    {
+     "nome": "mochila",
+     "arquivo": "02-mochila.png"
+    },
+    {
+     "nome": "notebook",
+     "arquivo": "03-notebook.png"
+    },
+    {
+     "nome": "fichário",
+     "arquivo": "04-fichario.png"
+    },
+    {
+     "nome": "caneca",
+     "arquivo": "05-caneca.png"
+    },
+    {
+     "nome": "calculadora",
+     "arquivo": "06-calculadora.png"
+    }
+   ]
+  },
+  "casa": {
+   "tipo": "contexto",
+   "rotulo": "Casa",
+   "itens": [
+    {
+     "nome": "casinha",
+     "arquivo": "01-casinha.png"
+    },
+    {
+     "nome": "vaso",
+     "arquivo": "02-vaso.png"
+    },
+    {
+     "nome": "chaleira",
+     "arquivo": "03-chaleira.png"
+    },
+    {
+     "nome": "almofada",
+     "arquivo": "04-almofada.png"
+    },
+    {
+     "nome": "chave",
+     "arquivo": "05-chave.png"
+    },
+    {
+     "nome": "vassoura",
+     "arquivo": "06-vassoura.png"
+    }
+   ]
+  },
+  "pet": {
+   "tipo": "contexto",
+   "rotulo": "Pet",
+   "itens": [
+    {
+     "nome": "osso",
+     "arquivo": "01-osso.png"
+    },
+    {
+     "nome": "patinha",
+     "arquivo": "02-patinha.png"
+    },
+    {
+     "nome": "tigela",
+     "arquivo": "03-tigela.png"
+    },
+    {
+     "nome": "bolinha",
+     "arquivo": "04-bolinha.png"
+    },
+    {
+     "nome": "coleira",
+     "arquivo": "05-coleira.png"
+    },
+    {
+     "nome": "casinha de cachorro",
+     "arquivo": "06-casinha-de-cachorro.png"
+    }
+   ]
+  },
+  "bebe": {
+   "tipo": "contexto",
+   "rotulo": "Bebê e criança",
+   "itens": [
+    {
+     "nome": "mamadeira",
+     "arquivo": "01-mamadeira.png"
+    },
+    {
+     "nome": "chupeta",
+     "arquivo": "02-chupeta.png"
+    },
+    {
+     "nome": "body",
+     "arquivo": "03-body.png"
+    },
+    {
+     "nome": "ursinho",
+     "arquivo": "04-ursinho.png"
+    },
+    {
+     "nome": "carrinho",
+     "arquivo": "05-carrinho.png"
+    },
+    {
+     "nome": "blocos",
+     "arquivo": "06-blocos.png"
+    }
+   ]
+  },
+  "financas": {
+   "tipo": "contexto",
+   "rotulo": "Finanças",
+   "itens": [
+    {
+     "nome": "cofrinho",
+     "arquivo": "01-cofrinho.png"
+    },
+    {
+     "nome": "moedas",
+     "arquivo": "02-moedas.png"
+    },
+    {
+     "nome": "carteira",
+     "arquivo": "03-carteira.png"
+    },
+    {
+     "nome": "plantinha",
+     "arquivo": "04-plantinha.png"
+    },
+    {
+     "nome": "gráfico",
+     "arquivo": "05-grafico.png"
+    },
+    {
+     "nome": "pote",
+     "arquivo": "06-pote.png"
+    }
+   ]
+  },
+  "leitura": {
+   "tipo": "contexto",
+   "rotulo": "Leitura",
+   "itens": [
+    {
+     "nome": "livro aberto",
+     "arquivo": "01-livro-aberto.png"
+    },
+    {
+     "nome": "marcador",
+     "arquivo": "02-marcador.png"
+    },
+    {
+     "nome": "chá",
+     "arquivo": "03-cha.png"
+    },
+    {
+     "nome": "óculos",
+     "arquivo": "04-oculos.png"
+    },
+    {
+     "nome": "pilha de livros",
+     "arquivo": "05-pilha-de-livros.png"
+    },
+    {
+     "nome": "abajur",
+     "arquivo": "06-abajur.png"
+    }
+   ]
+  },
+  "academia": {
+   "tipo": "contexto",
+   "rotulo": "Academia",
+   "itens": [
+    {
+     "nome": "haltere",
+     "arquivo": "01-haltere.png"
+    },
+    {
+     "nome": "garrafa",
+     "arquivo": "02-garrafa.png"
+    },
+    {
+     "nome": "tênis",
+     "arquivo": "03-tenis.png"
+    },
+    {
+     "nome": "tapete de yoga",
+     "arquivo": "04-tapete-de-yoga.png"
+    },
+    {
+     "nome": "toalha",
+     "arquivo": "05-toalha.png"
+    },
+    {
+     "nome": "corda",
+     "arquivo": "06-corda.png"
+    }
+   ]
+  },
+  "viagem": {
+   "tipo": "contexto",
+   "rotulo": "Viagem",
+   "itens": [
+    {
+     "nome": "mala",
+     "arquivo": "01-mala.png"
+    },
+    {
+     "nome": "avião",
+     "arquivo": "02-aviao.png"
+    },
+    {
+     "nome": "passaporte",
+     "arquivo": "03-passaporte.png"
+    },
+    {
+     "nome": "mapa",
+     "arquivo": "04-mapa.png"
+    },
+    {
+     "nome": "câmera",
+     "arquivo": "05-camera.png"
+    },
+    {
+     "nome": "chapéu",
+     "arquivo": "06-chapeu.png"
+    }
+   ]
+  },
+  "cozinha": {
+   "tipo": "contexto",
+   "rotulo": "Cozinha",
+   "itens": [
+    {
+     "nome": "fouet",
+     "arquivo": "01-fouet.png"
+    },
+    {
+     "nome": "panela",
+     "arquivo": "02-panela.png"
+    },
+    {
+     "nome": "cupcake",
+     "arquivo": "03-cupcake.png"
+    },
+    {
+     "nome": "luva",
+     "arquivo": "04-luva.png"
+    },
+    {
+     "nome": "rolo",
+     "arquivo": "05-rolo.png"
+    },
+    {
+     "nome": "salada",
+     "arquivo": "06-salada.png"
+    }
+   ]
+  },
+  "flores": {
+   "tipo": "gosto",
+   "rotulo": "Flores",
+   "itens": [
+    {
+     "nome": "margarida",
+     "arquivo": "01-margarida.png"
+    },
+    {
+     "nome": "tulipa",
+     "arquivo": "02-tulipa.png"
+    },
+    {
+     "nome": "rosa",
+     "arquivo": "03-rosa.png"
+    },
+    {
+     "nome": "girassol",
+     "arquivo": "04-girassol.png"
+    },
+    {
+     "nome": "buquê",
+     "arquivo": "05-buque.png"
+    },
+    {
+     "nome": "cerejeira",
+     "arquivo": "06-cerejeira.png"
+    }
+   ]
+  },
+  "cafe": {
+   "tipo": "gosto",
+   "rotulo": "Café",
+   "itens": [
+    {
+     "nome": "latte",
+     "arquivo": "01-latte.png"
+    },
+    {
+     "nome": "grãos",
+     "arquivo": "02-graos.png"
+    },
+    {
+     "nome": "cafeteira",
+     "arquivo": "03-cafeteira.png"
+    },
+    {
+     "nome": "café gelado",
+     "arquivo": "04-cafe-gelado.png"
+    },
+    {
+     "nome": "croissant",
+     "arquivo": "05-croissant.png"
+    },
+    {
+     "nome": "caneca",
+     "arquivo": "06-caneca.png"
+    }
+   ]
+  },
+  "lacos": {
+   "tipo": "gosto",
+   "rotulo": "Laços",
+   "itens": [
+    {
+     "nome": "laço rosa",
+     "arquivo": "01-laco-rosa.png"
+    },
+    {
+     "nome": "laço azul",
+     "arquivo": "02-laco-azul.png"
+    },
+    {
+     "nome": "laço xadrez",
+     "arquivo": "03-laco-xadrez.png"
+    },
+    {
+     "nome": "laço vermelho",
+     "arquivo": "04-laco-vermelho.png"
+    },
+    {
+     "nome": "laço de bolinha",
+     "arquivo": "05-laco-de-bolinha.png"
+    },
+    {
+     "nome": "laço lilás",
+     "arquivo": "06-laco-lilas.png"
+    }
+   ]
+  },
+  "bichinhos": {
+   "tipo": "gosto",
+   "rotulo": "Bichinhos",
+   "itens": [
+    {
+     "nome": "gatinho",
+     "arquivo": "01-gatinho.png"
+    },
+    {
+     "nome": "cachorrinho",
+     "arquivo": "02-cachorrinho.png"
+    },
+    {
+     "nome": "coelhinho",
+     "arquivo": "03-coelhinho.png"
+    },
+    {
+     "nome": "ursinho",
+     "arquivo": "04-ursinho.png"
+    },
+    {
+     "nome": "patinho",
+     "arquivo": "05-patinho.png"
+    },
+    {
+     "nome": "sapinho",
+     "arquivo": "06-sapinho.png"
+    }
+   ]
+  },
+  "estrelas_lua": {
+   "tipo": "gosto",
+   "rotulo": "Estrelas e lua",
+   "itens": [
+    {
+     "nome": "lua",
+     "arquivo": "01-lua.png"
+    },
+    {
+     "nome": "estrela cadente",
+     "arquivo": "02-estrela-cadente.png"
+    },
+    {
+     "nome": "estrela",
+     "arquivo": "03-estrela.png"
+    },
+    {
+     "nome": "constelação",
+     "arquivo": "04-constelacao.png"
+    },
+    {
+     "nome": "lua cheia",
+     "arquivo": "05-lua-cheia.png"
+    },
+    {
+     "nome": "nuvem com estrela",
+     "arquivo": "06-nuvem-com-estrela.png"
+    }
+   ]
+  },
+  "frutas": {
+   "tipo": "gosto",
+   "rotulo": "Frutas",
+   "itens": [
+    {
+     "nome": "morango",
+     "arquivo": "01-morango.png"
+    },
+    {
+     "nome": "cereja",
+     "arquivo": "02-cereja.png"
+    },
+    {
+     "nome": "limão",
+     "arquivo": "03-limao.png"
+    },
+    {
+     "nome": "melancia",
+     "arquivo": "04-melancia.png"
+    },
+    {
+     "nome": "pêssego",
+     "arquivo": "05-pessego.png"
+    },
+    {
+     "nome": "abacate",
+     "arquivo": "06-abacate.png"
+    }
+   ]
+  },
+  "livros": {
+   "tipo": "gosto",
+   "rotulo": "Livros",
+   "itens": [
+    {
+     "nome": "livros",
+     "arquivo": "01-livros.png"
+    },
+    {
+     "nome": "livro com coração",
+     "arquivo": "02-livro-com-coracao.png"
+    },
+    {
+     "nome": "estante",
+     "arquivo": "03-estante.png"
+    },
+    {
+     "nome": "marcador",
+     "arquivo": "04-marcador.png"
+    },
+    {
+     "nome": "livro e café",
+     "arquivo": "05-livro-e-cafe.png"
+    },
+    {
+     "nome": "pena",
+     "arquivo": "06-pena.png"
+    }
+   ]
+  },
+  "plantas": {
+   "tipo": "gosto",
+   "rotulo": "Plantas",
+   "itens": [
+    {
+     "nome": "costela-de-adão",
+     "arquivo": "01-costela-de-adao.png"
+    },
+    {
+     "nome": "cacto",
+     "arquivo": "02-cacto.png"
+    },
+    {
+     "nome": "suculenta",
+     "arquivo": "03-suculenta.png"
+    },
+    {
+     "nome": "samambaia",
+     "arquivo": "04-samambaia.png"
+    },
+    {
+     "nome": "vaso pendurado",
+     "arquivo": "05-vaso-pendurado.png"
+    },
+    {
+     "nome": "regador",
+     "arquivo": "06-regador.png"
+    }
+   ]
+  },
+  "praia": {
+   "tipo": "gosto",
+   "rotulo": "Praia",
+   "itens": [
+    {
+     "nome": "concha",
+     "arquivo": "01-concha.png"
+    },
+    {
+     "nome": "prancha",
+     "arquivo": "02-prancha.png"
+    },
+    {
+     "nome": "coqueiro",
+     "arquivo": "03-coqueiro.png"
+    },
+    {
+     "nome": "sol",
+     "arquivo": "04-sol.png"
+    },
+    {
+     "nome": "onda",
+     "arquivo": "05-onda.png"
+    },
+    {
+     "nome": "guarda-sol",
+     "arquivo": "06-guarda-sol.png"
+    }
+   ]
+  },
+  "doces": {
+   "tipo": "gosto",
+   "rotulo": "Doces",
+   "itens": [
+    {
+     "nome": "cupcake",
+     "arquivo": "01-cupcake.png"
+    },
+    {
+     "nome": "macaron",
+     "arquivo": "02-macaron.png"
+    },
+    {
+     "nome": "sorvete",
+     "arquivo": "03-sorvete.png"
+    },
+    {
+     "nome": "rosquinha",
+     "arquivo": "04-rosquinha.png"
+    },
+    {
+     "nome": "pirulito",
+     "arquivo": "05-pirulito.png"
+    },
+    {
+     "nome": "bolo",
+     "arquivo": "06-bolo.png"
+    }
+   ]
+  }
+ },
+ "capas": [
+  "aquarela_lilas",
+  "ceu",
+  "floral_azul",
+  "floral_rosa",
+  "linho",
+  "listras_rosa",
+  "listras_verde",
+  "marmore",
+  "poa",
+  "renda_rosa",
+  "xadrez_amarelo",
+  "xadrez_azul"
+ ]
+}

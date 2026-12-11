@@ -646,3 +646,13 @@ t2('voz: sem chave da OpenAI fica desligada; formato estranho recusado; nada de 
   await assert.rejects(voz.transcrever(Buffer.from('x'), 'video/mp4'), /formato/);
   assert.equal((await db.um('select count(*)::int as n from registros')).n, 0);
 });
+
+// ------------------------------------------------------------------ rodada final: "Do que você gosta?"
+t2('gostos da tela do visual: vão nas respostas pra IA; o que não é da lista é ignorado', async () => {
+  const p = await novoPedido('gostos@exemplo.com');
+  chamadas.length = 0;
+  const g = await req('POST', `/api/pedido/${p.id}/gerar`, { gostos: ['flores', 'cafe', 'flores', 'carros', 42] }, { chave: p.chave, ip: '10.9.9.9' });
+  assert.ok(g.status < 300, `status ${g.status}`);
+  await ate(p.id, p.chave, (x) => x.status === 'previa');
+  assert.deepEqual(chamadas.find((c) => c.rota === '/receita').corpo.respostas.gostos, ['flores', 'cafe']);
+});

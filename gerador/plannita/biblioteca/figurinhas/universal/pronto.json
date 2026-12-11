@@ -1,0 +1,30 @@
+{
+ "kit": "universal",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "laço",
+   "arquivo": "01-laco.png"
+  },
+  {
+   "nome": "café",
+   "arquivo": "02-cafe.png"
+  },
+  {
+   "nome": "coração",
+   "arquivo": "03-coracao.png"
+  },
+  {
+   "nome": "post-it",
+   "arquivo": "04-post-it.png"
+  },
+  {
+   "nome": "estrelas",
+   "arquivo": "05-estrelas.png"
+  },
+  {
+   "nome": "washi",
+   "arquivo": "06-washi.png"
+  }
+ ]
+}

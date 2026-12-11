@@ -1,0 +1,30 @@
+{
+ "kit": "academia",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "haltere",
+   "arquivo": "01-haltere.png"
+  },
+  {
+   "nome": "garrafa",
+   "arquivo": "02-garrafa.png"
+  },
+  {
+   "nome": "tênis",
+   "arquivo": "03-tenis.png"
+  },
+  {
+   "nome": "tapete de yoga",
+   "arquivo": "04-tapete-de-yoga.png"
+  },
+  {
+   "nome": "toalha",
+   "arquivo": "05-toalha.png"
+  },
+  {
+   "nome": "corda",
+   "arquivo": "06-corda.png"
+  }
+ ]
+}

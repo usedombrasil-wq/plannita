@@ -1,0 +1,30 @@
+{
+ "kit": "dark_pastel",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "lua",
+   "arquivo": "01-lua.png"
+  },
+  {
+   "nome": "estrelas",
+   "arquivo": "02-estrelas.png"
+  },
+  {
+   "nome": "nuvem",
+   "arquivo": "03-nuvem.png"
+  },
+  {
+   "nome": "planeta",
+   "arquivo": "04-planeta.png"
+  },
+  {
+   "nome": "cristal",
+   "arquivo": "05-cristal.png"
+  },
+  {
+   "nome": "cometa",
+   "arquivo": "06-cometa.png"
+  }
+ ]
+}

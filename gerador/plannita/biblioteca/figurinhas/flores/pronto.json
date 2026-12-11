@@ -1,0 +1,30 @@
+{
+ "kit": "flores",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "margarida",
+   "arquivo": "01-margarida.png"
+  },
+  {
+   "nome": "tulipa",
+   "arquivo": "02-tulipa.png"
+  },
+  {
+   "nome": "rosa",
+   "arquivo": "03-rosa.png"
+  },
+  {
+   "nome": "girassol",
+   "arquivo": "04-girassol.png"
+  },
+  {
+   "nome": "buquê",
+   "arquivo": "05-buque.png"
+  },
+  {
+   "nome": "cerejeira",
+   "arquivo": "06-cerejeira.png"
+  }
+ ]
+}

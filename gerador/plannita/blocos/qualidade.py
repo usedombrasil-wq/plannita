@@ -905,3 +905,47 @@ def desenhar_ano(x):
         xr = f.x0 + wg + 26; wr = f.x1 - xr; h2 = (top - f.y0) / 2
         yb = rotulo(x, xr, top, wr, "Datas importantes"); _linhas(x, xr, top - h2 + 12, yb, wr, 24)
         yb = rotulo(x, xr, top - h2, wr, "Aniversários"); _linhas(x, xr, f.y0, yb, wr, 24)
+
+
+# ===================================================================== figurinhas (interna; rodada final)
+# todo planner traz as figurinhas da biblioteca fixa: kit da estética + contexto + gostos (plannita/biblioteca.py)
+class PFigurinhasKit(Params):
+    kits: List[str] = Field(default_factory=list)
+    por_pagina: int = Field(4, ge=1, le=6)          # em pé: 3 kits (3 x 2 grandes); deitado: 4 kits (6 numa linha)
+
+
+def _kits_por_pagina(p):
+    return p.por_pagina
+
+
+def _paginas_figurinhas(p):
+    n = max(1, math.ceil(len(p.kits) / p.por_pagina))
+    if n > 1 and p.por_pagina > 1 and len(p.kits) - (n - 1) * p.por_pagina == 1: n -= 1   # nunca 1 kit sozinho
+    return n
+
+
+@bloco("figurinhas_kit", "Figurinhas", "(automática) folhas de figurinhas pra copiar com o laço", PFigurinhasKit,
+       titulo="Minhas figurinhas", paginas=_paginas_figurinhas, max_qtd=3)
+def figurinhas_kit(x):
+    from reportlab.lib.utils import ImageReader
+    from ..biblioteca import figurinhas, catalogo
+    c, t, f = x.c, x.t, x.f
+    por = _kits_por_pagina(x.p)
+    n = _paginas_figurinhas(x.p); base, resto = divmod(len(x.p.kits), n)     # reparte igual: 7 kits em pé = 3, 2, 2
+    ini = x.i * base + min(x.i, resto); kits = x.p.kits[ini:ini + base + (1 if x.i < resto else 0)]
+    cat = catalogo()["figurinhas"]
+    y = x.y - 8
+    txt(c, f.x0, y, "Toque e segure com o laço do seu app pra copiar e colar onde quiser.", t.f_texto, 10.5, t.suave)
+    y -= 22
+    altura = (y - f.y0) / max(1, len(kits))
+    # 6 por linha ou 3 em 2 linhas: o que deixar a figurinha maior (página em pé com poucos kits fica cheia)
+    lado, cols = max((min(f.largura / k - 14, (altura - 34) / math.ceil(6 / k) - 8), k) for k in (6, 3, 2))
+    for k in kits:
+        rotulo(x, f.x0, y, f.largura, cat.get(k, {}).get("rotulo", k))
+        itens = figurinhas([k]); passo = f.largura / cols
+        for j, (_, _, nome, arq) in enumerate(itens):
+            img = ImageReader(arq); iw, ih = img.getSize(); e = min(lado / iw, lado / ih)
+            linhas_ = math.ceil(len(itens) / cols); faixa = (altura - 30) / linhas_       # espalha as linhas na altura toda
+            cx = f.x0 + passo * (j % cols + 0.5); cy = y - 24 - faixa * (j // cols + 0.5)
+            c.drawImage(img, cx - iw * e / 2, cy - ih * e / 2, iw * e, ih * e, mask="auto")
+        y -= altura

@@ -1,0 +1,30 @@
+{
+ "kit": "plantas",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "costela-de-adão",
+   "arquivo": "01-costela-de-adao.png"
+  },
+  {
+   "nome": "cacto",
+   "arquivo": "02-cacto.png"
+  },
+  {
+   "nome": "suculenta",
+   "arquivo": "03-suculenta.png"
+  },
+  {
+   "nome": "samambaia",
+   "arquivo": "04-samambaia.png"
+  },
+  {
+   "nome": "vaso pendurado",
+   "arquivo": "05-vaso-pendurado.png"
+  },
+  {
+   "nome": "regador",
+   "arquivo": "06-regador.png"
+  }
+ ]
+}

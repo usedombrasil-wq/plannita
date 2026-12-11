@@ -1,0 +1,30 @@
+{
+ "kit": "cafe",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "latte",
+   "arquivo": "01-latte.png"
+  },
+  {
+   "nome": "grãos",
+   "arquivo": "02-graos.png"
+  },
+  {
+   "nome": "cafeteira",
+   "arquivo": "03-cafeteira.png"
+  },
+  {
+   "nome": "café gelado",
+   "arquivo": "04-cafe-gelado.png"
+  },
+  {
+   "nome": "croissant",
+   "arquivo": "05-croissant.png"
+  },
+  {
+   "nome": "caneca",
+   "arquivo": "06-caneca.png"
+  }
+ ]
+}

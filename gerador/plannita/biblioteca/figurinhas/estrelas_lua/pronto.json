@@ -1,0 +1,30 @@
+{
+ "kit": "estrelas_lua",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "lua",
+   "arquivo": "01-lua.png"
+  },
+  {
+   "nome": "estrela cadente",
+   "arquivo": "02-estrela-cadente.png"
+  },
+  {
+   "nome": "estrela",
+   "arquivo": "03-estrela.png"
+  },
+  {
+   "nome": "constelação",
+   "arquivo": "04-constelacao.png"
+  },
+  {
+   "nome": "lua cheia",
+   "arquivo": "05-lua-cheia.png"
+  },
+  {
+   "nome": "nuvem com estrela",
+   "arquivo": "06-nuvem-com-estrela.png"
+  }
+ ]
+}

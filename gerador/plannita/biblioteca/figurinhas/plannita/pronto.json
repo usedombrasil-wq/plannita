@@ -1,0 +1,30 @@
+{
+ "kit": "plannita",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "laço rosa",
+   "arquivo": "01-laco-rosa.png"
+  },
+  {
+   "nome": "coração",
+   "arquivo": "02-coracao.png"
+  },
+  {
+   "nome": "café com chantilly",
+   "arquivo": "03-cafe-com-chantilly.png"
+  },
+  {
+   "nome": "estrelinhas",
+   "arquivo": "04-estrelinhas.png"
+  },
+  {
+   "nome": "envelope",
+   "arquivo": "05-envelope.png"
+  },
+  {
+   "nome": "cereja",
+   "arquivo": "06-cereja.png"
+  }
+ ]
+}

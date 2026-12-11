@@ -1,0 +1,30 @@
+{
+ "kit": "livros",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "livros",
+   "arquivo": "01-livros.png"
+  },
+  {
+   "nome": "livro com coração",
+   "arquivo": "02-livro-com-coracao.png"
+  },
+  {
+   "nome": "estante",
+   "arquivo": "03-estante.png"
+  },
+  {
+   "nome": "marcador",
+   "arquivo": "04-marcador.png"
+  },
+  {
+   "nome": "livro e café",
+   "arquivo": "05-livro-e-cafe.png"
+  },
+  {
+   "nome": "pena",
+   "arquivo": "06-pena.png"
+  }
+ ]
+}

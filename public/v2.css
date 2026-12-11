@@ -202,6 +202,17 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
 .pag-previa img { width: 100%; height: auto; display: block; border-radius: 12px; }
 .exemplos .pag-previa img { box-shadow: var(--shadow-lift); background: var(--surface); }
 .etiqueta-exemplo { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: var(--brand-tint); font-size: 14px; line-height: 20px; }
-@media (max-width: 640px) { .exemplos { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .exemplos { grid-template-columns: 1fr; }
+  /* no celular cada exemplo é um zoom de meia página (o recorte já tem os cantos arredondados) */
+  .exemplos .pag-previa img { box-shadow: 0 6px 22px rgba(60, 40, 50, .14); background: transparent; border-radius: 14px; }
+}
 .previa-dela > *, .exemplos > * { min-width: 0; }
 .previa-dela, .exemplos { max-width: 100%; }
+
+/* "Do que você gosta?" (tela do visual): chips de toque múltiplo */
+.chips-gosto { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-gosto { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--border); background: var(--surface);
+  font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; }
+.chip-gosto[aria-pressed="true"] { border-color: var(--brand-strong); background: var(--brand-tint); color: var(--brand-deep); }
+.campo .rot small { font-weight: 400; opacity: .75; }

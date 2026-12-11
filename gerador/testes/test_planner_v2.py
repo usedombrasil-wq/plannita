@@ -51,15 +51,15 @@ class Exemplos(unittest.TestCase):
 
     def test_capa_e_indice_entram_sozinhos_e_mes_garante_as_abas(self):
         pdf, info = gerar_planner(receita(paginas=[{"bloco": "notas"}]))
-        self.assertEqual(info["secoes"], ["Mês", "Notas"])
-        self.assertEqual(info["paginas"], 2 + 1 + 12 + 1 + 6)      # + divisória do planejamento + 6 sessões livres
+        self.assertEqual(info["secoes"], ["Mês", "Notas", "Figurinhas"])   # figurinhas: todo planner traz
+        self.assertEqual(info["paginas"], 2 + 1 + 12 + 1 + 6 + 1)  # + divisória do planejamento + 6 sessões livres + figurinhas
         pdf, info = gerar_planner(receita(paginas=[{"bloco": "notas"}], abas_laterais="nenhuma"))
-        self.assertEqual(info["paginas"], 3 + 6)
+        self.assertEqual(info["paginas"], 3 + 6 + 1)
 
     def test_edital_uma_pagina_por_materia(self):
         mats = [{"nome": f"Matéria {i}"} for i in range(5)]
         _, info = gerar_planner(receita(abas_laterais="nenhuma", paginas=[{"bloco": "edital", "params": {"materias": mats}}]))
-        self.assertEqual(info["paginas"], 2 + 5 + 6)
+        self.assertEqual(info["paginas"], 2 + 5 + 6 + 1)   # + figurinhas
 
     def test_pauta_das_anotacoes_aparece_em_todo_tema(self):
         from plannita.blocos.paginas import cor_pauta
@@ -122,7 +122,7 @@ class Extras(unittest.TestCase):
                 z, inf = gerar_figurinhas(r)
                 nomes = zipfile.ZipFile(io.BytesIO(z)).namelist()
                 pngs = [n for n in nomes if n.endswith(".png")]
-                self.assertTrue(40 <= len(pngs) <= 60, len(pngs))
+                self.assertTrue(60 <= len(pngs) <= 110, len(pngs))   # ilustradas da biblioteca + as de texto
                 self.assertIn("folha-de-figurinhas.pdf", nomes)
 
     def test_figurinha_tem_fundo_transparente(self):

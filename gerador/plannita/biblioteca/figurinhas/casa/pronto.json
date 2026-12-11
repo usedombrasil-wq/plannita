@@ -1,0 +1,30 @@
+{
+ "kit": "casa",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "casinha",
+   "arquivo": "01-casinha.png"
+  },
+  {
+   "nome": "vaso",
+   "arquivo": "02-vaso.png"
+  },
+  {
+   "nome": "chaleira",
+   "arquivo": "03-chaleira.png"
+  },
+  {
+   "nome": "almofada",
+   "arquivo": "04-almofada.png"
+  },
+  {
+   "nome": "chave",
+   "arquivo": "05-chave.png"
+  },
+  {
+   "nome": "vassoura",
+   "arquivo": "06-vassoura.png"
+  }
+ ]
+}

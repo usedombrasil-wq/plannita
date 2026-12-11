@@ -336,4 +336,4 @@ class TesteRegrasDoPedido(unittest.TestCase):
         texto = " ".join(p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages).lower()   # subtítulos em caixa alta
         self.assertIn("data da prova: ____/04/2027", texto); self.assertIn("data: ____/____/______", texto)
         self.assertIn("tipografia", texto)
-        self.assertEqual(info["paginas"], 2 + 1 + 12 + 2 + 4 + 6)   # o mês entra sozinho (abas), com divisória e sessões livres
+        self.assertEqual(info["paginas"], 2 + 1 + 12 + 2 + 4 + 6 + 1)   # o mês entra sozinho (abas), com divisória, sessões livres e figurinhas

@@ -1,0 +1,30 @@
+{
+ "kit": "cozinha",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "fouet",
+   "arquivo": "01-fouet.png"
+  },
+  {
+   "nome": "panela",
+   "arquivo": "02-panela.png"
+  },
+  {
+   "nome": "cupcake",
+   "arquivo": "03-cupcake.png"
+  },
+  {
+   "nome": "luva",
+   "arquivo": "04-luva.png"
+  },
+  {
+   "nome": "rolo",
+   "arquivo": "05-rolo.png"
+  },
+  {
+   "nome": "salada",
+   "arquivo": "06-salada.png"
+  }
+ ]
+}

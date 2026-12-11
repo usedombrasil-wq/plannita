@@ -27,7 +27,8 @@ from .enfeites import CATALOGO, DA_CLIENTE, registrar_pedido
 from .planner import AUTOMATICOS
 
 NICHOS_EXEMPLO = ("estudante", "concurso", "mae_casa", "empreendedora", "financas", "bemestar", "leitura")
-from .tema import BASES, CAPAS_LIVRE, DESCRICAO_CAPAS, PRESETS, SITE
+from .tema import BASES, CAPAS_LIVRE, DESCRICAO_CAPAS, PRESETS, SITE, TEXTURAS
+from .biblioteca import CONTEXTO
 
 log = logging.getLogger("plannita.ia")
 
@@ -67,6 +68,14 @@ class Respostas(BaseModel):
     texto: str = ""
     estetica: str = DEIXA
     formato: Literal["deitado", "em_pe"] = "deitado"
+    gostos: List[str] = Field(default_factory=list)          # chips "Do que você gosta?" (tela do visual)
+
+    @field_validator("gostos", mode="before")
+    @classmethod
+    def _gostos(cls, v):
+        from .biblioteca import GOSTOS
+        v = [v] if isinstance(v, str) else (v or [])
+        return list(dict.fromkeys(g for g in (str(x).strip().lower() for x in v) if g in GOSTOS))
 
     @field_validator("nichos", mode="before")
     @classmethod
@@ -121,7 +130,8 @@ def schema_ia():
         "enfeites": _lista(_enum(DA_CLIENTE), "0 a 3 enfeites do catálogo"),
         "enfeites_pedidos": _lista({"type": "string"}, "as coisas que a cliente pediu de enfeite, como ela escreveu (0 a 8)"),
         "capa": _enum([""] + CAPAS_LIVRE, "composição da capa; vazio = a capa padrão (aura: cor ou degradê com o ano "
-                      "gigante); 'cursiva' = o ano por extenso em letra cursiva"),
+                      "gigante); 'cursiva' = o ano por extenso em letra cursiva; 'textura' = estampa (escolha em textura)"),
+        "textura": _enum([""] + TEXTURAS, "estampa da capa 'textura' (vazio nas outras capas)"),
         "familia": _enum(["", "A", "B"], "A = limpo e editorial (creme, serifa, quase sem enfeite); B = fofo ilustrado; "
                          "vazio segue a estética"),
     })
@@ -141,6 +151,8 @@ def schema_ia():
                                    "(vazio se não citou); cada uma precisa ganhar página própria"),
         "mes_inicio": {"type": "integer", "description": "mês em que o planner começa (1 a 12) se ela disse no texto "
                        "(ex.: 'a partir de março', 'semestre que começa em agosto'); 0 se ela não disse"},
+        "figurinhas_kits": _lista(_enum(CONTEXTO), "kits de figurinha de contexto que combinam com o texto dela, mesmo "
+                                  "sem ela citar (biomedicina -> saude; loja de roupa -> moda); 0 a 4"),
         "nichos_exemplo": _lista(_enum(list(NICHOS_EXEMPLO)), "1 ou 2 exemplos preenchidos mais parecidos com ela, "
                                  "para a prévia (2 só se ela mistura assuntos, ex.: estudante + loja)"),
         "paginas": _lista(pagina, "as seções do planner, na ordem (sem capa e sem índice)"),
@@ -166,7 +178,7 @@ def para_ia(rec):
             "fonte_texto": tm.get("fonte_texto") or "", "fontes": tm.get("fontes") or "",
             "enfeites": [e for e in (tm.get("enfeites") or ([tm["enfeite"]] if tm.get("enfeite") else [])) if e in DA_CLIENTE],
             "enfeites_pedidos": list(tm.get("enfeites_pedidos") or []), "capa": tm.get("capa") or "",
-            "familia": tm.get("familia") or ""}
+            "textura": tm.get("textura") or "", "familia": tm.get("familia") or ""}
     paginas = [{"bloco": p["bloco"], "motivo": p.get("_motivo") or "", "titulo": p.get("titulo") or "", "rotulo": p.get("rotulo") or "",
                 "repetir": p.get("repetir") or "", "quantidade": p.get("quantidade", 1),
                 "params_json": json.dumps(p.get("params") or {}, ensure_ascii=False)}
@@ -175,6 +187,7 @@ def para_ia(rec):
     return {"tema": tema, "capa": {"titulo": rec["capa"]["titulo"], "subtitulo": rec["capa"].get("subtitulo") or ""},
             "materias_citadas": list(rec.get("_materias_citadas") or []),
             "mes_inicio": rec.get("mes_inicio", 1) if rec.get("mes_inicio", 1) != 1 else 0,
+            "figurinhas_kits": list(rec.get("figurinhas_kits") or []),
             "nichos_exemplo": list(rec.get("nichos_exemplo") or ["estudante"]),
             "paginas": paginas, "abas_laterais": rec.get("abas_laterais", "meses"),
             "observacoes_para_a_cliente": rec.get("observacoes_para_a_cliente") or "",
@@ -199,11 +212,12 @@ def da_ia(d, r, base_fixa=None):
     """Formato da IA -> receita (dict). Devolve (receita, problemas de leitura dos params)."""
     problemas = []; tm = d.get("tema") or {}
     tema = {"base": base_fixa or tm.get("base") or "livre"}
-    for k in ("fundo", "papel", "tinta", "marca", "fonte_titulo", "fonte_texto", "fontes", "capa", "familia"):
+    for k in ("fundo", "papel", "tinta", "marca", "fonte_titulo", "fonte_texto", "fontes", "capa", "textura", "familia"):
         v = (tm.get(k) or "").strip()
         if v: tema[k] = v
     # qualidade 3: a capa padrão é a nova (aura); das antigas só o "ano" gigante segue valendo
-    if tema.get("capa") and tema["capa"] not in ("aura", "cursiva", "ano"): tema.pop("capa")
+    if tema.get("capa") and tema["capa"] not in ("aura", "cursiva", "textura", "ano"): tema.pop("capa")
+    if tema.get("textura") not in TEXTURAS: tema.pop("textura", None)
     if tm.get("acentos"): tema["acentos"] = [a.strip() for a in tm["acentos"]][:6]
     if tm.get("enfeites"): tema["enfeites"] = list(dict.fromkeys(tm["enfeites"]))[:3]
     if tm.get("enfeites_pedidos"): tema["enfeites_pedidos"] = [w.strip()[:30] for w in tm["enfeites_pedidos"] if w.strip()][:8]
@@ -238,6 +252,8 @@ def da_ia(d, r, base_fixa=None):
            "paginas": paginas, "abas_laterais": d.get("abas_laterais") or "meses",
            "observacoes_para_a_cliente": (d.get("observacoes_para_a_cliente") or "").strip() or None,
            "nichos_exemplo": nex,
+           "figurinhas_kits": [k for k in dict.fromkeys(d.get("figurinhas_kits") or []) if k in CONTEXTO][:4],
+           "gostos": list(r.gostos),
            "frases": [_curto(f, 60) for f in d.get("frases") or [] if f.strip()][:12],
            "extras": {"caderno": {"materias": [_curto(m, 24) for m in cad.get("materias") or [] if m.strip()],
                                   "estilo": cad.get("estilo") or "pautada",
@@ -314,7 +330,10 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
   A se ela pedir algo clean. Na família A, use no máximo 1 enfeite.
 - Capa (campo tema.capa): deixe vazio na maioria das vezes (sai a capa padrão "aura": cor sólida ou degradê suave,
   ano gigante em serifa fina, elástico lateral; laço na família B). "cursiva" (ano por extenso em letra cursiva) para
-  quem pede algo romântico ou delicado. As outras só se o pedido dela combinar muito:
+  quem pede algo romântico ou delicado. "textura" (estampa com o título numa etiqueta) quando ela cita uma estampa ou
+  material: renda, floral, flores, xadrez, poá, listras, aquarela, mármore, linho, céu, nuvens; escolha a estampa em
+  tema.textura pelas cores dela (renda_rosa, floral_rosa, floral_azul, xadrez_amarelo, xadrez_azul, poa, listras_rosa,
+  listras_verde, aquarela_lilas, marmore, linho, ceu). As outras só se o pedido dela combinar muito:
   família A: "ano" (o ano gigante) quando é contagem até uma data marcada: prova, concurso, vestibular, residência,
   formatura, casamento; "arcos" quando o texto é afetivo ou de memórias: família, filhos, pet, viagens, fotos,
   diário; "editorial" (faixa larga com o título) para rotina, finanças e dívidas, trabalho, casa, minimalismo.
@@ -358,6 +377,11 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
 "suas 6 matérias têm aba e cor própria, e a loja ganhou uma seção só dela, com pedidos, estoque e postagens").
 Se for o caso, o que não deu para fazer e o que entrou no lugar. Nunca mande ela ignorar, pular ou apagar nada.
 
+## figurinhas_kits (todo planner traz uma página de figurinhas)
+O planner já leva o kit da estética e os gostos que ela marcou. Escolha 0 a 4 kits de contexto pelo que ela conta, mesmo
+se ela não pediu figurinha: saude (biomedicina, enfermagem, medicina, nutrição, farmácia, plantão), moda (loja de roupa,
+brechó, moda), concurso, faculdade, casa, pet, bebe (filhos pequenos, gravidez), financas, leitura, academia, viagem, cozinha.
+
 ## nichos_exemplo (a prévia mostra um planner preenchido de exemplo)
 Escolha 1 exemplo entre: estudante (faculdade ou escola), concurso, mae_casa (mãe, casa, família, pet), empreendedora
 (loja, negócio, vendas), financas, bemestar (rotina, autocuidado), leitura. Se ela mistura dois assuntos fortes
@@ -382,7 +406,7 @@ EXEMPLOS = [
      {"nichos": ["concurso", "bemestar"], "nome": "Júlia", "ano": 2027, "estetica": DEIXA, "formato": "deitado",
       "texto": "Sou técnica de enfermagem, trabalho 12x36 e tô estudando pra residência. Queria controlar meus plantões, "
                "as matérias da prova e quanta água eu bebo. Amo girassol e tons de amarelo, nada muito rosa."},
-     {"nichos_exemplo": ["concurso"], "edital_sugerido": {"Saúde coletiva": ["SUS: princípios e diretrizes", "Lei 8.080/90", "Lei 8.142/90",
+     {"nichos_exemplo": ["concurso"], "figurinhas_kits": ["concurso", "saude"], "edital_sugerido": {"Saúde coletiva": ["SUS: princípios e diretrizes", "Lei 8.080/90", "Lei 8.142/90",
                                              "Atenção básica e ESF", "Vigilância epidemiológica", "Notificação compulsória",
                                              "Indicadores de saúde", "Programa Nacional de Imunizações", "Humanização (PNH)"],
                           "Urgência e emergência": ["Suporte básico de vida", "PCR e RCP", "Classificação de risco",
@@ -402,7 +426,7 @@ EXEMPLOS = [
       "texto": "Quero sair do vermelho e juntar 2 mil pra viajar. Gasto muito com delivery e assinaturas. Pago aluguel, "
                "faculdade e transporte. Gosto de coração e brilho."},
      {"obs": "Montei seu orçamento com as suas categorias e coloquei o desafio das 52 semanas pra viagem.",
-      "nichos_exemplo": ["financas"],
+      "nichos_exemplo": ["financas"], "figurinhas_kits": ["financas"],
       "extras": {"caderno": {"materias": ["Orçamento", "Viagem", "Ideias de renda"], "estilo": "quadriculada",
                              "paginas_por_materia": 6},
                  "figurinhas": {"palavras": ["Pago", "Guardei", "Sem delivery", "Dia de contas", "Viagem"],
@@ -412,7 +436,7 @@ EXEMPLOS = [
       "texto": "Meu cachorro se chama Paçoca, é um vira-lata de 3 anos. Quero lembrar das vacinas, vermífugo, banho e "
                "passeios. Ama ossinho! Quero patinhas no planner todo."},
      {"obs": "O Paçoca ganhou ficha com espaço pra colar a foto dele e patinhas em todas as páginas.",
-      "nichos_exemplo": ["mae_casa"],
+      "nichos_exemplo": ["mae_casa"], "figurinhas_kits": ["pet", "casa"],
       "extras": {"caderno": {"materias": ["Saúde do Paçoca", "Passeios", "Anotações"], "estilo": "pautada",
                              "paginas_por_materia": 6},
                  "figurinhas": {"palavras": ["Banho", "Vacina", "Vermífugo", "Passeio", "Petisco", "Tosa"],
@@ -451,6 +475,7 @@ def _receita_exemplo(arquivo, extra, resp=None):
     for p in rec["paginas"]: p["_motivo"] = motivo_auto(p["bloco"], resp.get("texto"), resp.get("nichos")) or "base de todo planner"
     rec["_materias_citadas"] = extra.get("materias_citadas", [])
     rec["nichos_exemplo"] = extra.get("nichos_exemplo", ["estudante"])
+    rec["figurinhas_kits"] = extra.get("figurinhas_kits", [])
     return para_ia(rec)
 
 
@@ -598,7 +623,7 @@ class Saida:
 def _plano_b(r):
     nicho = next((n for n in r.nichos if n != "outro"), "bemestar")
     rec = receita_padrao(nicho, r.estetica, r.nome, r.ano, r.formato)
-    rec.update(pedido_id=r.pedido_id, mes_inicio=r.mes_inicio, semana_comeca=r.semana_comeca)
+    rec.update(pedido_id=r.pedido_id, mes_inicio=r.mes_inicio, semana_comeca=r.semana_comeca, gostos=list(r.gostos))
     return rec
 
 

@@ -1,0 +1,30 @@
+{
+ "kit": "frutas",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "morango",
+   "arquivo": "01-morango.png"
+  },
+  {
+   "nome": "cereja",
+   "arquivo": "02-cereja.png"
+  },
+  {
+   "nome": "limão",
+   "arquivo": "03-limao.png"
+  },
+  {
+   "nome": "melancia",
+   "arquivo": "04-melancia.png"
+  },
+  {
+   "nome": "pêssego",
+   "arquivo": "05-pessego.png"
+  },
+  {
+   "nome": "abacate",
+   "arquivo": "06-abacate.png"
+  }
+ ]
+}

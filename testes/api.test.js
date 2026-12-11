@@ -99,9 +99,11 @@ test('páginas jurídicas: texto final, sem espaço reservado e com links certos
   assert.match(t, /Termos de Uso e Condições de Compra da Plannita/);
   for (const h of [p, t]) {
     assert.ok(!/advogada|\.md"/.test(h));
-    assert.ok(!/iPad|GoodNotes|Notability|Samsung Notes/i.test(h));
   }
   assert.match(t, /href="\/privacidade"/);
+  // termos V2 (11/12/2026): o Brenno decidiu citar os apps compatíveis pelo nome
+  assert.match(t, /GoodNotes, Notability e Noteshelf/);
+  assert.match(p, /Anthropic/); assert.match(p, /OpenAI/); assert.match(p, /13 anos/);
 });
 
 test('meta: flag META_PIXEL_ATIVO desligada por padrão, nada da Meta na config nem nas páginas', async () => {

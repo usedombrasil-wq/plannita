@@ -1,0 +1,23 @@
+Prontinho, {{nome}}!
+
+O {{titulo}} está pronto e ficou com a sua cara.
+
+O PDF vai anexado neste e-mail e também fica salvo em Meus planners.
+
+Baixar meu planner:
+{{link}}
+
+Como abrir no GoodNotes
+
+1. Abre este e-mail no iPad.
+2. Toca no PDF anexo e escolhe Abrir no GoodNotes (ou Notability, Noteshelf).
+3. Usa no modo leitura pra tocar nas abas e nos links.
+
+Perdeu o arquivo? Ele fica salvo em Meus planners: é só tocar em Baixar meu planner, aqui em cima.
+
+Se você levou o caderno ou as figurinhas, eles também estão em Meus planners.
+
+Ficou alguma dúvida? Responde este e-mail que a gente te ajuda.
+
+--
+Plannita · planners que são a sua cara

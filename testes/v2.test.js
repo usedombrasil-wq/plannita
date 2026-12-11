@@ -107,7 +107,7 @@ before(async () => {
 beforeEach(async () => {
   if (!ok) return;
   chamadas.length = 0; receitaAjuste = null;
-  await db.q(`truncate contas, codigos_login, sessoes, pedidos, previa_imagens, gasto_ia, alertas_teto, eventos, registros, rotinas,
+  await db.q(`truncate contas, codigos_login, sessoes, links_acesso, pedidos, previa_imagens, gasto_ia, alertas_teto, eventos, registros, rotinas,
     stripe_eventos restart identity cascade`);
   fs.rmSync(process.env.EMAILS_DIR, { recursive: true, force: true });
 });
@@ -242,7 +242,7 @@ t2('compra: aceite obrigatório, extras nunca marcados, modo de teste aprova; PD
   assert.equal((await req('GET', `/api/pedido/${p.id}/baixar/figurinhas`, undefined, { chave: p.chave })).status, 200);
   await espera(200);
   const entrega = emails().find((e) => e.modelo === 'entrega');
-  assert.ok(entrega); assert.match(entrega.texto, /\/meus-planners/); assert.deepEqual(entrega.anexos, ['plannita-planner.pdf']);
+  assert.ok(entrega); assert.match(entrega.texto, /\/acesso\/[A-Za-z0-9_-]{40,}/); assert.deepEqual(entrega.anexos, ['plannita-planner.pdf']);
   const pagou = await db.um("select dados from eventos where nome = 'planner_pagou'");
   assert.equal(pagou.dados.props.valor, '49.80');
 });
@@ -367,6 +367,94 @@ t2('lembrete "falta pagar": 1 dia depois da prévia, uma vez, só para quem acei
   assert.equal(await rotinas.lembrarQuemNaoPagou('http://site'), 0);
   const m = emails().filter((e) => e.modelo === 'falta-pagar');
   assert.deepEqual(m.map((e) => e.para), ['sim@exemplo.com']);
+});
+
+// ------------------------------------------------------------------ e-mails: modelos, link de acesso e descadastro
+test('e-mails: os 4 modelos do Theo preenchem tudo, escapam HTML e recusam variável faltando', () => {
+  const email = require('../lib/email');
+  const casos = { codigo: { codigo: '123456' }, entrega: { nome: 'Ana <b>', titulo: 'Rumo à posse', link: 'https://x/acesso/abc' },
+    'falta-pagar': { nome: 'Ana', titulo: 'Meu ano', link: 'https://x/meus-planners', link_sair: 'https://x/sair/tok' },
+    'alerta-teto': { nivel: 80, gasto: '8.00', teto: '10.00', dia: '2026-12-11' } };
+  for (const [modelo, vars] of Object.entries(casos)) {
+    const m = email.montar(modelo, vars);
+    assert.ok(m.assunto && m.html.includes('<html') && m.texto.length > 20, modelo);
+    assert.ok(!/\{\{\w+\}\}/.test(m.html + m.texto + m.assunto), `${modelo}: sobrou variável`);
+  }
+  const e = email.montar('entrega', casos.entrega);
+  assert.ok(e.html.includes('Ana &lt;b&gt;') && !e.html.includes('Ana <b>'));
+  assert.ok(email.montar('falta-pagar', casos['falta-pagar']).html.includes('https://x/sair/tok'));
+  assert.throws(() => email.montar('falta-pagar', { nome: 'Ana', titulo: 'x', link: 'y' }), /link_sair/);
+});
+
+async function compraComLink(emailCliente = 'ana@exemplo.com') {
+  const p = await comPrevia(emailCliente);
+  assert.equal((await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true }, { chave: p.chave })).status, 200);
+  for (let i = 0; i < 40 && !emails().some((e) => e.modelo === 'entrega'); i++) await espera(50);
+  const m = /\/acesso\/([A-Za-z0-9_-]+)/.exec(emails().find((e) => e.modelo === 'entrega').texto);
+  return { p, token: m[1] };
+}
+
+t2('link "Baixar meu planner": entra direto uma vez; usado, vencido ou inválido vai para entrar com aviso; só o hash no banco', async () => {
+  const { token } = await compraComLink();
+  const l = await db.um('select token_hash, expira_em - criado_em as validade from links_acesso');
+  assert.ok(!l.token_hash.includes(token));
+  assert.equal(l.validade.days, 7);
+  const r1 = await req('GET', `/acesso/${token}`);
+  assert.equal(r1.status, 302); assert.equal(r1.h.get('location'), '/meus-planners');
+  const ck = r1.h.get('set-cookie'); assert.match(ck, /plannita_sessao=.+HttpOnly/);
+  const eu = await req('GET', '/api/eu', undefined, { cookie: ck.split(';')[0] });
+  assert.equal(eu.status, 200);
+  const r2 = await req('GET', `/acesso/${token}`);
+  assert.equal(r2.status, 302); assert.equal(r2.h.get('location'), '/entrar?aviso=link'); assert.equal(r2.h.get('set-cookie'), null);
+  // vencido
+  const { token: t2v } = await (async () => { await db.q('truncate links_acesso'); fs.rmSync(process.env.EMAILS_DIR, { recursive: true, force: true });
+    return compraComLink('bia@exemplo.com'); })();
+  await db.q("update links_acesso set expira_em = now() - interval '1 minute'");
+  const r3 = await req('GET', `/acesso/${t2v}`);
+  assert.equal(r3.status, 302); assert.equal(r3.h.get('location'), '/entrar?aviso=vencido');
+  assert.equal((await req('GET', '/acesso/nao-existe-esse-token-aqui-123')).h.get('location'), '/entrar?aviso=link');
+  const pg = await req('GET', '/entrar?aviso=link');
+  assert.equal(pg.status, 200);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'entrar.js'), 'utf8'), /Esse link já foi usado\. Pede um código/);
+});
+
+t2('descadastro: link do rodapé (GET) e um clique (POST) tiram da lista; cabeçalhos List-Unsubscribe; código e entrega continuam', async () => {
+  const a1 = await novoPedido('sim@exemplo.com', { lista: true });
+  const a2 = await novoPedido('dois@exemplo.com', { lista: true });
+  for (const p of [a1, a2]) {
+    await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: p.ip });
+    await ate(p.id, p.chave, (x) => x.status === 'previa');
+  }
+  await db.q("update pedidos set gerado_em = now() - interval '25 hours'");
+  const rotinas = require('../lib/rotinas');
+  assert.equal(await rotinas.lembrarQuemNaoPagou('http://site'), 2);
+  const m = emails().filter((e) => e.modelo === 'falta-pagar');
+  const sairDe = (para) => {
+    const e = m.find((x) => x.para === para);
+    assert.match(e.texto, /http:\/\/site\/sair\/\S+/);
+    assert.equal(e.cabecalhos['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+    const link = /<(http:\/\/site\/sair\/[^>]+)>/.exec(e.cabecalhos['List-Unsubscribe'])[1];
+    return link.replace('http://site', '');
+  };
+  // "Ver minha prévia": link de acesso que abre direto a prévia daquele pedido
+  const ver = /\/acesso\/([A-Za-z0-9_-]+)/.exec(m.find((x) => x.para === 'sim@exemplo.com').texto)[1];
+  const rv = await req('GET', `/acesso/${ver}`);
+  assert.equal(rv.status, 302); assert.equal(rv.h.get('location'), `/montar?pedido=${a1.id}`);
+  const g = await req('GET', sairDe('sim@exemplo.com'));
+  assert.equal(g.status, 200); assert.match(g.bytes.toString(), /Pronto, você saiu da lista/);
+  const p = await req('POST', sairDe('dois@exemplo.com'), 'List-Unsubscribe=One-Click', { cabecalhos: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+  assert.equal(p.status, 200);
+  assert.deepEqual((await db.q('select email, lista, saiu_da_lista_em is not null as saiu from contas order by email')),
+    [{ email: 'dois@exemplo.com', lista: false, saiu: true }, { email: 'sim@exemplo.com', lista: false, saiu: true }]);
+  assert.equal((await req('POST', sairDe('dois@exemplo.com'))).status, 200);          // de novo: continua 200
+  const falso = await req('GET', '/sair/abc.def');
+  assert.equal(falso.status, 200); assert.match(falso.bytes.toString(), /Não achamos esse link/);
+  assert.ok(!/[\[\]]/.test(g.bytes.toString()));                                      // página pública sem colchetes
+  // quem saiu não recebe mais "falta pagar", mas o código de acesso continua chegando
+  await db.q('update pedidos set lembrete_em = null');
+  assert.equal(await rotinas.lembrarQuemNaoPagou('http://site'), 0);
+  assert.equal((await req('POST', '/api/entrar', { email: 'sim@exemplo.com' }, { ip: '10.9.9.9' })).status, 200);
+  assert.ok(emails().some((e) => e.modelo === 'codigo' && e.para === 'sim@exemplo.com'));
 });
 
 // ------------------------------------------------------------------ eventos, páginas e voz

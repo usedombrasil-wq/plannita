@@ -1,0 +1,12 @@
+Gasto de IA em {{nivel}}% do teto
+
+Dia: {{dia}}
+Gasto: US$ {{gasto}}
+Teto: US$ {{teto}}
+
+Em 100%, as prévias novas saem com o planner padrão e a voz e o enfeite desenhado ficam desligados até a meia-noite de Brasília. Pedidos pagos não são afetados.
+
+O gasto do dia e do mês fica em /admin/gastos.
+
+--
+Alerta automático da Plannita. Vai só pra equipe.

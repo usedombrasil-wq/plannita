@@ -1,0 +1,15 @@
+Sua prévia está te esperando
+
+Oi, {{nome}}! O {{titulo}} que você montou continua salvo, com as suas cores e do seu jeito.
+
+Quer mudar alguma coisa antes de comprar? Se ainda tiver ajustes, dá pra pedir direto na prévia.
+
+Ver minha prévia:
+{{link}}
+
+A prévia fica guardada por 30 dias.
+
+--
+Plannita · planners que são a sua cara
+Você recebeu este e-mail porque aceitou receber novidades da Plannita.
+Não quero mais receber estes e-mails: {{link_sair}}

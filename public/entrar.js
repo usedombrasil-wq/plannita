@@ -6,11 +6,19 @@
   const $ = (i) => document.getElementById(i);
   let email = '';
   let espera = null;
+  // vindo de um link de e-mail já usado ou vencido: aviso gentil, nunca página de erro
+  const AVISOS = {
+    link: 'Esse link já foi usado. Pede um código que a gente te manda.',
+    vencido: 'Esse link venceu (ele vale 7 dias). Pede um código que a gente te manda.',
+  };
+  let aviso = AVISOS[new URLSearchParams(location.search).get('aviso')] || '';
+  if (aviso) history.replaceState(null, '', '/entrar');
 
   function telaEmail(erro) {
     app.innerHTML = `<section class="tela">
       <div class="marca-topo"><a href="/"><img src="/ds/logos/plannita-wordmark.svg" alt="Plannita"></a></div>
       <h1 class="t1">Meus planners</h1>
+      ${aviso ? `<p class="aviso-link" role="status" style="background:var(--brand-tint);border-radius:16px;padding:12px 16px;margin:0 0 16px;font-weight:600">${esc(aviso)}</p>` : ''}
       <p class="sub">Coloca o e-mail que você usou no seu planner. A gente manda um código pra você entrar, sem senha.</p>
       <div class="campo"><label for="email">Seu e-mail</label>
         <input class="entrada" id="email" type="email" autocomplete="email" inputmode="email" maxlength="120" value="${esc(email)}" placeholder="voce@email.com"></div>

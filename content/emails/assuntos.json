@@ -1,0 +1,38 @@
+{
+ "codigo": {
+  "assunto": "Seu código da Plannita: {{codigo}}",
+  "pre_cabecalho": "Use pra entrar em Meus planners. Ele vale por 10 minutos.",
+  "variaveis": [
+   "codigo"
+  ]
+ },
+ "entrega": {
+  "assunto": "Prontinho, {{nome}}! Seu planner chegou",
+  "pre_cabecalho": "O {{titulo}} já está pronto pra baixar e usar no GoodNotes.",
+  "variaveis": [
+   "link",
+   "nome",
+   "titulo"
+  ]
+ },
+ "falta-pagar": {
+  "assunto": "{{nome}}, sua prévia está te esperando",
+  "pre_cabecalho": "O {{titulo}} continua salvo, do jeitinho que você montou.",
+  "variaveis": [
+   "link",
+   "link_sair",
+   "nome",
+   "titulo"
+  ]
+ },
+ "alerta-teto": {
+  "assunto": "Plannita: gasto de IA em {{nivel}}% do teto de hoje",
+  "pre_cabecalho": "Hoje o gasto com IA chegou a US$ {{gasto}} de US$ {{teto}}.",
+  "variaveis": [
+   "dia",
+   "gasto",
+   "nivel",
+   "teto"
+  ]
+ }
+}

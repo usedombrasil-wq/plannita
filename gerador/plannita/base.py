@@ -60,6 +60,21 @@ def quebrar(c, s, f, tam, largura):
     return linhas
 
 
+def quebrar_equilibrado(c, s, f, tam, largura):
+    """título em até 2 linhas com as linhas parecidas no tamanho: nunca deixa uma palavra curta sozinha embaixo
+    ("Psicologia" / "no céu", e não "Psicologia no" / "céu"). Se não couber em 2, cai na quebra normal."""
+    if c.stringWidth(s, f, tam) <= largura: return [s]
+    ps = s.split()
+    melhor = None
+    for i in range(1, len(ps)):
+        a, b = " ".join(ps[:i]), " ".join(ps[i:])
+        wa, wb = c.stringWidth(a, f, tam), c.stringWidth(b, f, tam)
+        if wa > largura or wb > largura: continue
+        nota = max(wa, wb) + (largura * 0.25 if len(ps[i:]) == 1 and len(b) <= 4 else 0)   # palavra curta sozinha: evita
+        if melhor is None or nota < melhor[0]: melhor = (nota, [a, b])
+    return melhor[1] if melhor else quebrar(c, s, f, tam, largura)
+
+
 def caixa(c, x, y, w, h, r=0, fill=None, stroke=None, lw=1, dash=None, alpha=1):
     c.saveState()
     if fill is not None: c.setFillColor(fill)

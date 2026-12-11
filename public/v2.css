@@ -1,6 +1,10 @@
 /* Telas da v2 (montar, prontinho, entrar, meus planners). Valores das telas aprovadas em design/telas-html. */
 @font-face { font-family: 'Plannita Playfair'; src: url('/fontes/Playfair-Regular.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: 'Plannita Caveat'; src: url('/fontes/Caveat-Bold.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Plannita DM Serif'; src: url('/fontes/DMSerifDisplay-Regular.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Plannita Fraunces'; src: url('/fontes/Fraunces72ptSoft-SemiBold.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Plannita Playfair Italico'; src: url('/fontes/Playfair-Italic.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Plannita Shrikhand'; src: url('/fontes/Shrikhand-Regular.ttf') format('truetype'); font-display: swap; }
 
 html, body { margin: 0; background: var(--bg); }
 a.pl-btn { text-decoration: none; }
@@ -80,7 +84,10 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
 .fonte .nome { font-family: var(--font-body); font-size: 12px; font-weight: 700; color: var(--ink-muted); }
 .f-auto .amostra { font-family: var(--font-body); font-size: 16px; font-weight: 700; }
 .f-fofa .amostra { font-family: var(--font-display); font-weight: 600; }
-.f-elegante .amostra { font-family: 'Plannita Playfair', Georgia, serif; }
+.f-elegante .amostra { font-family: 'Plannita DM Serif', Georgia, serif; }
+.f-editorial .amostra { font-family: 'Plannita Fraunces', Georgia, serif; }
+.f-romantica .amostra { font-family: 'Plannita Playfair Italico', Georgia, serif; font-style: italic; }
+.f-retro .amostra { font-family: 'Plannita Shrikhand', cursive; font-size: 20px; }
 .f-caderno .amostra { font-family: 'Plannita Caveat', cursive; font-size: 26px; }
 
 /* e-mail */

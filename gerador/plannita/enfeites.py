@@ -855,6 +855,22 @@ def gota(d, s, k):
     d.depois.append(_linha(H("#FFFFFF"), max(0.7, 0.08 * s), (-0.36 * s, -0.12 * s), (-0.38 * s, -0.4 * s), (-0.22 * s, -0.58 * s), (-0.1 * s, -0.6 * s), curva=True))
 
 
+def cofrinho(d, s, k):
+    """porquinho de moeda simples, chapado (pedido do kit: "uns cofrinhos")"""
+    corpo = k.livre(0); escuro_ = escurecer(corpo, 0.18); moeda = k.natural("#F2C14E"); olho = k.escuro()
+    for x in (-0.42, -0.12, 0.2, 0.48):                                        # perninhas
+        d.ret((x - 0.09) * s, -0.72 * s, 0.18 * s, 0.3 * s, 0.07 * s, escuro_)
+    d.elipse(0.02 * s, -0.08 * s, 0.86 * s, 0.6 * s, corpo)                   # corpo
+    d.caminho(lambda p: (p.moveTo(0.3 * s, 0.4 * s), p.lineTo(0.5 * s, 0.8 * s), p.lineTo(0.62 * s, 0.32 * s), p.close()), escuro_)  # orelha
+    d.elipse(0.82 * s, -0.06 * s, 0.17 * s, 0.22 * s, escuro_)                 # focinho
+    d.circulo(0.79 * s, 0.0, 0.035 * s, olho); d.circulo(0.86 * s, -0.11 * s, 0.035 * s, olho)
+    d.circulo(0.42 * s, 0.16 * s, 0.065 * s, olho)                             # olho
+    d.circulo(-0.2 * s, 0.74 * s, 0.2 * s, moeda)                              # moeda entrando
+    d.ret(-0.38 * s, 0.47 * s, 0.36 * s, 0.07 * s, 0.035 * s, escurecer(corpo, 0.35))  # fenda da moeda
+    d.depois.append(_linha(escurecer(moeda, 0.25), max(0.6, 0.05 * s), (-0.2 * s, 0.64 * s), (-0.2 * s, 0.86 * s)))
+    d.depois.append(_linha(escurecer(corpo, 0.3), max(0.6, 0.05 * s), (-0.84 * s, 0.02 * s), (-0.98 * s, 0.12 * s), (-0.94 * s, -0.06 * s), (-1.04 * s, 0.0), curva=True))
+
+
 # ===================================================================== catálogo
 # nome -> (função, rótulo, palavras/frases que levam a ele separadas por vírgula, uso)
 # uso: "cliente" pode ser pedido pela cliente; "interno" é só das estéticas
@@ -908,6 +924,7 @@ CATALOGO = {
     "planeta": (planeta, "planeta", "planeta, planetas, espaço, universo, galáxia", "cliente"),
     "cometa": (cometa, "cometa", "cometa, cometas, estrela cadente", "cliente"),
     "trevo": (trevo, "trevo", "trevo, trevos, trevo de quatro folhas, sorte", "cliente"),
+    "cofrinho": (cofrinho, "cofrinho", "cofrinho, cofrinhos, porquinho, porquinhos, cofre, poupança, poupar, economia, economizar, moeda, moedas, cofrinho de moedas", "cliente"),
     "gota": (gota, "gota", "gota, gotas, gotinha, água, beber água, hidratação, chuva", "cliente"),
     "enso": (enso, "círculo zen", "círculo zen, enso", "interno"),
 }

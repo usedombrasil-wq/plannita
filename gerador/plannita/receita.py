@@ -38,6 +38,8 @@ class TemaReceita(_M):
                                               description="as palavras que a cliente pediu de enfeite, como ela escreveu")
     enfeite: Optional[Texto(30)] = None          # formato antigo (um só); vira `enfeites`
     capa: Optional[Literal[tuple(CAPAS_LIVRE)]] = None
+    familia: Optional[Literal["A", "B"]] = Field(None, description="A = clean editorial (creme, serifa, enfeite mínimo); "
+                                                 "B = fofa ilustrada (pastel, enfeites, washi)")
 
 
 class Capa(_M):
@@ -83,5 +85,7 @@ class Receita(_M):
     paginas: List[Pagina] = Field(min_length=1, max_length=LIMITE_TIPOS)
     abas_laterais: Literal["meses", "nenhuma"] = "meses"
     observacoes_para_a_cliente: Optional[Texto(400)] = None
+    frases: List[Texto(60)] = Field(default_factory=list, max_length=12,
+                                    description="frases curtas da semana, no tom dela (uma por semana, em rodízio)")
     extras: Extras = Field(default_factory=Extras, description="caderno e figurinhas (order bumps), no mesmo tema")
     imagens: List[dict] = Field(default_factory=list, description="reservado para depois (foto do pet): na fase 1 fica vazio")

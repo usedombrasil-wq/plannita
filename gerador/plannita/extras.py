@@ -40,7 +40,7 @@ def gerar_caderno(receita):
     n = cfg.paginas_por_materia; nome1 = (rec.nome or "").split(" ")[0]
     for k, m in enumerate(mats): P.secao(m, f"c{k}", f"{n} páginas {cfg.estilo}s", n + 1)
 
-    P.add("capa", lambda c: (desenhar_capa(c, t, f, "Meu caderno", rec.capa.titulo, rec.nome or None), link(c, "indice", 0, 0, f.w, f.h)))
+    P.add("capa", lambda c: (desenhar_capa(c, t, f, "Meu caderno", rec.capa.titulo, rec.nome or None, ano=rec.ano), link(c, "indice", 0, 0, f.w, f.h)))
     ctx_i = Ctx(P=P, t=t, f=f, receita=rec, p=BLOCOS["indice"].Params(), titulo=f"Caderno de {nome1}" if nome1 else "Meu caderno",
                 secao="indice")
     P.add("indice", lambda c: _desenhar(P, BLOCOS["indice"], ctx_i, c))
@@ -124,6 +124,85 @@ def _selo(t, texto, k, enfeite=None, tam=22):
     return w + 12, h + 30, fn
 
 
+# figurinhas de frase (guia visual, seção 6): etiqueta, texto em curva, retrô bold e carimbo; sempre com contorno branco
+def _frase_etiqueta(t, texto, k, tam=20):
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    fonte = t.f_negrito; w = stringWidth(texto, fonte, tam) + 56; h = tam * 2.2; cor = t.acentos[k % len(t.acentos)]
+
+    def fn(c, cx, cy):
+        from .adorno import etiqueta
+        caixa(c, cx - w / 2 - 6, cy - h / 2 - 6, w + 12, h + 12, h / 2, fill="#FFFFFF")
+        etiqueta(c, cx, cy, texto, t, tam, fundo=cor, cor=t.txt_acento, largura_max=w)
+    return w + 12, h + 12, fn
+
+
+def _frase_curva(t, texto, k, tam=19):
+    """texto em arco por cima de um enfeite, sobre um disco"""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    fonte = t.f_titulo; larg = stringWidth(texto, fonte, tam)
+    R = max(52, larg / math.pi * 1.25); cor = t.acentos[k % len(t.acentos)]
+    enf = (list(t.enfeites) or ["coracao"])[k % max(1, len(t.enfeites) or 1)]
+
+    def fn(c, cx, cy):
+        c.saveState(); c.setFillColor("#FFFFFF"); c.circle(cx, cy, R + tam * 0.9 + 6, fill=1, stroke=0)
+        c.setFillColor(t.tinto(cor, 0.35)); c.circle(cx, cy, R + tam * 0.9, fill=1, stroke=0); c.restoreState()
+        desenhar(c, enf, cx, cy - R * 0.08, R * 0.5, t, k, contorno="#FFFFFF")
+        ang_total = larg / R; a = math.pi / 2 + ang_total / 2
+        for ch in texto:
+            wc = stringWidth(ch, fonte, tam); a -= wc / R / 2
+            x = cx + R * math.cos(a); y = cy + R * math.sin(a)
+            c.saveState(); c.translate(x, y); c.rotate(math.degrees(a) - 90)
+            c.setFont(fonte, tam); c.setFillColor(t.tinta); c.drawCentredString(0, -tam * 0.3, ch); c.restoreState()
+            a -= wc / R / 2
+    d = 2 * (R + tam * 0.9 + 6)
+    return d, d, fn
+
+
+def _frase_retro(t, texto, k, tam=24):
+    """letra display bold (Shrikhand), com sombra chapada e contorno branco"""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    from . import fontes
+    fonte = fontes.titulo("Shrikhand")[0]; cor = t.acentos[k % len(t.acentos)]
+    ls = quebrar_curto(texto); w = max(stringWidth(l, fonte, tam) for l in ls) + 40; h = len(ls) * tam * 1.15 + 34
+
+    def fn(c, cx, cy):
+        caixa(c, cx - w / 2, cy - h / 2, w, h, 18, fill="#FFFFFF")
+        caixa(c, cx - w / 2 + 6, cy - h / 2 + 6, w - 12, h - 12, 14, fill=cor)
+        y = cy + (len(ls) - 1) * tam * 0.575 - tam * 0.34
+        for l in ls:
+            txt(c, cx + 2, y - 2, l, fonte, tam, t.tinta, "center"); txt(c, cx, y, l, fonte, tam, "#FFFFFF", "center"); y -= tam * 1.15
+    return w, h, fn
+
+
+def _frase_carimbo(t, texto, k, tam=15):
+    """carimbo: borda dupla, texto em caixa-alta, levemente girado"""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    fonte = t.f_negrito; ls = quebrar_curto(texto.upper(), 16)
+    w = max(stringWidth(l, fonte, tam) for l in ls) + 48; h = len(ls) * tam * 1.25 + 36; cor = t.forte
+
+    def fn(c, cx, cy):
+        c.saveState(); c.translate(cx, cy); c.rotate(-6 if k % 2 else 5)
+        caixa(c, -w / 2 - 6, -h / 2 - 6, w + 12, h + 12, 10, fill="#FFFFFF")
+        caixa(c, -w / 2, -h / 2, w, h, 8, fill=t.papel, stroke=cor, lw=2.4)
+        caixa(c, -w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 5, stroke=cor, lw=0.9)
+        y = (len(ls) - 1) * tam * 0.625 - tam * 0.34
+        for l in ls: txt(c, 0, y, l, fonte, tam, cor, "center"); y -= tam * 1.25
+        c.restoreState()
+    return w + 30, h + 30, fn
+
+
+def quebrar_curto(texto, limite=18):
+    ps, ls, at = texto.split(), [], ""
+    for p in ps:
+        if at and len(at) + 1 + len(p) > limite: ls.append(at); at = p
+        else: at = (at + " " + p).strip()
+    if at: ls.append(at)
+    return ls[:3]
+
+
+ESTILOS_FRASE = [_frase_etiqueta, _frase_curva, _frase_retro, _frase_carimbo]
+
+
 def _lista_figurinhas(rec, t):
     figs, k = [], 0
     enf = list(t.enfeites) or ["coracao", "estrela", "brilho"]
@@ -135,8 +214,10 @@ def _lista_figurinhas(rec, t):
             figs.append(_Fig(f"enfeite-{e}-{v + 1}", s * 2.6, s * 2.6,
                              lambda c, cx, cy, e=e, v=v, s=s: desenhar(c, e, cx, cy, s, t, v, contorno="#FFFFFF")))
     cfg = rec.extras.figurinhas
-    for j, fr in enumerate((list(cfg.frases) + FRASES)[:6]):
-        w, h, fn = _selo(t, fr, j, enf[j % len(enf)]); figs.append(_Fig(f"frase-{_slug(fr)}", w, h, fn))
+    for j, fr in enumerate((list(cfg.frases) + FRASES)[:8]):   # metade das figurinhas são frases, cada uma num estilo
+        estilo = ESTILOS_FRASE[j % len(ESTILOS_FRASE)] if j < 4 else _selo
+        w, h, fn = estilo(t, fr, j) if estilo is not _selo else _selo(t, fr, j, enf[j % len(enf)])
+        figs.append(_Fig(f"frase-{_slug(fr)}", w, h, fn))
     nome1 = (rec.nome or "").split(" ")[0]
     for j, s in enumerate([nome1, rec.capa.titulo][: 2 if nome1 else 1]):
         if not s: continue

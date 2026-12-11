@@ -121,7 +121,7 @@ def _mes_da_semana(P, j):
 
 
 def _desenhar(P, b, ctx, c):
-    ctx.c = c
+    ctx.c = c; P.t.ornados = 0            # família A: conta os enfeites desta página (máx. 1)
     if not b.cru:
         P.moldura(c, ctx.secao, ctx.mes)
         sub = b.sub(ctx) if b.sub else None

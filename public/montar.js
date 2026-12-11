@@ -23,9 +23,12 @@
   ];
   const FONTES = [
     { id: '', nome: 'Automática', amostra: 'A gente escolhe', cls: 'f-auto' },
-    { id: 'fofa', nome: 'Redondinha', amostra: 'Meu planner', cls: 'f-fofa' },
     { id: 'elegante', nome: 'Elegante', amostra: 'Meu planner', cls: 'f-elegante' },
-    { id: 'caderno', nome: 'Escrita à mão', amostra: 'Meu planner', cls: 'f-caderno' },
+    { id: 'editorial', nome: 'Editorial suave', amostra: 'Meu planner', cls: 'f-editorial' },
+    { id: 'caderno', nome: 'Caderno', amostra: 'Meu planner', cls: 'f-caderno' },
+    { id: 'romantica', nome: 'Romântica', amostra: 'Meu planner', cls: 'f-romantica' },
+    { id: 'fofa', nome: 'Fofa', amostra: 'Meu planner', cls: 'f-fofa' },
+    { id: 'retro', nome: 'Retrô', amostra: 'Meu planner', cls: 'f-retro' },
   ];
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   const ATALHOS = [

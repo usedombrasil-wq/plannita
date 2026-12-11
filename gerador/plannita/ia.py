@@ -118,7 +118,10 @@ def schema_ia():
         "fontes": _enum([""] + list(fontes.COMBINACOES), "combinação pronta de fontes; vazio usa fonte_titulo/fonte_texto ou as da base"),
         "enfeites": _lista(_enum(DA_CLIENTE), "0 a 3 enfeites do catálogo"),
         "enfeites_pedidos": _lista({"type": "string"}, "as coisas que a cliente pediu de enfeite, como ela escreveu (0 a 8)"),
-        "capa": _enum([""] + CAPAS_LIVRE, "composição da capa, só para a base livre; vazio escolhe sozinho"),
+        "capa": _enum([""] + CAPAS_LIVRE, "composição da capa; 'ano', 'arcos' e 'editorial' valem em qualquer base (família A); "
+                      "as outras só na base livre; vazio escolhe sozinho"),
+        "familia": _enum(["", "A", "B"], "A = limpo e editorial (creme, serifa, quase sem enfeite); B = fofo ilustrado; "
+                         "vazio segue a estética"),
     })
     pagina = _obj({
         "bloco": _enum(BLOCOS_IA),
@@ -137,6 +140,7 @@ def schema_ia():
         "paginas": _lista(pagina, "as seções do planner, na ordem (sem capa e sem índice)"),
         "abas_laterais": _enum(["meses", "nenhuma"]),
         "observacoes_para_a_cliente": _s("1 ou 2 frases para a cliente (até 400 letras)"),
+        "frases": _lista({"type": "string"}, "4 a 12 frases curtas da semana, no tom dela (até 60 letras cada)"),
         "extras": _obj({
             "caderno": _obj({"materias": _lista({"type": "string"}, "seções do caderno (até 12, até 24 letras cada)"),
                              "estilo": _enum(["pontilhada", "pautada", "quadriculada", "lisa"]),
@@ -155,7 +159,8 @@ def para_ia(rec):
             "acentos": list(tm.get("acentos") or []), "fonte_titulo": tm.get("fonte_titulo") or "",
             "fonte_texto": tm.get("fonte_texto") or "", "fontes": tm.get("fontes") or "",
             "enfeites": [e for e in (tm.get("enfeites") or ([tm["enfeite"]] if tm.get("enfeite") else [])) if e in DA_CLIENTE],
-            "enfeites_pedidos": list(tm.get("enfeites_pedidos") or []), "capa": tm.get("capa") or ""}
+            "enfeites_pedidos": list(tm.get("enfeites_pedidos") or []), "capa": tm.get("capa") or "",
+            "familia": tm.get("familia") or ""}
     paginas = [{"bloco": p["bloco"], "motivo": p.get("_motivo") or "", "titulo": p.get("titulo") or "", "rotulo": p.get("rotulo") or "",
                 "repetir": p.get("repetir") or "", "quantidade": p.get("quantidade", 1),
                 "params_json": json.dumps(p.get("params") or {}, ensure_ascii=False)}
@@ -164,16 +169,28 @@ def para_ia(rec):
     return {"tema": tema, "capa": {"titulo": rec["capa"]["titulo"], "subtitulo": rec["capa"].get("subtitulo") or ""},
             "materias_citadas": list(rec.get("_materias_citadas") or []), "paginas": paginas, "abas_laterais": rec.get("abas_laterais", "meses"),
             "observacoes_para_a_cliente": rec.get("observacoes_para_a_cliente") or "",
+            "frases": list(rec.get("frases") or []),
             "extras": {"caderno": {"materias": list(cad.get("materias") or []), "estilo": cad.get("estilo", "pautada"),
                                    "paginas_por_materia": cad.get("paginas_por_materia", 8)},
                        "figurinhas": {"palavras": list(fig.get("palavras") or []), "frases": list(fig.get("frases") or [])}}}
+
+
+def _curto(s, n):
+    """corta na última palavra que cabe (nome de matéria do caderno, etiqueta de figurinha): evita reprovar a
+    receita inteira e gastar uma segunda chamada só por um texto de extra um pouco comprido"""
+    s = " ".join((s or "").split())
+    if len(s) <= n: return s
+    corte = s[:n + 1].rsplit(" ", 1)[0].rstrip(" ,;:-–·")
+    while corte.rsplit(" ", 1)[-1].lower() in ("e", "de", "da", "do", "das", "dos", "com", "para", "a", "o", "em") and " " in corte:
+        corte = corte.rsplit(" ", 1)[0]                          # não termina em "e", "de"...
+    return corte if len(corte) >= n * 0.5 else s[:n].rstrip()
 
 
 def da_ia(d, r, base_fixa=None):
     """Formato da IA -> receita (dict). Devolve (receita, problemas de leitura dos params)."""
     problemas = []; tm = d.get("tema") or {}
     tema = {"base": base_fixa or tm.get("base") or "livre"}
-    for k in ("fundo", "papel", "tinta", "marca", "fonte_titulo", "fonte_texto", "fontes", "capa"):
+    for k in ("fundo", "papel", "tinta", "marca", "fonte_titulo", "fonte_texto", "fontes", "capa", "familia"):
         v = (tm.get(k) or "").strip()
         if v: tema[k] = v
     if tm.get("acentos"): tema["acentos"] = [a.strip() for a in tm["acentos"]][:6]
@@ -201,11 +218,12 @@ def da_ia(d, r, base_fixa=None):
                     "subtitulo": (capa.get("subtitulo") or "").strip() or None},
            "paginas": paginas, "abas_laterais": d.get("abas_laterais") or "meses",
            "observacoes_para_a_cliente": (d.get("observacoes_para_a_cliente") or "").strip() or None,
-           "extras": {"caderno": {"materias": [m.strip() for m in cad.get("materias") or [] if m.strip()],
+           "frases": [_curto(f, 60) for f in d.get("frases") or [] if f.strip()][:12],
+           "extras": {"caderno": {"materias": [_curto(m, 24) for m in cad.get("materias") or [] if m.strip()],
                                   "estilo": cad.get("estilo") or "pautada",
                                   "paginas_por_materia": cad.get("paginas_por_materia") or 8},
-                      "figurinhas": {"palavras": [w.strip() for w in fig.get("palavras") or [] if w.strip()],
-                                     "frases": [w.strip() for w in fig.get("frases") or [] if w.strip()]}}}
+                      "figurinhas": {"palavras": [_curto(w, 18) for w in fig.get("palavras") or [] if w.strip()],
+                                     "frases": [_curto(w, 32) for w in fig.get("frases") or [] if w.strip()]}}}
     return rec, problemas
 
 
@@ -255,6 +273,20 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
 - "Deixa com a gente": use a base "livre" e crie a paleta pelo que ela contou (fundo claro, papel quase branco, tinta
   escura e legível, marca e 6 acentos harmônicos), ou uma das bases se ela descrever exatamente aquele clima.
   Cachorrinhos combina com pet; zen com calma e minimalismo; dark_pastel com fundo escuro.
+- Família visual: "A" (limpo editorial: creme, tinta marrom-escuro, títulos em serifa, linhas finas, quase sem
+  enfeite) para quem pede algo clean, minimalista, elegante, bege, aesthetic, "estilo caderno de faculdade"; "B" (fofo
+  ilustrado, cores e enfeites) para quem pede fofo, colorido, kawaii, divertido. Zen e Syllabus já são A; Visão vai para
+  A se ela pedir algo clean. Na família A, use no máximo 1 enfeite.
+- Capa (campo tema.capa), escolhida pelo texto dela, nunca sempre a mesma:
+  família A: "ano" (o ano gigante) quando é contagem até uma data marcada: prova, concurso, vestibular, residência,
+  formatura, casamento; "arcos" quando o texto é afetivo ou de memórias: família, filhos, pet, viagens, fotos,
+  diário; "editorial" (faixa larga com o título) para rotina, finanças e dívidas, trabalho, casa, minimalismo.
+  família B (base livre): "faixa" (faixa diagonal com o título) para estudo, trabalho, metas; "padrao" (moldura
+  cheia de enfeites) para casa, pet, fofura, kawaii, hobbies; "canto" e "selo" só se ela pedir algo bem delicado ou de etiqueta.
+- fontes: escolha a combinação que conversa com ela: elegante, editorial ou romantica (família A, serifadas),
+  caderno (letra à mão), fofa ou retro (família B). Vazio deixa a da estética.
+- frases: 4 a 12 frases curtas para o canto das semanas, no tom dela e no assunto dela (estudo, casa, dinheiro...),
+  carinhosas e sem clichê de autoajuda pesada. Nunca falam de corpo, peso, comida ou saúde.
 - Respeite o que ela NÃO quer ("nada muito rosa"). A tinta precisa de contraste forte com fundo e papel.
 - enfeites: até 3 do catálogo, os que mais combinam com o que ela pediu. enfeites_pedidos: tudo o que ela pediu de
   enfeite, do jeito que escreveu (mesmo se não existir no catálogo; aí use o mais parecido em `enfeites`, ou nenhum e
@@ -281,6 +313,8 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
   no planner.
 - Fotos: o planner não recebe fotos. Se ela quiser, use a ficha com espaço "cole aqui sua foto" (bloco ficha, foto).
 - Nada de colchetes, preços, links ou instruções técnicas nos textos do planner.
+- Estudo: escreva "lição de casa" (ou "Lições", "Tarefas da escola"), nunca "tarefas de casa", quando o assunto é
+  escola, cursinho ou faculdade. "Tarefas de casa" é só para quem fala de cuidar da casa.
 
 ## observacoes_para_a_cliente
 1 ou 2 frases, falando com ela ("Coloquei...", "Separei..."): o que você fez de especial e, se for o caso, o que não

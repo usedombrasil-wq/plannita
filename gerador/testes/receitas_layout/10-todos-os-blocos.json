@@ -1,207 +1,220 @@
 {
- "versao": 1,
- "nome": "Teste",
- "ano": 2027,
- "formato": "deitado",
- "tema": {
-  "base": "livre",
-  "enfeites": [
-   "flor",
-   "coracao"
+  "versao": 1,
+  "nome": "Teste",
+  "ano": 2027,
+  "formato": "deitado",
+  "tema": {
+    "base": "livre",
+    "enfeites": [
+      "flor",
+      "coracao"
+    ]
+  },
+  "capa": {
+    "titulo": "Todos os blocos",
+    "subtitulo": "teste de layout"
+  },
+  "paginas": [
+    {
+      "bloco": "indice"
+    },
+    {
+      "bloco": "home",
+      "params": {
+        "lembretes": [
+          "Regar as plantas",
+          "Lição de casa de inglês"
+        ]
+      }
+    },
+    {
+      "bloco": "calendario_ano"
+    },
+    {
+      "bloco": "tabela",
+      "params": {
+        "colunas": [
+          "Item",
+          "Quando",
+          "Feito"
+        ]
+      }
+    },
+    {
+      "bloco": "checklist"
+    },
+    {
+      "bloco": "rastreador_mensal"
+    },
+    {
+      "bloco": "grade_horario"
+    },
+    {
+      "bloco": "cornell"
+    },
+    {
+      "bloco": "diario"
+    },
+    {
+      "bloco": "roda_vida"
+    },
+    {
+      "bloco": "metas"
+    },
+    {
+      "bloco": "metas_trimestre"
+    },
+    {
+      "bloco": "orcamento_mes"
+    },
+    {
+      "bloco": "dividas"
+    },
+    {
+      "bloco": "desafio_economia"
+    },
+    {
+      "bloco": "contagem_regressiva",
+      "params": {
+        "dias": 100
+      }
+    },
+    {
+      "bloco": "edital",
+      "params": {
+        "materias": [
+          {
+            "nome": "Português",
+            "topicos": [
+              "Crase",
+              "Regência",
+              "Concordância"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "bloco": "ciclo_estudos",
+      "params": {
+        "materias": [
+          {
+            "nome": "Inglês",
+            "horas": 2
+          },
+          {
+            "nome": "Excel",
+            "horas": 1
+          },
+          {
+            "nome": "Leitura",
+            "horas": 1
+          }
+        ]
+      }
+    },
+    {
+      "bloco": "caderno_erros"
+    },
+    {
+      "bloco": "revisao_espacada"
+    },
+    {
+      "bloco": "entradas_saidas"
+    },
+    {
+      "bloco": "gastos_dia"
+    },
+    {
+      "bloco": "contas_pagar"
+    },
+    {
+      "bloco": "metas_dinheiro",
+      "params": {
+        "metas": [
+          "Reserva",
+          "Viagem"
+        ]
+      }
+    },
+    {
+      "bloco": "resumo_mes"
+    },
+    {
+      "bloco": "calendario_pagamentos"
+    },
+    {
+      "bloco": "desafio_economia",
+      "titulo": "52 semanas",
+      "params": {
+        "casas": 52,
+        "valor_inicial": 10
+      }
+    },
+    {
+      "bloco": "cronograma_estudos",
+      "params": {
+        "materias": [
+          "Português",
+          "Direito Constitucional",
+          "Raciocínio Lógico",
+          "Informática"
+        ]
+      }
+    },
+    {
+      "bloco": "controle_questoes",
+      "params": {
+        "materias": [
+          "Português",
+          "Direito Constitucional",
+          "Raciocínio Lógico",
+          "Informática"
+        ]
+      }
+    },
+    {
+      "bloco": "plano_dia"
+    },
+    {
+      "bloco": "simulados"
+    },
+    {
+      "bloco": "leitura"
+    },
+    {
+      "bloco": "ficha",
+      "params": {
+        "tipo": "pet"
+      }
+    },
+    {
+      "bloco": "escala_plantoes"
+    },
+    {
+      "bloco": "treino"
+    },
+    {
+      "bloco": "rotina"
+    },
+    {
+      "bloco": "controle_remedios"
+    },
+    {
+      "bloco": "mes",
+      "repetir": "mensal"
+    },
+    {
+      "bloco": "semana",
+      "repetir": "semanal"
+    },
+    {
+      "bloco": "notas"
+    }
+  ],
+  "abas_laterais": "meses",
+  "frases": [
+    "Devagar também é caminho",
+    "Hoje eu escolho a calma"
   ]
- },
- "capa": {
-  "titulo": "Todos os blocos",
-  "subtitulo": "teste de layout"
- },
- "paginas": [
-  {
-   "bloco": "indice"
-  },
-  {
-   "bloco": "calendario_ano"
-  },
-  {
-   "bloco": "tabela",
-   "params": {
-    "colunas": [
-     "Item",
-     "Quando",
-     "Feito"
-    ]
-   }
-  },
-  {
-   "bloco": "checklist"
-  },
-  {
-   "bloco": "rastreador_mensal"
-  },
-  {
-   "bloco": "grade_horario"
-  },
-  {
-   "bloco": "cornell"
-  },
-  {
-   "bloco": "diario"
-  },
-  {
-   "bloco": "roda_vida"
-  },
-  {
-   "bloco": "metas"
-  },
-  {
-   "bloco": "metas_trimestre"
-  },
-  {
-   "bloco": "orcamento_mes"
-  },
-  {
-   "bloco": "dividas"
-  },
-  {
-   "bloco": "desafio_economia"
-  },
-  {
-   "bloco": "contagem_regressiva",
-   "params": {
-    "dias": 100
-   }
-  },
-  {
-   "bloco": "edital",
-   "params": {
-    "materias": [
-     {
-      "nome": "Português",
-      "topicos": [
-       "Crase",
-       "Regência",
-       "Concordância"
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "bloco": "ciclo_estudos",
-   "params": {
-    "materias": [
-     {
-      "nome": "Inglês",
-      "horas": 2
-     },
-     {
-      "nome": "Excel",
-      "horas": 1
-     },
-     {
-      "nome": "Leitura",
-      "horas": 1
-     }
-    ]
-   }
-  },
-  {
-   "bloco": "caderno_erros"
-  },
-  {
-   "bloco": "revisao_espacada"
-  },
-  {
-   "bloco": "entradas_saidas"
-  },
-  {
-   "bloco": "gastos_dia"
-  },
-  {
-   "bloco": "contas_pagar"
-  },
-  {
-   "bloco": "metas_dinheiro",
-   "params": {
-    "metas": [
-     "Reserva",
-     "Viagem"
-    ]
-   }
-  },
-  {
-   "bloco": "resumo_mes"
-  },
-  {
-   "bloco": "calendario_pagamentos"
-  },
-  {
-   "bloco": "desafio_economia",
-   "titulo": "52 semanas",
-   "params": {
-    "casas": 52,
-    "valor_inicial": 10
-   }
-  },
-  {
-   "bloco": "cronograma_estudos",
-   "params": {
-    "materias": [
-     "Português",
-     "Direito Constitucional",
-     "Raciocínio Lógico",
-     "Informática"
-    ]
-   }
-  },
-  {
-   "bloco": "controle_questoes",
-   "params": {
-    "materias": [
-     "Português",
-     "Direito Constitucional",
-     "Raciocínio Lógico",
-     "Informática"
-    ]
-   }
-  },
-  {
-   "bloco": "plano_dia"
-  },
-  {
-   "bloco": "simulados"
-  },
-  {
-   "bloco": "leitura"
-  },
-  {
-   "bloco": "ficha",
-   "params": {
-    "tipo": "pet"
-   }
-  },
-  {
-   "bloco": "escala_plantoes"
-  },
-  {
-   "bloco": "treino"
-  },
-  {
-   "bloco": "rotina"
-  },
-  {
-   "bloco": "controle_remedios"
-  },
-  {
-   "bloco": "mes",
-   "repetir": "mensal"
-  },
-  {
-   "bloco": "semana",
-   "repetir": "semanal"
-  },
-  {
-   "bloco": "notas"
-  }
- ],
- "abas_laterais": "meses"
 }

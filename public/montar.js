@@ -14,18 +14,49 @@
     { id: 'pet', t: 'Pet', h: 'vacinas, rotina', cor: 'var(--butter)', svg: '<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5c0 2-8 2-8 0z"/>' },
     { id: 'outro', t: 'Outra coisa', h: 'conta no passo 3', cor: 'var(--brand-tint)', svg: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>' },
   ];
+  // só a essência de cada estética, desenhada em CSS (sem texto dentro)
+  const CORACAO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5.2-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 15.8 12 21 12 21z"/></svg>';
   const ESTETICAS = [
-    { nome: 'Zen', img: '/exemplos/v4/estetica-zen.jpg' },
-    { nome: 'Visão', img: '/exemplos/v4/estetica-visao.jpg' },
-    { nome: 'Dark Pastel', img: '/exemplos/v4/estetica-dark-pastel.jpg' },
-    { nome: 'Syllabus', img: '/exemplos/v4/estetica-syllabus.jpg' },
-    { nome: 'Plannita 2027', img: '/exemplos/v4/estetica-plannita-2027.jpg' },
+    { nome: 'Zen', cls: 'q-zen', miolo: '<i class="enso"></i>' },
+    { nome: 'Visão', cls: 'q-visao', miolo: '' },
+    { nome: 'Dark Pastel', cls: 'q-dark', miolo: '<i class="bolinhas"><b></b><b></b><b></b><b></b></i>' },
+    { nome: 'Syllabus', cls: 'q-syllabus', miolo: '' },
+    { nome: 'Plannita 2027', cls: 'q-plannita', miolo: CORACAO },
   ];
+  // "Deixa com a gente": cores e temas tirados do texto dela, sem IA (só palavras conhecidas; o resto a IA decide depois)
+  const PALAVRAS = [
+    ['girassol', '#E8B93A', '#7FA35A'], ['margarida', '#FBF3DC', '#E8B93A'], ['flor', '#F4A6B8', '#9ED9C7'], ['lua', '#2E2B45', '#F1E3A6'],
+    ['estrela', '#2E2B45', '#F9D77E'], ['praia', '#7EC8D8', '#F3DFB8'], ['café', '#6B4A2E', '#E9D8C4'], ['cachorr', '#C08A55', '#FBEBD8'],
+    ['gat', '#8C8C99', '#F6D6DC'], ['morango', '#E0566B', '#7FA35A'], ['nuvem', '#BFD9F2', '#FFFFFF'], ['borboleta', '#B9A6E8', '#F4A6B8'],
+    ['verde-folha', '#7FA35A'], ['verde folha', '#7FA35A'], ['amarelo', '#E8B93A'], ['rosa', '#F4A6B8'], ['lilás', '#B9A6E8'],
+    ['lilas', '#B9A6E8'], ['roxo', '#8E6CC8'], ['azul', '#7FA6D9'], ['verde', '#8CC9A0'], ['laranja', '#F2A25C'], ['vermelho', '#D9534F'],
+    ['vinho', '#7A1C2C'], ['bege', '#E6D5BE'], ['marrom', '#6B4A2E'], ['preto', '#2B2B2B'], ['branco', '#FFFFFF'], ['dourado', '#C9A24A'],
+    ['coral', '#F08A7A'], ['menta', '#9ED9C7'], ['pêssego', '#F7C59F'], ['cinza', '#A6A6B0'], ['terracota', '#C4693D'], ['nude', '#E8C9B5'],
+  ];
+  const NEGA = /\b(nada|sem|não|nao|odeio|menos)\b[^.,;!?]{0,18}$/;
+  function doTexto(texto) {
+    const t = (texto || '').toLowerCase(); const achou = [];
+    for (const [p, ...cores] of PALAVRAS) {
+      const i = t.indexOf(p); if (i < 0) continue;
+      if (NEGA.test(t.slice(Math.max(0, i - 24), i))) continue;                // "nada muito rosa" não conta
+      if (achou.some((a) => a.p.includes(p) || p.includes(a.p.split(' ')[0]))) continue;
+      achou.push({ p: p === 'cachorr' ? 'cachorro' : p === 'gat' ? 'gato' : p === 'flor' ? 'flores' : p, cores });
+      if (achou.length === 3) break;
+    }
+    const cores = [...new Set(achou.flatMap((a) => a.cores))];
+    for (const c of ['#FBF3DC', '#6B4A2E', '#F4A6B8', '#9ED9C7']) if (cores.length < 4 && !cores.includes(c)) cores.push(c);
+    const nomes = achou.map((a) => a.p);
+    const lista = nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0];
+    return { cores: cores.slice(0, 4), frase: nomes.length ? `Pelo que você contou: ${lista}` : 'Cores e enfeites saem do que você contou', achou: nomes.length > 0 };
+  }
   const FONTES = [
     { id: '', nome: 'Automática', amostra: 'A gente escolhe', cls: 'f-auto' },
-    { id: 'fofa', nome: 'Redondinha', amostra: 'Meu planner', cls: 'f-fofa' },
     { id: 'elegante', nome: 'Elegante', amostra: 'Meu planner', cls: 'f-elegante' },
-    { id: 'caderno', nome: 'Escrita à mão', amostra: 'Meu planner', cls: 'f-caderno' },
+    { id: 'editorial', nome: 'Editorial suave', amostra: 'Meu planner', cls: 'f-editorial' },
+    { id: 'caderno', nome: 'Caderno', amostra: 'Meu planner', cls: 'f-caderno' },
+    { id: 'romantica', nome: 'Romântica', amostra: 'Meu planner', cls: 'f-romantica' },
+    { id: 'fofa', nome: 'Fofa', amostra: 'Meu planner', cls: 'f-fofa' },
+    { id: 'retro', nome: 'Retrô', amostra: 'Meu planner', cls: 'f-retro' },
   ];
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   const ATALHOS = [
@@ -205,16 +236,17 @@
       <span class="amostra">${f.amostra}</span><span class="nome">${f.nome}</span></button>`).join('')}</div>`;
   }
   function visual() {
+    const dt = doTexto(est.respostas.texto);
     mostrar(`${topo(4, 'conta')}
       <h1 class="t1">E o visual?</h1>
       <p class="sub">Escolhe um ponto de partida. A gente ajusta pelo que você contou.</p>
       <button type="button" class="deixa" data-e="Deixa com a gente" aria-pressed="${est.estetica === 'Deixa com a gente'}">
-        <span class="cores"><span style="background:var(--heart)"></span><span style="background:var(--mint)"></span><span style="background:var(--butter)"></span><span style="background:var(--lilac)"></span></span>
-        <span><b>Deixa com a gente</b><small>Cores e enfeites saem do que você contou</small></span>
+        <span class="cores">${(dt.achou ? dt.cores : ['var(--heart)', 'var(--mint)', 'var(--butter)', 'var(--lilac)']).map((c) => `<span style="background:${c}"></span>`).join('')}</span>
+        <span><b>Deixa com a gente</b><small>${esc(dt.frase)}</small></span>
         <span class="pl-choice__check" style="display:${est.estetica === 'Deixa com a gente' ? 'flex' : 'none'}">${ICONE.check}</span></button>
       <span class="ou">ou começa de uma destas</span>
       <div class="esteticas">${ESTETICAS.map((e) => `<button type="button" class="est" data-e="${e.nome}" aria-pressed="${est.estetica === e.nome}">
-        <img src="${e.img}" alt="" loading="lazy" width="200" height="104"><span>${e.nome}</span></button>`).join('')}</div>
+        <span class="quadro ${e.cls}" aria-hidden="true">${e.miolo}</span><span class="nome-est">${e.nome}</span></button>`).join('')}</div>
       <div class="campo" style="margin-top:16px"><span class="rot">Formato da página</span><div class="pilulas" id="formato">
         <button type="button" class="pilula" data-v="deitado" aria-pressed="${est.formato === 'deitado'}">Deitado</button>
         <button type="button" class="pilula" data-v="em_pe" aria-pressed="${est.formato === 'em_pe'}">Em pé</button></div></div>

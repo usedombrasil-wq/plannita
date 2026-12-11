@@ -65,7 +65,7 @@
   function brl(c) { return (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
-  const config = api('/api/config').catch(() => ({ ambiente: 'teste', checkoutAtivo: false }));
+  const config = api('/api/config').catch(() => ({ ambiente: '', checkoutAtivo: false })); // sem resposta: sem faixa de teste
   config.then((c) => {
     if (c.ambiente === 'teste') {
       const f = document.createElement('div');

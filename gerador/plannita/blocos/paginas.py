@@ -64,7 +64,7 @@ def capa(x):
     r = x.receita
     sub = r.capa.subtitulo or ""
     nome = r.nome if r.nome and r.nome.split(" ")[0].lower() not in (sub + " " + r.capa.titulo).lower() else None
-    desenhar_capa(x.c, x.t, x.f, r.capa.titulo, sub, nome)
+    desenhar_capa(x.c, x.t, x.f, r.capa.titulo, sub, nome, ano=r.ano)
     link(x.c, "indice", 0, 0, x.f.w, x.f.h)
 
 
@@ -163,14 +163,84 @@ def semana(x):
     for k in range(8):
         r, cc = divmod(k, cols); cx = f.x0 + cc * (bw + gx); yy = x.y - (r + 1) * bh - r * gy
         if k == 7:
-            caixa(c, cx, yy, bw, bh, 14, fill=t.tinto(t.acentos[x.i % 6], 0.35))
-            selo(c, cx + bw / 2, yy + bh / 2, min(bw, bh) * 0.38, t, "um dia de cada vez", i=x.i, ang=(-8 if x.i % 2 else 7)); continue
+            frase_semana(x, cx, yy, bw, bh); continue
         dt = ini + datetime.timedelta(days=k)
         P.bloco(c, cx, yy, bw, bh, nomes[k], t.acentos[k % 6], "checks", 28)
         txt(c, cx + bw - 12, yy + bh - 21, f"{dt.day:02d}/{dt.month:02d}", t.f_negrito, 10.5, t.txt_acento, "right")
     if caixas:
         if f.em_pe: P.caixas_lado(c, f.x0, f.y0 + 216, f.largura, f.y0, caixas, x.i + 2)
         else: P.caixas_lado(c, f.x0 + gw + 16, x.y, 250, f.y0, caixas, x.i + 2)
+
+
+def frase_da_semana(x):
+    fr = list(getattr(x.receita, "frases", None) or [])
+    return fr[x.i % len(fr)] if fr else "um dia de cada vez"
+
+
+def frase_semana(x, cx, yy, bw, bh):
+    """oitava caixa da semana: a frase da semana, escrita pela IA no tom dela (em rodízio)"""
+    c, t = x.c, x.t; fr = frase_da_semana(x)
+    if t.familia == "A":
+        caixa(c, cx, yy, bw, bh, 4, fill=t.tinto(t.acentos[x.i % 6], 0.3))
+        from ..tema import espacado
+        espacado(c, cx + bw / 2, yy + bh - 26, "frase da semana", t.f_negrito, 9, t.suave, 1.8)
+        fonte = t.f_script or t.f_titulo; tam = 20
+        ls = quebrar(c, fr, fonte, tam, bw - 30)
+        while (len(ls) > 4 or any(c.stringWidth(l, fonte, tam) > bw - 30 for l in ls)) and tam > 12:
+            tam -= 1; ls = quebrar(c, fr, fonte, tam, bw - 30)
+        y0 = yy + bh / 2 + (len(ls) - 1) * tam * 0.6 - tam * 0.3
+        for k, l in enumerate(ls[:4]): txt(c, cx + bw / 2, y0 - k * tam * 1.2, l, fonte, tam, t.tinta, "center")
+        return
+    caixa(c, cx, yy, bw, bh, 14, fill=t.tinto(t.acentos[x.i % 6], 0.35))
+    selo(c, cx + bw / 2, yy + bh / 2, min(bw, bh) * 0.38, t, fr, i=x.i, ang=(-8 if x.i % 2 else 7))
+
+
+class PHome(Params):
+    lembretes: List[Curto] = Field(default_factory=list, max_length=8)
+
+
+@bloco("home", "Home", "página inicial tipo painel (família A): molduras em arco para fotos, a semana em linha, "
+       "lembretes e a frase do momento", PHome, titulo="Home", max_qtd=1)
+def home(x):
+    from ..tema import arco_foto, espacado
+    P, c, t, f = x.P, x.c, x.t, x.f; topo = x.y - 6
+    if f.em_pe:
+        aw = (f.largura - 2 * 16) / 3; ah = min(aw * 1.35, 260); ya = topo - ah
+        for k in range(3): arco_foto(c, t, f.x0 + k * (aw + 16), ya, aw, ah, "cole aqui sua foto", fill=t.tinto(t.acentos[k], 0.22))
+        y_sem = ya - 24; x_sem, w_sem = f.x0, f.largura; y_base = f.y0
+        h_sem = (y_sem - y_base) * 0.5; xl, wl, yl_topo = f.x0, f.largura * 0.55, y_sem - h_sem - 18
+        xf, wf = f.x0 + f.largura * 0.55 + 16, f.largura * 0.45 - 16
+    else:
+        aw = 150; ah = (topo - f.y0) * 0.56
+        for k in range(2): arco_foto(c, t, f.x0 + k * (aw + 14), topo - ah, aw, ah, "cole aqui sua foto" if k == 0 else "",
+                                     fill=t.tinto(t.acentos[k], 0.22))
+        x_sem = f.x0 + 2 * aw + 40; w_sem = f.largura - (x_sem - f.x0); y_sem = topo; h_sem = (topo - f.y0) * 0.56
+        xl, wl, yl_topo = f.x0, 2 * aw + 14, topo - ah - 18
+        xf, wf = x_sem, w_sem
+    # a semana em linha: 7 colunas com o dia numa etiqueta e espaço para 2 ou 3 coisas
+    nomes = DIAS_CURTO[P.inicio_semana]; cw = (w_sem - 6 * 8) / 7
+    for k, dn in enumerate(nomes):
+        xx = x_sem + k * (cw + 8)
+        caixa(c, xx, y_sem - h_sem, cw, h_sem, 4, fill=t.papel, stroke=misturar(t.papel, t.tinta, 0.3), lw=0.6)
+        caixa(c, xx, y_sem - 6, cw, 6, 0, fill=t.tinto(t.acentos[k % 6], 0.7))
+        espacado(c, xx + cw / 2, y_sem - 24, dn, t.f_negrito, 9.5, t.tinta, 1.5)
+        yy = y_sem - 46
+        while yy > y_sem - h_sem + 12:
+            c.setStrokeColor(P.pauta(t.papel)); c.setLineWidth(0.5); c.line(xx + 8, yy, xx + cw - 8, yy); yy -= 22
+    if P.tem_semanas: link(c, P.chave_semana(P.semanas[0]), x_sem, y_sem - h_sem, w_sem, h_sem)
+    # lembretes
+    tl = P.bloco(c, xl, f.y0, wl, yl_topo - f.y0, "lembretes", t.acentos[2], "checks", 24)
+    for k, item in enumerate(x.p.lembretes[:int((tl - f.y0 - 10) / 24)]):
+        txt(c, xl + 34, tl - 24 * (k + 1) + 4, cortar(c, item, t.f_texto, 11, wl - 50), t.f_texto, 11, t.tinta)
+    # frase do momento
+    yf_topo = (y_sem - h_sem - 18) if not f.em_pe else yl_topo
+    caixa(c, xf, f.y0, wf, yf_topo - f.y0, 4, fill=t.tinto(t.acentos[4], 0.3))
+    espacado(c, xf + wf / 2, yf_topo - 26, "frase do momento", t.f_negrito, 9, t.suave, 1.8)
+    fr = frase_da_semana(x); fonte = t.f_script or t.f_titulo; tam = 24
+    ls = quebrar(c, fr, fonte, tam, wf - 40)
+    while len(ls) > 3 and tam > 13: tam -= 1; ls = quebrar(c, fr, fonte, tam, wf - 40)
+    ym = f.y0 + (yf_topo - f.y0) / 2 + (len(ls) - 1) * tam * 0.6 - tam * 0.5
+    for k, l in enumerate(ls[:3]): txt(c, xf + wf / 2, ym - k * tam * 1.2, l, fonte, tam, t.tinta, "center")
 
 
 class PNotas(Params):
@@ -187,6 +257,7 @@ def cor_pauta(t, fundo, alvo):
     """cor das linhas/pontos de escrever: parte da linha do tema e escurece (ou clareia, no escuro) até ter contraste
     `alvo` com o fundo. Sem isso, temas claros (girassol, nuvens) ficavam com a pauta quase invisível."""
     from ..cores import contraste
+    if t.familia == "A": alvo = max(alvo, 4.5)          # família A: pauta legível no creme (4,5:1)
     cor = t.linha; k = 0.0
     while contraste(cor, fundo) < alvo and k < 1: k += 0.05; cor = misturar(t.linha, t.tinta, k)
     return cor

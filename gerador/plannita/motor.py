@@ -80,8 +80,9 @@ class Planner:
             y = A - 20 - (i + 1) * ah; atv = mes == i
             cor = self.abas_cores[i] if self.abas_cores and i < len(self.abas_cores) else t.acentos[i % len(t.acentos)]
             x = W - f.aba + (0 if atv else 8)
-            caixa(c, x, y + 2, f.aba + 12, ah - 4, 10, fill=cor if (atv or not t.escuro) else t.caixa)
-            enf = t.enfeites and ah > 50
+            if t.familia == "A" and not atv: cor = t.tinto(cor, 0.5)     # família A: abas em tom suave, a ativa na cor cheia
+            caixa(c, x, y + 2, f.aba + 12, ah - 4, 4 if t.familia == "A" else 10, fill=cor if (atv or not t.escuro) else t.caixa)
+            enf = t.enfeites and ah > 50 and t.familia != "A"
             meio = y + ah / 2 - (6 if enf else 0)
             tam = caber(c, rot, t.f_negrito, 10.5, ah - (26 if enf else 12), TAM_MIN)
             c.saveState(); c.translate(x + (f.aba - 4) / 2 + 2, meio); c.rotate(-90)
@@ -95,10 +96,14 @@ class Planner:
             tam = 10.5; w = c.stringWidth(rot, t.f_negrito, tam) + 22
             if x + w > limite: break
             atv = ativa == chave
+            if t.familia == "A":    # família A: etiquetas finas, só a ativa preenchida
+                caixa(c, x, f.nav_y + 2, w, 24, 12, fill=t.botao if atv else None, stroke=t.tinta, lw=0.6)
+                txt(c, x + w / 2, f.nav_y + 10, rot, t.f_negrito, 10, t.botao_txt if atv else t.tinta, "center")
+                link(c, chave, x, f.nav_y, w, 28); x += w + 6; continue
             caixa(c, x, f.nav_y, w, 28, 14, fill=t.botao if atv else t.caixa, stroke=None if atv or t.escuro else t.linha, lw=0.8)
             txt(c, x + w / 2, f.nav_y + 10, rot, t.f_negrito, tam, t.botao_txt if atv else t.tinta, "center")
             link(c, chave, x, f.nav_y, w, 28); x += w + 6
-        if t.enfeites:  # cantinho com enfeites
+        if t.enfeites and t.familia != "A":  # cantinho com enfeites (família A: no máximo 1 enfeite, o do título)
             e = t.enfeites
             desenhar(c, e[0], f.x1 - 34, A - 26, 15, t, 0, ang=-12)
             desenhar(c, e[1 % len(e)], f.x1 - 66, A - 38, 8, t, 2, ang=10)
@@ -107,6 +112,7 @@ class Planner:
     def titulo(self, c, s, sub=None, i=0, nav=True):
         """título da página; `nav` reserva o canto direito para os botões anterior/próxima"""
         t, f = self.t, self.f; reserva = 200 if nav else 24
+        if t.familia == "A": return self._titulo_a(c, s, sub, i, reserva)
         t.ornar(c, f.x0 + 16, f.y1 - 26, 16, i)
         tam = caber(c, s, t.f_titulo, t.tam_titulo * 1.28, f.largura - reserva - 120, 20)
         w = c.stringWidth(s, t.f_titulo, tam); base = f.y1 - 40
@@ -117,14 +123,32 @@ class Planner:
             txt(c, f.x0 + 66 + w, base + 2, cortar(c, sub, t.f_texto, 12.5, max(40, f.largura - w - 80 - reserva)), t.f_texto, 12.5, t.suave)
         return f.y1 - 66
 
+    def _titulo_a(self, c, s, sub, i, reserva):
+        """família A: título em serifa, sem marca-texto; subtítulo numa etiqueta pequena arredondada; fio fino embaixo"""
+        from .tema import espacado
+        t, f = self.t, self.f; base = f.y1 - 42
+        tam = caber(c, s, t.f_titulo, t.tam_titulo * 1.3, f.largura - reserva - 160, 20)
+        txt(c, f.x0, base, s, t.f_titulo, tam, t.tinta); w = c.stringWidth(s, t.f_titulo, tam)
+        x = f.x0 + w + 16
+        if sub:
+            ss = cortar(c, sub.upper(), t.f_negrito, 9.5, max(40, f.largura - w - 120 - reserva))
+            ew = sum(c.stringWidth(ch, t.f_negrito, 9.5) for ch in ss) + 1.6 * (len(ss) - 1) + 24
+            caixa(c, x, base - 2, ew, 20, 10, fill=t.tinto(t.acentos[i % len(t.acentos)], 0.4))
+            espacado(c, x + ew / 2, base + 4.5, ss, t.f_negrito, 9.5, t.tinta, 1.6); x += ew + 14
+        t.ornar(c, x + 10, base + 6, 9, i)
+        c.setStrokeColor(t.tinta); c.setLineWidth(0.6); c.line(f.x0, f.y1 - 56, f.x1 - (reserva - 24 if reserva > 24 else 0), f.y1 - 56)
+        return f.y1 - 68
+
     def navegar(self, c, ant=None, prox=None, rot=("‹ anterior", "próxima ›")):
         """botões de página anterior/próxima no canto do título (séries: semanas, meses, cópias)"""
         t, f = self.t, self.f; bx = f.x1 - 186
         for k, (chave, r) in enumerate(((ant, rot[0]), (prox, rot[1]))):
             if not chave: continue
             x = bx + k * 96
-            caixa(c, x, f.y1 - 48, 88, 28, 14, fill=t.tinto(t.forte, 0.14), stroke=t.forte, lw=1)
-            txt(c, x + 44, f.y1 - 38, r, t.f_negrito, 10.5, t.forte if not t.escuro else t.tinta, "center"); link(c, chave, x, f.y1 - 48, 88, 28)
+            if t.familia == "A": caixa(c, x, f.y1 - 48, 88, 26, 13, stroke=t.tinta, lw=0.6)
+            else: caixa(c, x, f.y1 - 48, 88, 28, 14, fill=t.tinto(t.forte, 0.14), stroke=t.forte, lw=1)
+            cor = t.tinta if (t.escuro or t.familia == "A") else t.forte
+            txt(c, x + 44, f.y1 - 38, r, t.f_negrito, 10.5, cor, "center"); link(c, chave, x, f.y1 - 48, 88, 28)
 
     def pilulas(self, c, itens, x, y, xmax, tam=10):
         """botões pequenos (atalhos); devolve até onde foi"""
@@ -140,12 +164,14 @@ class Planner:
     def pauta(self, fundo):
         """cor das linhas de escrever sobre `fundo`: visível, mas discreta"""
         t = self.t; cor = t.linha; k = 0.0
-        while contraste(cor, fundo) < 1.35 and k < 1: k += 0.05; cor = misturar(t.linha, t.tinta, k)
+        alvo = 4.5 if t.familia == "A" else 1.35            # família A: linhas finas, mas com contraste de leitura
+        while contraste(cor, fundo) < alvo and k < 1: k += 0.05; cor = misturar(t.linha, t.tinta, k)
         return cor
 
     def fita(self, c, x, y, w, k=0, forcar=False):
         """washi tape no alto de uma caixa (no máximo FITAS_POR_PAGINA por página, em caixas largas)"""
         t = self.t
+        if t.familia == "A": return            # família A: sem washi nas páginas internas
         if not forcar and (self._fitas >= FITAS_POR_PAGINA or w < 150): return
         n = self._fitas + self._pag; self._fitas += 1
         cor = t.acentos[(k + 3 + n) % len(t.acentos)]
@@ -154,6 +180,7 @@ class Planner:
 
     def bloco(self, c, x, y, w, h, titulo, cor=None, tipo="linhas", gap=26, fita=True):
         t = self.t; cor = cor or t.acentos[0]; miolo = t.tinto(cor, 0.16)
+        if t.familia == "A": return self._bloco_a(c, x, y, w, h, titulo, cor, tipo, gap)
         caixa(c, x, y, w, h, 14, fill=miolo, stroke=None if t.escuro else misturar(miolo, cor, 0.8), lw=0.9)
         caixa(c, x, y + h - 32, w, 32, 14, fill=cor); c.setFillColor(cor); c.rect(x, y + h - 32, w, 14, fill=1, stroke=0)
         txt(c, x + 14, y + h - 22, cortar(c, titulo, t.f_negrito, 12, w - 28), t.f_negrito, 12, t.txt_acento)
@@ -165,6 +192,26 @@ class Planner:
                 check(c, x + 12, yy - 2, 11, t.suave, 0.9, 3); c.setStrokeColor(pt); c.setLineWidth(0.7); c.line(x + 30, yy - 3, x + w - 12, yy - 3); yy -= gap
         elif tipo == "pontos": grade(c, x + 8, y + 8, w - 16, h - 48, 16, pt, pontos=True, r=1)
         if fita and h > 90: self.fita(c, x, y + h, w)
+        return topo
+
+    def _bloco_a(self, c, x, y, w, h, titulo, cor, tipo, gap):
+        """família A: caixa de papel com fio fino, faixa de cor suave na lateral (a cor do dia/assunto)
+        e o título numa etiqueta pequena arredondada"""
+        from .tema import espacado
+        t = self.t
+        caixa(c, x, y, w, h, 4, fill=t.papel, stroke=t.linha_forte, lw=0.6)
+        caixa(c, x, y, 6, h, 0, fill=t.tinto(cor, 0.85))
+        ss = cortar(c, titulo.upper(), t.f_negrito, 10.5, w - 50)
+        ew = sum(c.stringWidth(ch, t.f_negrito, 10.5) for ch in ss) + 1.6 * max(0, len(ss) - 1) + 22
+        caixa(c, x + 14, y + h - 28, ew, 21, 10.5, fill=t.tinto(cor, 0.6))
+        espacado(c, x + 14 + ew / 2, y + h - 21.5, ss, t.f_negrito, 10.5, t.tinta, 1.6)
+        topo = y + h - 34; pt = self.pauta(t.papel)
+        if tipo == "linhas": linhas(c, x + 14, y + 4, topo, w - 26, gap, pt)
+        elif tipo == "checks":
+            yy = topo - gap + 6
+            while yy > y + 10:
+                check(c, x + 14, yy - 2, 10, t.suave, 0.7, 2); c.setStrokeColor(pt); c.setLineWidth(0.5); c.line(x + 31, yy - 3, x + w - 12, yy - 3); yy -= gap
+        elif tipo == "pontos": grade(c, x + 10, y + 8, w - 20, h - 48, 16, pt, pontos=True, r=0.8)
         return topo
 
     def caixas_lado(self, c, x, ytopo, w, ybase, caixas, i0=0, tipo="linhas"):
@@ -187,11 +234,13 @@ class Planner:
         t = self.t; xx = x; nl = n + (1 if total else 0)
         if ybase is not None: rh = (ytopo - 30 - ybase) / nl
         fim = ytopo - 30 - nl * rh; listra = t.tinto(t.acentos[0], 0.13)
-        caixa(c, x, fim - 4, w, ytopo - fim + 4, 12, fill=t.papel if not t.escuro else t.caixa, stroke=None if t.escuro else misturar(t.papel, t.acentos[0], 0.7), lw=0.9)
+        caixa(c, x, fim - 4, w, ytopo - fim + 4, 12, fill=t.papel if not t.escuro else t.caixa, stroke=None if t.escuro else (t.linha_forte if t.familia == "A" else misturar(t.papel, t.acentos[0], 0.7)), lw=0.6 if t.familia == "A" else 0.9)
         for k, (tit, fr) in enumerate(colunas):
             cw = w * fr
             if sobrio:
                 c.setStrokeColor(t.tinta); c.setLineWidth(1.1); c.line(xx + 4, ytopo - 28, xx + cw - 4, ytopo - 28); cor_txt = t.tinta
+            elif t.familia == "A":
+                caixa(c, xx + 1, ytopo - 28, cw - 2, 28, 3, fill=t.tinto(cor_cab or t.acentos[k % len(t.acentos)], 0.45)); cor_txt = t.tinta
             else:
                 caixa(c, xx + 1, ytopo - 28, cw - 2, 28, 9, fill=cor_cab or t.acentos[k % len(t.acentos)]); cor_txt = t.txt_acento
             if k in moeda:

@@ -121,5 +121,6 @@ test('páginas públicas: nenhum espaço reservado, nenhuma promessa de prazo de
     const h = await r.text();
     assert.ok(!/reservad|\[exemplo a criar|Preciso de algum app/i.test(h), p + ': espaço reservado');
     assert.ok(!/24 ?h|24 horas|vinte e quatro horas/i.test(h), p + ': prazo de 24h');
+    if (['/', '/comecar', '/previa', '/checkout'].includes(p)) assert.ok(!/\[[^\]]*\]/.test(h.replace(/<script[\s\S]*?<\/script>/g, '')), p + ': colchete na página');
   }
 });

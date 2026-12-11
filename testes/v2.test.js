@@ -159,14 +159,34 @@ t2('limite: até 3 prévias por e-mail por dia', async () => {
   await comPrevia('outra@exemplo.com'); // outro e-mail segue normal
 });
 
-t2('limite: prévias por IP', async () => {
+t2('limite: prévias por IP (produção: 10 por dia)', async () => {
+  process.env.AMBIENTE = 'producao';
+  try {
+    for (let i = 0; i < 10; i++) {
+      const p = await novoPedido(`p${i}@exemplo.com`);
+      await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: '10.9.9.9' });
+      await ate(p.id, p.chave, (x) => x.status === 'previa');
+    }
+    const p = await novoPedido('p11@exemplo.com');
+    assert.equal((await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: '10.9.9.9' })).status, 429);
+  } finally { process.env.AMBIENTE = 'teste'; }
+});
+
+t2('limite: prévias por IP no ambiente de teste (staging) é 50 por dia; a 11ª passa', async () => {
+  const pedidos = require('../lib/pedidos');
+  assert.equal(pedidos.LIMITES.previasIpDia, 50);
+  process.env.AMBIENTE = 'producao'; assert.equal(pedidos.LIMITES.previasIpDia, 10);
+  delete process.env.AMBIENTE; assert.equal(pedidos.LIMITES.previasIpDia, 50);   // sem a variável o site assume teste
+  process.env.AMBIENTE = 'teste';
   for (let i = 0; i < 10; i++) {
-    const p = await novoPedido(`p${i}@exemplo.com`);
-    await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: '10.9.9.9' });
+    const p = await novoPedido(`q${i}@exemplo.com`);
+    await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: '10.8.8.8' });
     await ate(p.id, p.chave, (x) => x.status === 'previa');
   }
-  const p = await novoPedido('p11@exemplo.com');
-  assert.equal((await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: '10.9.9.9' })).status, 429);
+  const p = await novoPedido('q11@exemplo.com');
+  const g = await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: '10.8.8.8' });
+  assert.notEqual(g.status, 429); assert.ok(g.status < 300, `status ${g.status}`);
+  await ate(p.id, p.chave, (x) => x.status === 'previa');   // termina antes do próximo teste
 });
 
 // ------------------------------------------------------------------ ajustes e fonte
@@ -267,6 +287,51 @@ t2('webhook do Stripe: assinatura conferida, marca pago uma vez só', async () =
   assert.equal((await req('POST', '/api/stripe/webhook', cru, { cabecalhos: { 'Stripe-Signature': `t=${t},v1=${sig}` } })).status, 200);
   assert.deepEqual(await db.um('select status, caderno from pedidos'), { status: 'pago', caderno: true });
   assert.equal((await db.um("select count(*)::int as n from eventos where nome = 'planner_pagou'")).n, 1);
+});
+
+t2('checkout do Stripe: abre com o campo de cupom (allow_promotion_codes)', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  const fetchReal = globalThis.fetch; let enviado = null;
+  globalThis.fetch = async (url, op) => {
+    if (String(url).startsWith('https://api.stripe.com/')) {
+      enviado = new URLSearchParams(String(op.body));
+      return new Response(JSON.stringify({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' }), { status: 200 });
+    }
+    return fetchReal(url, op);
+  };
+  process.env.CHECKOUT_ATIVO = 'true'; process.env.STRIPE_SECRET_KEY = 'sk_test_falsa';
+  try {
+    const r = await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true }, { chave: p.chave });
+    assert.equal(r.status, 200); assert.equal(r.json.url, 'https://checkout.stripe.com/c/pay/cs_test_1');
+  } finally { globalThis.fetch = fetchReal; delete process.env.CHECKOUT_ATIVO; delete process.env.STRIPE_SECRET_KEY; }
+  assert.equal(enviado.get('allow_promotion_codes'), 'true');
+  assert.equal(enviado.get('mode'), 'payment'); assert.equal(enviado.get('metadata[pedido_id]'), p.id);
+});
+
+t2('webhook do Stripe: cupom de 100% (R$ 0, no_payment_required) vai pra Prontinho e manda a entrega', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  const ev = { id: 'evt_cupom', type: 'checkout.session.completed', data: { object: {
+    payment_status: 'no_payment_required', amount_total: 0, amount_subtotal: 2990, metadata: { pedido_id: p.id, itens: 'planner' } } } };
+  const cru = JSON.stringify(ev);
+  const t = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac('sha256', 'whsec_teste').update(`${t}.${cru}`).digest('hex');
+  assert.equal((await req('POST', '/api/stripe/webhook', cru, { cabecalhos: { 'Stripe-Signature': `t=${t},v1=${sig}` } })).status, 200);
+  assert.equal((await db.um('select status from pedidos')).status, 'pago');
+  const pub = await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave });
+  assert.equal(pub.json.status, 'pago');                                  // é o status que a tela Prontinho espera
+  for (let i = 0; i < 40 && !emails().some((e) => e.modelo === 'entrega'); i++) await espera(50);
+  const entrega = emails().find((e) => e.modelo === 'entrega');
+  assert.ok(entrega); assert.deepEqual(entrega.anexos, ['plannita-planner.pdf']);
+  assert.equal((await db.um("select dados from eventos where nome = 'planner_pagou'")).dados.props.valor, '0.00');
+});
+
+t2('webhook do Stripe: sessão ainda não paga (unpaid) não marca pago', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  const ev = { id: 'evt_unpaid', type: 'checkout.session.completed', data: { object: { payment_status: 'unpaid', metadata: { pedido_id: p.id, itens: 'planner' } } } };
+  const cru = JSON.stringify(ev); const t = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac('sha256', 'whsec_teste').update(`${t}.${cru}`).digest('hex');
+  assert.equal((await req('POST', '/api/stripe/webhook', cru, { cabecalhos: { 'Stripe-Signature': `t=${t},v1=${sig}` } })).status, 200);
+  assert.equal((await db.um('select status from pedidos')).status, 'previa');
 });
 
 // ------------------------------------------------------------------ login por código

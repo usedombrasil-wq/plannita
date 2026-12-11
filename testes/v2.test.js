@@ -267,6 +267,26 @@ t2('compra: aceite obrigatório, extras nunca marcados, modo de teste aprova; PD
   assert.equal(pagou.dados.props.valor, '49.80');
 });
 
+t2('admin: reenvia o e-mail de entrega de um pedido pago (com senha); prévia não pago dá 409', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  const url = `/api/../admin/pedidos/${p.id}/entrega`.replace('/api/..', '');
+  process.env.ADMIN_SENHA = 'senha-teste';
+  const auth = (s) => ({ cabecalhos: { Authorization: 'Basic ' + Buffer.from('x:' + s).toString('base64') } });
+  try {
+    assert.equal((await req('POST', url, {}, auth('errada'))).status, 401);
+    assert.equal((await req('POST', url, {}, auth('senha-teste'))).status, 409);   // ainda é prévia
+    await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true }, { chave: p.chave });
+    for (let i = 0; i < 80 && !emails().some((e) => e.modelo === 'entrega'); i++) await espera(50);   // 1º envio (da compra) terminou
+    const antes = emails().filter((e) => e.modelo === 'entrega').length;
+    const r = await req('POST', url, {}, auth('senha-teste'));
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const entregas = emails().filter((e) => e.modelo === 'entrega');
+    assert.equal(entregas.length, antes + 1);
+    assert.deepEqual(entregas.at(-1).anexos, ['plannita-planner.pdf']);
+    assert.match(entregas.at(-1).texto, /\/acesso\/[A-Za-z0-9_-]{40,}/);
+  } finally { delete process.env.ADMIN_SENHA; }
+});
+
 t2('compra: com o checkout desligado e sem modo de teste, 403', async () => {
   const p = await comPrevia('ana@exemplo.com');
   process.env.PULAR_STRIPE = 'false';

@@ -109,7 +109,10 @@ test('páginas jurídicas: texto final, sem espaço reservado e com links certos
 test('meta: flag META_PIXEL_ATIVO desligada por padrão, nada da Meta na config nem nas páginas', async () => {
   const c = await (await fetch(base + '/api/config')).json();
   assert.deepEqual(c.meta, { ativo: false, pixel: null });
-  assert.equal((await post('/api/meta', { evento: 'PageView', eventId: 'pageview_12345678' })).status, 404); // espelho de PageView saiu
+  // Espelho de PageView/IniciouPlanner: com a flag desligada aceita e não envia nada; evento fora da lista é recusado.
+  assert.equal((await post('/api/meta', { evento: 'PageView', eventId: 'pageview_12345678' })).status, 204);
+  assert.equal((await post('/api/meta', { evento: 'ViewContent', eventId: 'viewcontent_12345678' })).status, 400);
+  assert.equal((await post('/api/meta', { evento: 'Purchase', eventId: 'purchase_12345678' })).status, 400);
   for (const p of ['/', '/comecar', '/previa', '/checkout', '/privacidade', '/termos', '/comum.js']) {
     const h = await (await fetch(base + p)).text();
     if (p === '/comum.js') continue; // o código existe, mas só roda com a flag ligada (meta.ativo)

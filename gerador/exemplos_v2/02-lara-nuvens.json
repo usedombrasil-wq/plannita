@@ -1,0 +1,116 @@
+{
+  "versao": 1,
+  "nome": "Lara",
+  "ano": 2027,
+  "mes_inicio": 2,
+  "semana_comeca": "domingo",
+  "formato": "em_pe",
+  "tema": {
+    "base": "livre",
+    "fundo": "#F3F7FC",
+    "papel": "#FFFFFF",
+    "tinta": "#2E3A59",
+    "marca": "#7DA7D9",
+    "acentos": [
+      "#BFD7F2",
+      "#D9CCF2",
+      "#F6D6E4",
+      "#CFE8F0",
+      "#E6E0F7",
+      "#FBE3C8"
+    ],
+    "fonte_titulo": "Quicksand",
+    "fonte_texto": "Quicksand",
+    "enfeites": [
+      "nuvem",
+      "estrela",
+      "lua"
+    ],
+    "enfeites_pedidos": [
+      "nuvens",
+      "estrelinhas"
+    ],
+    "capa": "padrao"
+  },
+  "capa": {
+    "titulo": "Meu ano nas nuvens",
+    "subtitulo": "Psicologia · 3º semestre"
+  },
+  "paginas": [
+    {
+      "bloco": "indice"
+    },
+    {
+      "bloco": "calendario_ano"
+    },
+    {
+      "bloco": "grade_horario",
+      "titulo": "Horário das aulas",
+      "params": {
+        "dias": [
+          "Segunda",
+          "Terça",
+          "Quarta",
+          "Quinta",
+          "Sexta",
+          "Sábado"
+        ],
+        "inicio": "07:30",
+        "fim": "18:30",
+        "intervalo": 60
+      }
+    },
+    {
+      "bloco": "contagem_regressiva",
+      "titulo": "Até a prova de Neuro",
+      "params": {
+        "evento": "prova de Neuropsicologia",
+        "data": "2027-04-12",
+        "dias": 40
+      }
+    },
+    {
+      "bloco": "cornell",
+      "rotulo": "Aulas",
+      "quantidade": 12
+    },
+    {
+      "bloco": "checklist",
+      "titulo": "Trabalhos do semestre",
+      "params": {
+        "itens": [
+          "Resenha de Freud",
+          "Seminário de Social",
+          "Relatório de estágio",
+          "Fichamento de Piaget"
+        ]
+      }
+    },
+    {
+      "bloco": "leitura",
+      "titulo": "Livros do semestre",
+      "params": {
+        "livros": 9
+      }
+    },
+    {
+      "bloco": "mes",
+      "repetir": "mensal",
+      "params": {
+        "caixas": [
+          "Provas",
+          "Entregas",
+          "Notas"
+        ]
+      }
+    },
+    {
+      "bloco": "notas",
+      "quantidade": 8,
+      "params": {
+        "estilo": "quadriculada"
+      }
+    }
+  ],
+  "observacoes_para_a_cliente": "Coloquei nuvens e estrelinhas em tudo, como você pediu."
+}

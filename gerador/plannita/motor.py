@@ -27,6 +27,9 @@ class Planner:
         self.semanas = []
         while d <= ultimo: self.semanas.append(d); d += datetime.timedelta(days=7)
         self.tem_semanas = False   # o bloco "semana" liga; sem ele, os links de semana vão para o mês
+        self.abas = [(MES_AB[m - 1], f"m{i}") for i, (a, m) in enumerate(self.meses)]  # abas laterais; None = sem abas
+        self.abas_min = 12        # altura das abas = espaço / max(abas_min, nº de abas)
+        self.atalhos = {}          # mês -> [(rótulo, chave)] das outras páginas mensais (plantões, água...)
 
     # ------------------------------------------------------------ registro
     def add(self, chave, fn): self.paginas.append((chave, fn))
@@ -48,19 +51,22 @@ class Planner:
             xadrez(c, 0, A - 16, W, 16, t.padrao["risco"], 16, t.papel); xadrez(c, 0, 0, W, 10, t.padrao["risco"], 16, t.papel)
         if t.estilo == "dark_pastel":
             grade(c, f.x0 - 10, f.y0 - 10, f.largura + 20, f.altura + 18, 22, t.padrao.get("risco", t.linha), 0.5)
-        # abas dos meses (lateral direita)
-        ah = (A - 40) / 12
-        for i, (ano, m) in enumerate(self.meses):
+        # abas laterais (meses no planner, matérias no caderno)
+        abas = self.abas or []
+        ah = (A - 40) / max(self.abas_min, len(abas)) if abas else 0
+        for i, (rot, chave) in enumerate(abas):
             y = A - 20 - (i + 1) * ah; atv = mes == i
             cor = t.acentos[i % len(t.acentos)]
             x = W - f.aba + (0 if atv else 8)
             caixa(c, x, y + 2, f.aba + 12, ah - 4, 10, fill=cor if (atv or not t.escuro) else t.caixa)
-            meio = y + ah / 2 - (6 if t.enfeites else 0)
+            enf = t.enfeites and ah > 50
+            meio = y + ah / 2 - (6 if enf else 0)
+            tam = caber(c, rot, t.f_negrito, 10.5, ah - (26 if enf else 12), 7)
             c.saveState(); c.translate(x + (f.aba - 4) / 2 + 2, meio); c.rotate(-90)
-            txt(c, 0, -4, MES_AB[m - 1], t.f_negrito, 10.5, t.txt_acento if (atv or not t.escuro) else cor, "center"); c.restoreState()
-            if t.enfeites:
+            txt(c, 0, -4, cortar(c, rot, t.f_negrito, tam, ah - (24 if enf else 10)), t.f_negrito, tam, t.txt_acento if (atv or not t.escuro) else cor, "center"); c.restoreState()
+            if enf:
                 desenhar(c, t.enfeites[i % len(t.enfeites)], x + (f.aba - 4) / 2 + 2, y + ah - 15, 7.5, t, i + 1)
-            link(c, f"m{i}", W - f.aba, y + 2, f.aba, ah - 4)
+            link(c, chave, W - f.aba, y + 2, f.aba, ah - 4)
         # barra de seções (topo); a ponta direita fica para os enfeites
         x = f.x0; limite = f.x1 - (90 if t.enfeites else 0)
         for rot, chave, *_ in [("Início", "indice")] + self.secoes:
@@ -76,15 +82,35 @@ class Planner:
             desenhar(c, e[1 % len(e)], f.x1 - 66, A - 38, 8, t, 2, ang=10)
             desenhar(c, e[2 % len(e)], f.x1 - 8, A - 46, 6, t, 3)
 
-    def titulo(self, c, s, sub=None, i=0):
-        t, f = self.t, self.f
+    def titulo(self, c, s, sub=None, i=0, nav=True):
+        """título da página; `nav` reserva o canto direito para os botões anterior/próxima"""
+        t, f = self.t, self.f; reserva = 200 if nav else 24
         t.ornar(c, f.x0 + 16, f.y1 - 22, 14, i)
-        tam = caber(c, s, t.f_titulo, t.tam_titulo, f.largura - (380 if not f.em_pe else 230))
+        tam = caber(c, s, t.f_titulo, t.tam_titulo, f.largura - reserva - 60)
         txt(c, f.x0 + 44, f.y1 - 34, s, t.f_titulo, tam, t.tinta)
         if sub:
             w = c.stringWidth(s, t.f_titulo, tam)
-            txt(c, f.x0 + 58 + w, f.y1 - 32, cortar(c, sub, t.f_texto, 12, f.largura - w - 70), t.f_texto, 12, t.suave)
+            txt(c, f.x0 + 58 + w, f.y1 - 32, cortar(c, sub, t.f_texto, 12, max(40, f.largura - w - 70 - reserva)), t.f_texto, 12, t.suave)
         return f.y1 - 64
+
+    def navegar(self, c, ant=None, prox=None, rot=("‹ anterior", "próxima ›")):
+        """botões de página anterior/próxima no canto do título (séries: semanas, meses, cópias)"""
+        t, f = self.t, self.f; bx = f.x1 - 186
+        for k, (chave, r) in enumerate(((ant, rot[0]), (prox, rot[1]))):
+            if not chave: continue
+            x = bx + k * 96
+            caixa(c, x, f.y1 - 46, 88, 26, 13, fill=t.caixa, stroke=t.linha)
+            txt(c, x + 44, f.y1 - 37, r, t.f_negrito, 10, t.tinta, "center"); link(c, chave, x, f.y1 - 46, 88, 26)
+
+    def pilulas(self, c, itens, x, y, xmax, tam=10):
+        """botões pequenos (atalhos); devolve até onde foi"""
+        t = self.t
+        for k, (rot, chave) in enumerate(itens):
+            w = c.stringWidth(rot, t.f_negrito, tam) + 20
+            if x + w > xmax: break
+            caixa(c, x, y, w, 24, 12, fill=t.acentos[(k + 2) % len(t.acentos)])
+            txt(c, x + w / 2, y + 8, rot, t.f_negrito, tam, t.txt_acento, "center"); link(c, chave, x, y, w, 24); x += w + 6
+        return x
 
     # ------------------------------------------------------------ peças
     def bloco(self, c, x, y, w, h, titulo, cor=None, tipo="linhas", gap=26):
@@ -146,9 +172,12 @@ class Planner:
 
 
 # ============================================================ página do mês (vira o bloco "mes")
-def pagina_mes(P, c, i, caixas):
-    t, f = P.t, P.f; ano, m = P.meses[i]; P.moldura(c, None, i)
-    y = P.titulo(c, MESES[m - 1], str(ano), i)
+def pagina_mes(P, c, i, caixas, y=None):
+    t, f = P.t, P.f; ano, m = P.meses[i]
+    if y is None:
+        P.moldura(c, None, i); y = P.titulo(c, MESES[m - 1], str(ano), i)
+    if P.atalhos.get(i):  # atalhos para as outras páginas deste mês
+        P.pilulas(c, P.atalhos[i], f.x1 - 330 if not f.em_pe else f.x1 - 300, f.y1 - 46, f.x1)
     if f.em_pe:
         gw = f.largura; ybase_grade = f.y0 + 250
     else:

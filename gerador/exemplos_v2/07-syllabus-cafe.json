@@ -1,0 +1,94 @@
+{
+  "versao": 1,
+  "nome": "Malu",
+  "ano": 2027,
+  "formato": "em_pe",
+  "semana_comeca": "segunda",
+  "tema": {
+    "base": "syllabus",
+    "enfeites": [
+      "cafe",
+      "livro",
+      "estrela"
+    ],
+    "enfeites_pedidos": [
+      "café",
+      "livros"
+    ]
+  },
+  "capa": {
+    "titulo": "Syllabus do semestre",
+    "subtitulo": "Direito · 5º período"
+  },
+  "paginas": [
+    {
+      "bloco": "indice"
+    },
+    {
+      "bloco": "calendario_ano"
+    },
+    {
+      "bloco": "grade_horario",
+      "params": {
+        "inicio": "08:00",
+        "fim": "13:00",
+        "intervalo": 50
+      }
+    },
+    {
+      "bloco": "tabela",
+      "titulo": "Notas do semestre",
+      "rotulo": "Notas",
+      "params": {
+        "colunas": [
+          "Matéria",
+          "Prova 1",
+          "Prova 2",
+          "Trabalho",
+          "Média"
+        ],
+        "linhas": 10
+      }
+    },
+    {
+      "bloco": "cornell",
+      "quantidade": 6
+    },
+    {
+      "bloco": "treino",
+      "titulo": "Pilates e academia",
+      "params": {
+        "treinos": [
+          "Pilates",
+          "Treino A",
+          "Treino B"
+        ]
+      }
+    },
+    {
+      "bloco": "diario",
+      "quantidade": 7,
+      "params": {
+        "humor": false,
+        "perguntas": [
+          "O que aprendi hoje",
+          "O que ficou para amanhã"
+        ]
+      }
+    },
+    {
+      "bloco": "mes",
+      "repetir": "mensal"
+    },
+    {
+      "bloco": "semana",
+      "repetir": "semanal",
+      "params": {
+        "caixas": [
+          "Leituras",
+          "Prazos"
+        ]
+      }
+    }
+  ]
+}

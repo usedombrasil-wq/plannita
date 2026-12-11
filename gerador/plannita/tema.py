@@ -77,7 +77,8 @@ def tema_da_receita(rt=None):
 
     fundo, papel, tinta = H(p["fundo"]), H(p["papel"]), H(p["tinta"])
     acentos = [H(a) for a in (list(p["acentos"]) + list(PRESETS[base]["acentos"]))[:6]]
-    marca = H(p.get("marca") or hexa(acentos[0]))
+    # marca: a da receita; se ela trouxe acentos e não marca, o primeiro acento (não o rosa da base)
+    marca = H(rt.get("marca") or (rt["acentos"][0] if rt.get("acentos") else None) or p.get("marca") or hexa(acentos[0]))
     escuro = luminancia(fundo) < 0.2
     caixa_ = H(p["caixa"]) if p.get("caixa") else (clarear(fundo, 0.06) if escuro else papel)
 

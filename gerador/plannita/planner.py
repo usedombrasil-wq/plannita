@@ -1,0 +1,146 @@
+"""Receita -> PDF. `gerar_planner(receita) -> (pdf_bytes, info)`.
+
+Regras de montagem:
+- a capa e o índice são automáticos (capa primeiro, índice depois), mesmo que a receita não peça;
+- se há abas de meses, calendário do ano ou semanas, o bloco "mes" (12 páginas) entra sozinho se faltar;
+- cada item de `paginas` vira uma seção (barra do topo e cartão no índice);
+- séries (mensal, semanal, quantidade > 1, uma página por matéria) ganham botões de anterior/próxima;
+- páginas mensais de outros blocos (plantões, hábitos...) ganham atalho na página do mês."""
+import io, re, time, unicodedata
+
+from .base import MESES
+from .blocos import BLOCOS, Ctx
+from .formato import de as formato_de
+from .motor import Planner
+from .receita import Receita, Pagina, LIMITE_PAGINAS
+from .tema import tema_da_receita
+
+AUTOMATICOS = ("capa", "indice")
+
+
+class ErroReceita(ValueError):
+    def __init__(self, problemas):
+        self.problemas = list(problemas); super().__init__("; ".join(self.problemas))
+
+
+def _entradas(rec):
+    """lista final de (índice original, Pagina, Bloco, params) — sem capa/índice, com o mês garantido"""
+    corpo = [(k, e) for k, e in enumerate(rec.paginas) if e.bloco not in AUTOMATICOS]
+    precisa_mes = rec.abas_laterais == "meses" or any(e.bloco in ("calendario_ano", "semana") for _, e in corpo)
+    if precisa_mes and not any(e.bloco == "mes" for _, e in corpo):
+        pos = next((j + 1 for j, (_, e) in enumerate(corpo) if e.bloco == "calendario_ano"), 0)
+        corpo.insert(pos, (len(rec.paginas), Pagina(bloco="mes", repetir="mensal")))
+    saida = []
+    for k, e in corpo:
+        b = BLOCOS[e.bloco]
+        saida.append((k, e, b, b.Params.model_validate(e.params or {})))
+    return saida
+
+
+def _serie(e, b, params, n_semanas):
+    """quantas páginas o item gera e como ele se repete"""
+    if e.bloco == "mes": return 12, "mensal"
+    if e.bloco == "semana": return n_semanas, "semanal"
+    if b.paginas: return b.paginas(params), ""
+    if e.repetir == "mensal": return 12, "mensal"
+    return min(e.quantidade, b.max_qtd), ""
+
+
+def contar_paginas(rec, n_semanas=53):
+    return 2 + sum(_serie(e, b, p, n_semanas)[0] for _, e, b, p in _entradas(rec))
+
+
+def _molde(s, vars_):
+    for k, v in vars_.items(): s = s.replace("{" + k + "}", str(v))
+    return re.sub(r"\{[^}]*\}", "", s).strip(" ·-") or "Página"
+
+
+def montar(rec):
+    """Receita validada -> Planner com todas as páginas registradas."""
+    t = tema_da_receita(rec.tema.model_dump(exclude_none=True)); f = formato_de(rec.formato)
+    P = Planner(t, f, rec.ano, rec.mes_inicio, rec.semana_comeca, rec.nome or "")
+    if rec.abas_laterais == "nenhuma": P.abas = None
+    entradas = _entradas(rec)
+    P.tem_semanas = any(e.bloco == "semana" for _, e, _, _ in entradas)
+    nome1 = (rec.nome or "").split(" ")[0]
+
+    # capa e índice
+    P.add("capa", lambda c: _desenhar(P, BLOCOS["capa"], Ctx(P=P, t=t, f=f, receita=rec, i=0, n=1, mes=None), c))
+    ind = next((e for e in rec.paginas if e.bloco == "indice"), None)
+    pind = BLOCOS["indice"].Params.model_validate((ind.params if ind else None) or {})
+    tit_ind = (ind.titulo if ind and ind.titulo else None) or pind.saudacao or (f"Oi, {nome1}!" if nome1 else "Índice")
+    ctx_ind = Ctx(P=P, t=t, f=f, receita=rec, p=pind, i=0, n=1, mes=None, titulo=_molde(tit_ind, {"nome": nome1}), secao="indice")
+    P.add("indice", lambda c: _desenhar(P, BLOCOS["indice"], ctx_ind, c))
+
+    for k, e, b, params in entradas:
+        n, rep = _serie(e, b, params, len(P.semanas))
+        if e.bloco == "mes": chaves = [f"m{j}" for j in range(12)]
+        elif e.bloco == "semana": chaves = [f"sem{j}" for j in range(n)]
+        else: chaves = [f"p{k}_{j}" for j in range(n)]
+        rot = e.rotulo or (e.titulo if e.titulo and len(e.titulo) <= 14 and "{" not in e.titulo else None) or b.rotulo
+        desc = " · ".join(x for x in ((e.titulo if e.titulo and e.titulo != rot and "{" not in e.titulo else ""),
+                                      f"{n} página{'s' if n > 1 else ''}") if x)
+        P.secao(rot, chaves[0], desc, n)
+        for j in range(n):
+            mes = j if rep == "mensal" else (_mes_da_semana(P, j) if rep == "semanal" else None)
+            ano, m = P.meses[mes if mes is not None else 0]
+            vars_ = {"mes": MESES[m - 1], "ano": ano if rep else rec.ano, "n": j + 1, "nome": nome1,
+                     "materia": params.materias[j].nome if e.bloco == "edital" else ""}
+            ctx = Ctx(P=P, t=t, f=f, receita=rec, p=params, i=j, n=n, mes=mes, secao=chaves[0],
+                      titulo=_molde(e.titulo or b.titulo, vars_),
+                      ant=chaves[j - 1] if j > 0 and e.bloco != "mes" else None,
+                      prox=chaves[j + 1] if j < n - 1 and e.bloco != "mes" else None)
+            if rep == "mensal" and e.bloco != "mes": P.atalhos.setdefault(j, []).append((rot, chaves[j]))
+            P.add(chaves[j], lambda c, ctx=ctx, b=b: _desenhar(P, b, ctx, c))
+    if len(P.paginas) > LIMITE_PAGINAS:
+        raise ErroReceita([f"o planner ficou com {len(P.paginas)} páginas; o máximo é {LIMITE_PAGINAS}"])
+    return P
+
+
+def _mes_da_semana(P, j):
+    ini = P.semanas[j]
+    for k, (a, m) in enumerate(P.meses):
+        if (a, m) == (ini.year, ini.month): return k
+    return 0 if ini < __import__("datetime").date(*P.meses[0], 1) else 11
+
+
+def _desenhar(P, b, ctx, c):
+    ctx.c = c
+    if not b.cru:
+        P.moldura(c, ctx.secao, ctx.mes)
+        sub = b.sub(ctx) if b.sub else None
+        ctx.y = P.titulo(c, ctx.titulo, sub, ctx.i, nav=bool(ctx.ant or ctx.prox or P.atalhos.get(ctx.mes) and b.nome == 'mes'))
+        if ctx.ant or ctx.prox: P.navegar(c, ctx.ant, ctx.prox)
+    b.fn(ctx)
+
+
+def nome_arquivo(rec, sufixo=""):
+    base = f"Plannita {rec.capa.titulo} {rec.ano}{sufixo}"
+    base = unicodedata.normalize("NFKD", base).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 _.-]", "", base)).strip() + ".pdf"
+
+
+def gerar_planner(receita):
+    """receita: dict ou Receita. Confere (checagem completa) e devolve (bytes do PDF, info)."""
+    from .checagem import checar
+    inicio = time.time()
+    res = checar(receita)
+    if not res.ok: raise ErroReceita(res.problemas)
+    rec = res.receita
+    P = montar(rec)
+    buf = io.BytesIO(); paginas = P.montar(buf, f"{rec.capa.titulo} · Plannita")
+    return buf.getvalue(), {
+        "paginas": paginas, "arquivo": nome_arquivo(rec), "segundos": round(time.time() - inicio, 2),
+        "formato": rec.formato, "tema": P.t.resumo(), "ajustes": P.t.ajustes, "pedido_id": rec.pedido_id or "",
+        "secoes": [s[0] for s in P.secoes], "avisos": res.avisos, "previa": paginas_previa(P)}
+
+
+COMUNS = {"Ano", "Mês", "Semana", "Notas"}
+
+
+def paginas_previa(P, n=4):
+    """índices das páginas da prévia: capa, índice e as primeiras páginas das seções mais "dela" """
+    chaves = [k for k, _ in P.paginas]
+    secs = [(s[0], chaves.index(s[1])) for s in P.secoes]
+    prop = [i for r, i in secs if r not in COMUNS] + [i for r, i in secs if r in COMUNS]
+    return ([0, 1] + prop)[:n]

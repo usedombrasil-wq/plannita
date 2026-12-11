@@ -1,0 +1,94 @@
+{
+  "versao": 1,
+  "nome": "Duda",
+  "ano": 2027,
+  "formato": "deitado",
+  "tema": {
+    "base": "cachorrinhos",
+    "enfeites": [
+      "patinha",
+      "osso",
+      "cachorrinho"
+    ],
+    "enfeites_pedidos": [
+      "patinhas",
+      "ossinho"
+    ]
+  },
+  "capa": {
+    "titulo": "Agenda do Paçoca",
+    "subtitulo": "o melhor cachorro do mundo"
+  },
+  "paginas": [
+    {
+      "bloco": "indice"
+    },
+    {
+      "bloco": "ficha",
+      "titulo": "Ficha do Paçoca",
+      "params": {
+        "tipo": "pet",
+        "foto": true
+      }
+    },
+    {
+      "bloco": "tabela",
+      "titulo": "Vacinas e vermífugo",
+      "rotulo": "Vacinas",
+      "params": {
+        "colunas": [
+          "Vacina ou remédio",
+          "Data",
+          "Próxima dose",
+          "Feito"
+        ],
+        "linhas": 14
+      }
+    },
+    {
+      "bloco": "rastreador_mensal",
+      "titulo": "Cuidados de {mes}",
+      "rotulo": "Cuidados",
+      "repetir": "mensal",
+      "params": {
+        "itens": [
+          "Passeio",
+          "Escovar os dentes",
+          "Remédio",
+          "Banho",
+          "Brincar"
+        ]
+      }
+    },
+    {
+      "bloco": "checklist",
+      "titulo": "Enxoval e compras",
+      "params": {
+        "itens": [
+          "Ração",
+          "Petiscos",
+          "Tapete higiênico",
+          "Brinquedo novo",
+          "Shampoo"
+        ]
+      }
+    },
+    {
+      "bloco": "mes",
+      "repetir": "mensal",
+      "params": {
+        "caixas": [
+          "Consultas",
+          "Banho e tosa"
+        ]
+      }
+    },
+    {
+      "bloco": "notas",
+      "quantidade": 4,
+      "params": {
+        "estilo": "pautada"
+      }
+    }
+  ]
+}

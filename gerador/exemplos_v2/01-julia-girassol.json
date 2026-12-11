@@ -1,0 +1,140 @@
+{
+  "versao": 1,
+  "pedido_id": "PL-EXEMPLO",
+  "nome": "Júlia",
+  "ano": 2027,
+  "mes_inicio": 1,
+  "semana_comeca": "segunda",
+  "formato": "deitado",
+  "tema": {
+    "base": "livre",
+    "fundo": "#FBF3DC",
+    "papel": "#FFFDF6",
+    "tinta": "#4A3A1E",
+    "acentos": [
+      "#E8B83A",
+      "#7FA35B",
+      "#F2D98A",
+      "#B9CF8E",
+      "#D9A441",
+      "#9DBF7A"
+    ],
+    "fonte_titulo": "Fredoka",
+    "fonte_texto": "Quicksand",
+    "enfeites": [
+      "girassol",
+      "folha"
+    ],
+    "enfeites_pedidos": [
+      "girassol"
+    ]
+  },
+  "capa": {
+    "titulo": "Plantões & residência",
+    "subtitulo": "Júlia · 2027"
+  },
+  "paginas": [
+    {
+      "bloco": "indice"
+    },
+    {
+      "bloco": "calendario_ano"
+    },
+    {
+      "bloco": "escala_plantoes",
+      "titulo": "Plantões de {mes}",
+      "repetir": "mensal",
+      "params": {
+        "regime": "12x36",
+        "colunas": [
+          "Data",
+          "Setor",
+          "Horas",
+          "Dormi bem?"
+        ]
+      }
+    },
+    {
+      "bloco": "edital",
+      "titulo": "Matérias da residência",
+      "params": {
+        "materias": [
+          {
+            "nome": "Saúde coletiva",
+            "topicos": []
+          },
+          {
+            "nome": "Urgência e emergência",
+            "topicos": []
+          },
+          {
+            "nome": "Farmacologia",
+            "topicos": []
+          }
+        ]
+      }
+    },
+    {
+      "bloco": "revisao_espacada",
+      "titulo": "Revisão espaçada",
+      "quantidade": 2
+    },
+    {
+      "bloco": "rastreador_mensal",
+      "titulo": "Água e sono de {mes}",
+      "repetir": "mensal",
+      "params": {
+        "itens": [
+          "Copos de água",
+          "Horas de sono"
+        ]
+      }
+    },
+    {
+      "bloco": "mes",
+      "repetir": "mensal",
+      "params": {
+        "caixas": [
+          "Plantões do mês",
+          "Provas",
+          "Notas"
+        ]
+      }
+    },
+    {
+      "bloco": "rotina",
+      "titulo": "Dia de folga",
+      "rotulo": "Folga",
+      "quantidade": 4,
+      "params": {
+        "periodos": [
+          "Manhã",
+          "Tarde",
+          "Noite"
+        ],
+        "lembretes": [
+          "Beber água",
+          "Separar o uniforme",
+          "Dormir cedo antes do plantão"
+        ]
+      }
+    },
+    {
+      "bloco": "semana",
+      "repetir": "semanal",
+      "params": {
+        "caixas": [
+          "Plantões",
+          "Estudar",
+          "Notas"
+        ]
+      }
+    },
+    {
+      "bloco": "notas",
+      "quantidade": 6
+    }
+  ],
+  "abas_laterais": "meses",
+  "observacoes_para_a_cliente": "Separei uma página de plantões por mês e deixei a água junto com o sono."
+}

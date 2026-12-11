@@ -1,0 +1,95 @@
+{
+  "versao": 1,
+  "nome": "Nina",
+  "ano": 2027,
+  "formato": "em_pe",
+  "tema": {
+    "base": "zen",
+    "acentos": [
+      "#C9D3E3",
+      "#A9B7CF",
+      "#D8D3C5",
+      "#B4BFD4",
+      "#9FAAC2",
+      "#CDC6B5"
+    ],
+    "enfeites": [
+      "lua",
+      "estrela"
+    ],
+    "enfeites_pedidos": [
+      "lua"
+    ]
+  },
+  "capa": {
+    "titulo": "Diário da lua",
+    "subtitulo": "Nina · 2027"
+  },
+  "paginas": [
+    {
+      "bloco": "indice"
+    },
+    {
+      "bloco": "roda_vida"
+    },
+    {
+      "bloco": "metas_trimestre",
+      "titulo": "Intenções do ano"
+    },
+    {
+      "bloco": "rastreador_mensal",
+      "titulo": "Rituais de {mes}",
+      "repetir": "mensal",
+      "params": {
+        "itens": [
+          "Meditar",
+          "Água",
+          "Dormir cedo",
+          "Caminhar",
+          "Ler 10 páginas",
+          "Sem celular à noite"
+        ]
+      }
+    },
+    {
+      "bloco": "rotina",
+      "quantidade": 7,
+      "params": {
+        "lembretes": [
+          "Tomar o remédio das 8h",
+          "Alongar",
+          "Escrever 3 gratidões"
+        ]
+      }
+    },
+    {
+      "bloco": "diario",
+      "quantidade": 30,
+      "params": {
+        "perguntas": [
+          "Como acordei hoje?",
+          "Sou grata por",
+          "O que me deixou leve",
+          "Uma intenção para amanhã"
+        ]
+      }
+    },
+    {
+      "bloco": "leitura",
+      "params": {
+        "livros": 6
+      }
+    },
+    {
+      "bloco": "mes",
+      "repetir": "mensal",
+      "params": {
+        "caixas": [
+          "Fases da lua",
+          "Intenções"
+        ]
+      }
+    }
+  ],
+  "observacoes_para_a_cliente": "Deixei o remédio só como lembrete na rotina, sem nada de metas."
+}

@@ -1,0 +1,184 @@
+"""Gerador v2: receita -> PDF, checagem, blocos nos dois formatos, extras, conversor v1 e serviço."""
+import copy, glob, io, json, os, sys, unittest, zipfile
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from pypdf import PdfReader
+from plannita.blocos import BLOCOS, catalogo
+from plannita.checagem import checar
+from plannita.conversor import receita_do_pedido, receita_padrao, ESTETICA_V1
+from plannita.extras import gerar_caderno, gerar_figurinhas
+from plannita.planner import gerar_planner, ErroReceita
+from plannita.verificar import links_quebrados
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXEMPLOS = sorted(glob.glob(os.path.join(RAIZ, "exemplos_v2", "*.json")))
+def carregar(p):
+    with open(p, encoding="utf-8") as f: return json.load(f)
+BASE = {"ano": 2027, "capa": {"titulo": "Teste"}, "paginas": [{"bloco": "indice"}]}
+
+# parâmetros mínimos para os blocos que não têm padrão
+MINIMOS = {"tabela": {"colunas": ["Coisa", "Feito"]}, "edital": {"materias": [{"nome": "Português", "topicos": ["Crase"]}]},
+           "ciclo_estudos": {"materias": [{"nome": "Português", "horas": 2}]}}
+
+
+def receita(**k):
+    r = copy.deepcopy(BASE); r.update(k); return r
+
+
+class Exemplos(unittest.TestCase):
+    def test_oito_receitas_metade_em_pe_zero_links_quebrados(self):
+        self.assertEqual(len(EXEMPLOS), 8)
+        formatos = []
+        for arq in EXEMPLOS:
+            with self.subTest(arq=os.path.basename(arq)):
+                pdf, info = gerar_planner(carregar(arq))
+                n, quebrados = links_quebrados(pdf)
+                self.assertGreater(n, 100); self.assertEqual(quebrados, [])
+                self.assertEqual(len(PdfReader(io.BytesIO(pdf)).pages), info["paginas"])
+                self.assertEqual(len(info["previa"]), 4)
+                formatos.append(info["formato"])
+        self.assertEqual(formatos.count("em_pe"), 4)
+
+    def test_todo_bloco_nos_dois_formatos(self):
+        for formato in ("deitado", "em_pe"):
+            for nome, b in BLOCOS.items():
+                if nome in ("capa", "indice"): continue
+                with self.subTest(bloco=nome, formato=formato):
+                    pg = {"bloco": nome, "params": MINIMOS.get(nome, {})}
+                    if "mensal" in b.repetir: pg["repetir"] = "mensal"
+                    pdf, _ = gerar_planner(receita(formato=formato, paginas=[pg]))
+                    self.assertEqual(links_quebrados(pdf)[1], [])
+
+    def test_capa_e_indice_entram_sozinhos_e_mes_garante_as_abas(self):
+        pdf, info = gerar_planner(receita(paginas=[{"bloco": "notas"}]))
+        self.assertEqual(info["secoes"], ["Mês", "Notas"])
+        self.assertEqual(info["paginas"], 2 + 12 + 1)
+        pdf, info = gerar_planner(receita(paginas=[{"bloco": "notas"}], abas_laterais="nenhuma"))
+        self.assertEqual(info["paginas"], 3)
+
+    def test_edital_uma_pagina_por_materia(self):
+        mats = [{"nome": f"Matéria {i}"} for i in range(5)]
+        _, info = gerar_planner(receita(abas_laterais="nenhuma", paginas=[{"bloco": "edital", "params": {"materias": mats}}]))
+        self.assertEqual(info["paginas"], 2 + 5)
+
+    def test_catalogo_para_a_ia_vem_dos_blocos(self):
+        cat = catalogo()
+        self.assertEqual({c["bloco"] for c in cat}, set(BLOCOS))
+        self.assertGreaterEqual(len(cat), 28)
+        self.assertTrue(all("properties" in c["params"] or c["params"].get("type") == "object" for c in cat))
+
+
+class Checagem(unittest.TestCase):
+    def reprova(self, r, trecho):
+        res = checar(r)
+        self.assertFalse(res.ok, r)
+        self.assertTrue(any(trecho in p for p in res.problemas), res.problemas)
+        with self.assertRaises(ErroReceita): gerar_planner(r)
+
+    def test_bloco_inexistente(self): self.reprova(receita(paginas=[{"bloco": "horoscopo"}]), "não existe")
+    def test_texto_gigante(self): self.reprova(receita(capa={"titulo": "x" * 300}), "texto grande demais")
+    def test_cor_ilegivel(self): self.reprova(receita(tema={"fundo": "#FFFFFF", "tinta": "#F4F4F4"}), "cor ilegível")
+    def test_cor_invalida(self): self.reprova(receita(tema={"tinta": "rosa"}), "#RRGGBB")
+    def test_hello_kitty(self): self.reprova(receita(capa={"titulo": "Meu ano Hello Kitty"}), "personagem ou marca")
+    def test_marca_dentro_dos_params(self):
+        self.reprova(receita(paginas=[{"bloco": "checklist", "params": {"itens": ["Assistir Harry Potter"]}}]), "personagem ou marca")
+    def test_dieta_e_peso(self):
+        self.reprova(receita(paginas=[{"bloco": "rastreador_mensal", "params": {"itens": ["Contar calorias"]}}]), "dieta")
+        self.reprova(receita(capa={"titulo": "Meta de peso 2027"}), "dieta")
+    def test_peso_do_pet_passa(self):
+        self.assertTrue(checar(receita(paginas=[{"bloco": "tabela", "titulo": "Peso da Nami", "params": {"colunas": ["Data", "Peso (kg)"]}}])).ok)
+    def test_dados_pessoais(self):
+        self.reprova(receita(capa={"titulo": "Ana", "subtitulo": "CPF 123.456.789-10"}), "dado pessoal")
+        self.reprova(receita(observacoes_para_a_cliente="me chama no (11) 98765-4321"), "telefone")
+    def test_fotos_ainda_nao(self): self.reprova(receita(imagens=[{"tipo": "pet"}]), "fotos")
+    def test_parametro_errado_do_bloco(self):
+        self.reprova(receita(paginas=[{"bloco": "grade_horario", "params": {"inicio": "20:00", "fim": "08:00"}}]), "fim tem que ser depois")
+        self.reprova(receita(paginas=[{"bloco": "notas", "params": {"cor": "azul"}}]), "esse campo não existe")
+    def test_paginas_demais(self):
+        self.reprova(receita(paginas=[{"bloco": "semana", "repetir": "semanal"}, {"bloco": "diario", "quantidade": 60},
+                                      {"bloco": "rotina", "quantidade": 60}, {"bloco": "notas", "quantidade": 40}]), "máximo é 220")
+    def test_contraste_baixo_e_corrigido_com_aviso(self):
+        res = checar(receita(tema={"fundo": "#FFFFFF", "tinta": "#9A9A9A"}))
+        self.assertTrue(res.ok); self.assertTrue(res.avisos)
+
+
+class Extras(unittest.TestCase):
+    def test_caderno_e_figurinhas_de_tres_receitas(self):
+        for arq in EXEMPLOS[:3]:
+            with self.subTest(arq=os.path.basename(arq)):
+                r = carregar(arq)
+                pdf, info = gerar_caderno(r)
+                self.assertEqual(links_quebrados(pdf)[1], [])
+                self.assertGreaterEqual(len(info["materias"]), 1)
+                z, inf = gerar_figurinhas(r)
+                nomes = zipfile.ZipFile(io.BytesIO(z)).namelist()
+                pngs = [n for n in nomes if n.endswith(".png")]
+                self.assertTrue(40 <= len(pngs) <= 60, len(pngs))
+                self.assertIn("folha-de-figurinhas.pdf", nomes)
+
+    def test_figurinha_tem_fundo_transparente(self):
+        from PIL import Image
+        z, _ = gerar_figurinhas(carregar(EXEMPLOS[0]))
+        zf = zipfile.ZipFile(io.BytesIO(z)); png = [n for n in zf.namelist() if n.endswith(".png")][0]
+        img = Image.open(io.BytesIO(zf.read(png)))
+        self.assertEqual(img.mode, "RGBA"); self.assertEqual(img.getpixel((0, 0))[3], 0)
+
+    def test_caderno_usa_as_materias_do_planner(self):
+        _, info = gerar_caderno(carregar(os.path.join(RAIZ, "exemplos_v2", "04-bia-concurso-dark.json")))
+        self.assertIn("Português", info["materias"])
+
+
+class ConversorV1(unittest.TestCase):
+    def test_35_pedidos_do_v1_viram_receita_e_pdf(self):
+        total = 0
+        for arq in sorted(glob.glob(os.path.join(RAIZ, "exemplos", "*.json"))):
+            for e in ESTETICA_V1:
+                with self.subTest(arq=os.path.basename(arq), estetica=e):
+                    pdf, _ = gerar_planner(receita_do_pedido(dict(carregar(arq), estetica=e)))
+                    self.assertEqual(links_quebrados(pdf)[1], []); total += 1
+        self.assertEqual(total, 35)
+
+    def test_telefone_do_vet_nao_entra(self):
+        r = receita_do_pedido(carregar(os.path.join(RAIZ, "exemplos", "pet.json")))
+        self.assertNotIn("0000-0000", json.dumps(r, ensure_ascii=False))
+
+    def test_plano_b_para_todo_nicho_do_site(self):
+        for n in ("concurso", "faculdade", "financas", "bemestar", "pet", "outro", "qualquer"):
+            for fm in ("deitado", "em_pe"):
+                with self.subTest(nicho=n, formato=fm):
+                    pdf, _ = gerar_planner(receita_padrao(n, "Deixa com a gente", "Ana", 2027, fm))
+                    self.assertEqual(links_quebrados(pdf)[1], [])
+
+
+class Servico(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import warnings; warnings.simplefilter("ignore")
+        from fastapi.testclient import TestClient
+        import servico
+        os.environ.pop("GERADOR_TOKEN", None)
+        cls.c = TestClient(servico.app)
+
+    def test_gerar_com_previa(self):
+        r = self.c.post("/gerar", json={"receita": carregar(EXEMPLOS[1]), "previa": True}).json()
+        self.assertEqual(len(r["previa_png_base64"]), 4); self.assertTrue(r["arquivo"].endswith(".pdf"))
+
+    def test_receita_reprovada_volta_422_com_problemas(self):
+        r = self.c.post("/gerar", json={"receita": receita(paginas=[{"bloco": "horoscopo"}])})
+        self.assertEqual(r.status_code, 422); self.assertIn("não existe", r.json()["problemas"][0])
+
+    def test_token(self):
+        os.environ["GERADOR_TOKEN"] = "abc"
+        try:
+            self.assertEqual(self.c.post("/checar", json={"receita": BASE}).status_code, 401)
+            self.assertEqual(self.c.post("/checar", json={"receita": BASE}, headers={"X-Gerador-Token": "abc"}).status_code, 200)
+            self.assertEqual(self.c.get("/saude").status_code, 200)
+        finally:
+            os.environ.pop("GERADOR_TOKEN")
+
+    def test_relatorio_desligado_sem_token(self):
+        self.assertEqual(self.c.get("/relatorio/enfeites").status_code, 503)
+
+
+if __name__ == "__main__":
+    unittest.main()

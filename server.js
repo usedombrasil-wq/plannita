@@ -5,6 +5,7 @@ const store = require('./lib/store');
 const precos = require('./lib/precos');
 const cadernos = require('./lib/cadernos');
 const meta = require('./lib/meta');
+const gerador = require('./lib/gerador');
 const PERGUNTAS = require('./content/perguntas.json');
 
 const app = express();
@@ -183,6 +184,48 @@ app.get('/checkout', pagina('checkout.html'));
 app.get('/privacidade', pagina('privacidade.html'));
 app.get('/termos', pagina('termos.html'));
 app.get('/healthz', (req, res) => res.send('ok'));
+// ---------------------------------------------------------------- admin: palavras pedidas sem enfeite
+// Desligada (404) enquanto ADMIN_SENHA não existir. Login: usuário qualquer, senha = ADMIN_SENHA (HTTP Basic).
+function senhaAdminOk(req) {
+  const senha = process.env.ADMIN_SENHA;
+  if (!senha) return null;
+  const m = /^Basic (.+)$/.exec(req.get('authorization') || '');
+  const dada = m ? Buffer.from(m[1], 'base64').toString().split(':').slice(1).join(':') : '';
+  const a = crypto.createHash('sha256').update(dada).digest();
+  const b = crypto.createHash('sha256').update(senha).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+app.get('/admin/enfeites', async (req, res) => {
+  const ok = senhaAdminOk(req);
+  if (ok === null) return res.status(404).send('Não encontrado');
+  res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
+  if (!ok) return res.set('WWW-Authenticate', 'Basic realm="Plannita admin"').status(401).send('Senha necessária');
+  const dias = Math.max(0, Math.min(365, Number(req.query.dias ?? 7) || 0));
+  let r;
+  try { r = await gerador.relatorioEnfeites(dias, 100); } catch (e) { r = { status: 502, json: {} }; }
+  if (r.status !== 200) return res.status(502).send('O gerador não respondeu. Tente de novo em instantes.');
+  const linhas = r.json.palavras || [];
+  if (req.query.formato === 'csv') {
+    const csv = ['palavra,pedidos,ultima_vez,usado']
+      .concat(linhas.map((l) => [l.palavra, l.pedidos, l.ultima_vez, l.usado].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
+    return res.type('text/csv').attachment(`enfeites-${dias || 'tudo'}.csv`).send(csv.join('\n'));
+  }
+  res.type('html').send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Enfeites pedidos · Plannita</title>
+<link rel="stylesheet" href="/ds/tokens.css"><style>body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;color:#3D2B33}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}th{font-size:13px;color:#8a7a80}
+nav a{margin-right:12px}</style></head><body>
+<h1>Palavras pedidas sem enfeite</h1>
+<p>${dias ? `Últimos ${dias} dias` : 'Desde sempre'} · ${linhas.length} palavras. Cada pedido conta uma vez.</p>
+<nav><a href="?dias=7">7 dias</a><a href="?dias=30">30 dias</a><a href="?dias=0">Tudo</a><a href="?dias=${dias}&formato=csv">Baixar CSV</a></nav>
+<table><thead><tr><th>Palavra</th><th>Pedidos</th><th>Última vez</th><th>O que usamos no lugar</th></tr></thead><tbody>
+${linhas.map((l) => `<tr><td>${esc(l.palavra)}</td><td>${esc(l.pedidos)}</td><td>${esc(l.ultima_vez)}</td><td>${esc(l.usado || 'só cores')}</td></tr>`).join('')
+  || '<tr><td colspan="4">Nenhuma palavra no período.</td></tr>'}
+</tbody></table></body></html>`);
+});
+
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: AMBIENTE === 'teste' ? 0 : '1h' }));
 
 if (require.main === module) {

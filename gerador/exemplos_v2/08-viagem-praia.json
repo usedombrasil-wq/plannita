@@ -1,0 +1,122 @@
+{
+  "versao": 1,
+  "nome": "Sofia",
+  "ano": 2027,
+  "mes_inicio": 6,
+  "formato": "deitado",
+  "tema": {
+    "base": "livre",
+    "fundo": "#EEF7F6",
+    "papel": "#FFFFFF",
+    "tinta": "#1F3B47",
+    "acentos": [
+      "#7CC4C9",
+      "#F6C177",
+      "#F4A6A6",
+      "#A8D8B9",
+      "#B9D7F0",
+      "#F9E0A8"
+    ],
+    "fonte_titulo": "Nunito",
+    "fonte_texto": "Nunito",
+    "enfeites": [
+      "onda",
+      "aviao",
+      "concha"
+    ],
+    "enfeites_pedidos": [
+      "praia",
+      "viagem",
+      "conchinhas"
+    ],
+    "capa": "faixa"
+  },
+  "capa": {
+    "titulo": "Mochilão de férias",
+    "subtitulo": "Nordeste · julho 2027"
+  },
+  "paginas": [
+    {
+      "bloco": "indice"
+    },
+    {
+      "bloco": "contagem_regressiva",
+      "titulo": "Falta pouco!",
+      "params": {
+        "evento": "a viagem",
+        "data": "2027-07-03",
+        "dias": 30
+      }
+    },
+    {
+      "bloco": "checklist",
+      "titulo": "O que levar na mala",
+      "rotulo": "Mala",
+      "params": {
+        "itens": [
+          "Biquíni",
+          "Protetor solar",
+          "Chinelo",
+          "Canga",
+          "Carregador",
+          "Documentos",
+          "Remédios de costume",
+          "Óculos de sol"
+        ]
+      }
+    },
+    {
+      "bloco": "orcamento_mes",
+      "titulo": "Gastos da viagem",
+      "params": {
+        "categorias": [
+          "Passagens",
+          "Hospedagem",
+          "Comida",
+          "Passeios",
+          "Lembrancinhas"
+        ]
+      }
+    },
+    {
+      "bloco": "tabela",
+      "titulo": "Roteiro",
+      "params": {
+        "colunas": [
+          "Dia",
+          "Cidade",
+          "Passeio",
+          "Reserva?"
+        ],
+        "linhas": 14
+      }
+    },
+    {
+      "bloco": "diario",
+      "titulo": "Diário de bordo",
+      "quantidade": 10
+    },
+    {
+      "bloco": "ficha",
+      "titulo": "Sobre mim",
+      "params": {
+        "tipo": "pessoa"
+      }
+    },
+    {
+      "bloco": "leitura",
+      "titulo": "Livros para a praia",
+      "params": {
+        "livros": 4
+      }
+    },
+    {
+      "bloco": "notas",
+      "quantidade": 3,
+      "params": {
+        "estilo": "lisa"
+      }
+    }
+  ],
+  "abas_laterais": "meses"
+}

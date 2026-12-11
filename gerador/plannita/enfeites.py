@@ -880,7 +880,7 @@ CATALOGO = {
     "osso": (osso, "ossinho", "osso, ossinho", "cliente"),
     "ursinho": (ursinho, "ursinho", "ursinho, ursinhos, urso, ursos, ursinho de pelúcia, pelúcia", "cliente"),
     "coelhinho": (coelhinho, "coelhinho", "coelhinho, coelhinhos, coelho, coelhos, coelha", "cliente"),
-    "morango": (morango, "morango", "morango, morangos, moranguinho", "cliente"),
+    "morango": (morango, "morango", "morango, morangos", "cliente"),
     "laco": (laco, "laço", "laço, laços, lacinho, lacinhos, fita, coquette", "cliente"),
     "vela": (vela, "vela", "vela, velas, velinha, velas aromáticas", "cliente"),
     "notas": (notas, "notas musicais", "notas musicais, nota musical, música, músicas, musical", "cliente"),

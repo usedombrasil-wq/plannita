@@ -111,3 +111,28 @@ Vale colocar isso na página de produto e no e-mail de entrega.
 - Relatório semanal das palavras mais pedidas sem enfeite:
   `.venv/bin/python -m plannita.relatorio_enfeites` (opções `--dias 30`, `--tudo`, `--top 50`, `--csv`).
 - Testes: `.venv/bin/python -m unittest discover -s testes -t .`
+
+## Gerador v2 (receita → PDF)
+
+A IA escreve uma **receita** (JSON, schema em `plannita/receita.py`); o código desenha. Nada de HTML ou PDF pela IA.
+
+| Peça | Arquivo | O que faz |
+|---|---|---|
+| Receita | `plannita/receita.py` | Schema pydantic: tema, capa, lista de páginas (bloco + params), extras, `imagens` reservado (vazio na fase 1) |
+| Checagem | `plannita/checagem.py` | `checar(receita)`: schema, bloco existe, params de cada bloco, até 220 páginas, cor ilegível, marcas e personagens, dieta e peso, dados pessoais. Mensagens em português para devolver à IA |
+| Blocos | `plannita/blocos/` | 28 blocos registrados com `@bloco`, todos nos dois formatos. `catalogo()` gera a lista para o prompt da IA |
+| Montagem | `plannita/planner.py` | `gerar_planner(receita) -> (pdf, info)`: capa e índice automáticos, seções, séries com anterior/próxima, atalhos do mês |
+| Extras | `plannita/extras.py` | `gerar_caderno(receita)` (abas = matérias) e `gerar_figurinhas(receita)` (ZIP com 40–60 PNGs transparentes + folha em PDF) |
+| Plano B | `plannita/conversor.py` | Pedido v1 / ids do site → receita. `receita_padrao(nicho, estetica, nome)` |
+| Links | `plannita/verificar.py` | `links_quebrados(pdf)` com pypdf; `png_paginas` para a prévia |
+| Serviço | `servico.py` | FastAPI: `POST /gerar`, `/checar`, `/padrao`, `GET /saude`, `/relatorio/enfeites` |
+
+Receitas de teste em `exemplos_v2/` (8, metade em pé). Conferir tudo:
+
+```
+.venv/bin/python -m unittest discover -s testes -t .
+.venv/bin/python ferramentas/testar_exemplos.py saida/exemplos_v2 --folha
+```
+
+Serviço: `.venv/bin/uvicorn servico:app --port 8000`. Variável `GERADOR_TOKEN` (mesmo valor no Express) protege as rotas;
+sem ela o relatório de enfeites fica desligado. No Express: `GERADOR_URL`, `GERADOR_TOKEN` e `ADMIN_SENHA` (liga `/admin/enfeites`).

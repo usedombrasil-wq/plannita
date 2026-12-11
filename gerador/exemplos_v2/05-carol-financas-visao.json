@@ -1,0 +1,102 @@
+{
+  "versao": 1,
+  "nome": "Carol",
+  "ano": 2027,
+  "formato": "em_pe",
+  "tema": {
+    "base": "visao",
+    "enfeites": [
+      "coracao",
+      "brilho"
+    ]
+  },
+  "capa": {
+    "titulo": "Meu dinheiro, minhas regras",
+    "subtitulo": "2027"
+  },
+  "paginas": [
+    {
+      "bloco": "indice"
+    },
+    {
+      "bloco": "calendario_ano"
+    },
+    {
+      "bloco": "metas",
+      "titulo": "Metas de dinheiro",
+      "params": {
+        "metas_por_pagina": 4
+      }
+    },
+    {
+      "bloco": "metas_trimestre"
+    },
+    {
+      "bloco": "orcamento_mes",
+      "repetir": "mensal",
+      "params": {
+        "categorias": [
+          "Aluguel",
+          "Mercado",
+          "Contas da casa",
+          "Transporte",
+          "Faculdade",
+          "Lazer",
+          "Beleza",
+          "Presentes",
+          "Reserva"
+        ]
+      }
+    },
+    {
+      "bloco": "dividas",
+      "params": {
+        "linhas": 10
+      }
+    },
+    {
+      "bloco": "desafio_economia",
+      "titulo": "Desafio das 52 semanas",
+      "params": {
+        "meta": "R$ 2.000 para a viagem",
+        "casas": 52
+      }
+    },
+    {
+      "bloco": "tabela",
+      "titulo": "Assinaturas",
+      "params": {
+        "colunas": [
+          "Serviço",
+          "Valor",
+          "Dia",
+          "Vale a pena?"
+        ],
+        "linhas": 12
+      }
+    },
+    {
+      "bloco": "checklist",
+      "titulo": "Contas do ano",
+      "params": {
+        "itens": [
+          "IPVA",
+          "IPTU",
+          "Matrícula",
+          "Imposto de renda"
+        ]
+      }
+    },
+    {
+      "bloco": "mes",
+      "repetir": "mensal",
+      "params": {
+        "caixas": [
+          "Contas a pagar",
+          "Entrou",
+          "Saiu"
+        ]
+      }
+    }
+  ]
+}

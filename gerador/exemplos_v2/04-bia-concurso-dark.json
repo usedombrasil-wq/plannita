@@ -1,0 +1,140 @@
+{
+  "versao": 1,
+  "nome": "Bia",
+  "ano": 2027,
+  "formato": "deitado",
+  "tema": {
+    "base": "dark_pastel",
+    "enfeites": [
+      "brilho",
+      "planeta",
+      "cometa"
+    ],
+    "enfeites_pedidos": [
+      "espaço",
+      "brilhinhos"
+    ]
+  },
+  "capa": {
+    "titulo": "Rumo à aprovação",
+    "subtitulo": "TRT · Técnico judiciário"
+  },
+  "paginas": [
+    {
+      "bloco": "indice"
+    },
+    {
+      "bloco": "calendario_ano"
+    },
+    {
+      "bloco": "contagem_regressiva",
+      "titulo": "Dia da prova",
+      "params": {
+        "evento": "prova do TRT",
+        "data": "2027-08-22",
+        "dias": 100
+      }
+    },
+    {
+      "bloco": "edital",
+      "params": {
+        "materias": [
+          {
+            "nome": "Português",
+            "topicos": [
+              "Interpretação de texto",
+              "Crase",
+              "Concordância verbal",
+              "Regência",
+              "Pontuação",
+              "Colocação pronominal",
+              "Classes de palavras"
+            ]
+          },
+          {
+            "nome": "Direito do Trabalho",
+            "topicos": [
+              "Princípios",
+              "Contrato de trabalho",
+              "Jornada",
+              "Férias",
+              "FGTS"
+            ]
+          },
+          {
+            "nome": "Processo do Trabalho",
+            "topicos": [
+              "Competência",
+              "Recursos",
+              "Execução"
+            ]
+          },
+          {
+            "nome": "Raciocínio lógico",
+            "topicos": []
+          }
+        ]
+      }
+    },
+    {
+      "bloco": "ciclo_estudos",
+      "params": {
+        "materias": [
+          {
+            "nome": "Português",
+            "horas": 3
+          },
+          {
+            "nome": "Direito do Trabalho",
+            "horas": 4
+          },
+          {
+            "nome": "Processo do Trabalho",
+            "horas": 3
+          },
+          {
+            "nome": "Raciocínio lógico",
+            "horas": 2
+          },
+          {
+            "nome": "Informática",
+            "horas": 1
+          },
+          {
+            "nome": "Regimento interno",
+            "horas": 1.5
+          }
+        ]
+      }
+    },
+    {
+      "bloco": "caderno_erros",
+      "quantidade": 5
+    },
+    {
+      "bloco": "revisao_espacada",
+      "quantidade": 4
+    },
+    {
+      "bloco": "mes",
+      "repetir": "mensal",
+      "params": {
+        "caixas": [
+          "Meta de questões",
+          "Simulados",
+          "Notas"
+        ]
+      }
+    },
+    {
+      "bloco": "semana",
+      "repetir": "semanal",
+      "params": {
+        "caixas": [
+          "Matérias da semana",
+          "Questões"
+        ]
+      }
+    }
+  ]
+}

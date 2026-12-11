@@ -1,0 +1,689 @@
+"""Os blocos de página. Cada função recebe `x` (Ctx) com: P (Planner), c (canvas), t (tema), f (formato),
+p (parâmetros validados), i (posição na série), n (tamanho da série), mes (índice do mês ou None), y (topo útil)."""
+import calendar, datetime, math, re
+from typing import List, Literal, Optional
+from typing import Annotated
+from pydantic import Field, StringConstraints, field_validator, model_validator
+
+Celula = Annotated[str, StringConstraints(strip_whitespace=True, max_length=28)]
+Resposta = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
+
+from . import bloco, Params, Vazio, Curto, Medio
+from ..base import txt, caber, cortar, quebrar, caixa, linhas, grade, check, link, estrela, MESES, MES_AB
+from ..cores import clarear, misturar
+from ..motor import pagina_mes, DIAS, DIAS_CURTO, DIAS_AB
+from ..tema import desenhar_capa
+
+
+# ===================================================================== peças comuns
+def _cols(x, deitado, em_pe): return em_pe if x.f.em_pe else deitado
+
+
+def _cartao(x, cx, cy, w, h, titulo, k=0, tipo=None, gap=26):
+    """cartão com faixa colorida de título; devolve o topo do miolo"""
+    return x.P.bloco(x.c, cx, cy, w, h, titulo, x.t.acentos[k % len(x.t.acentos)], tipo or "nada", gap)
+
+
+def _campos(x, cx, ytopo, w, rotulos, gap=34, tam=10.5, valores=()):
+    """'Rótulo: ________' em linhas (com o valor já escrito, se vier); devolve o y final"""
+    t, c = x.t, x.c; y = ytopo
+    for k, r in enumerate(rotulos):
+        y -= gap
+        txt(c, cx, y + 4, r + ":", t.f_negrito, tam, t.suave)
+        wl = c.stringWidth(r + ":", t.f_negrito, tam) + 8
+        c.setStrokeColor(t.linha); c.setLineWidth(0.8); c.line(cx + wl, y + 2, cx + w, y + 2)
+        if k < len(valores) and valores[k]: txt(c, cx + wl + 4, y + 5, cortar(c, valores[k], t.f_texto, tam + 1, w - wl - 8), t.f_texto, tam + 1, t.tinta)
+    return y
+
+
+def _checks(x, cx, ytopo, w, ybase, itens=(), gap=30, tam=11):
+    """lista de checagem: itens pré-escritos e, depois, linhas vazias até o fim"""
+    t, c = x.t, x.c; y = ytopo - gap + 8; k = 0
+    while y > ybase + 6:
+        check(c, cx, y - 2, 11, t.suave, 0.9, 3)
+        c.setStrokeColor(t.linha); c.setLineWidth(0.7); c.line(cx + 20, y - 3, cx + w, y - 3)
+        if k < len(itens): txt(c, cx + 22, y + 1, cortar(c, itens[k], t.f_texto, tam, w - 24), t.f_texto, tam, t.tinta)
+        y -= gap; k += 1
+
+
+def _bolinhas(x, cx, cy, n, r=5.5, passo=18):
+    c = x.c; c.saveState(); c.setStrokeColor(x.t.suave); c.setLineWidth(0.8)
+    for j in range(n): c.circle(cx + j * passo, cy, r, fill=0, stroke=1)
+    c.restoreState()
+
+
+def _mes_de(x):
+    """(ano, mês) da página: o mês da série mensal, ou o primeiro mês do planner"""
+    return x.P.meses[x.mes if x.mes is not None else 0]
+
+
+# ===================================================================== estrutura
+@bloco("capa", "Capa", "capa com o título, o subtítulo e o nome; toque leva ao índice", cru=True, max_qtd=1)
+def capa(x):
+    r = x.receita
+    sub = r.capa.subtitulo or ""
+    nome = r.nome if r.nome and r.nome.split(" ")[0].lower() not in (sub + " " + r.capa.titulo).lower() else None
+    desenhar_capa(x.c, x.t, x.f, r.capa.titulo, sub, nome)
+    link(x.c, "indice", 0, 0, x.f.w, x.f.h)
+
+
+class PIndice(Params):
+    saudacao: Optional[Medio] = None
+
+
+@bloco("indice", "Início", "índice com um cartão para cada seção do planner (sempre vem logo depois da capa)", PIndice,
+       titulo="Índice", sub=lambda x: "toque em um cartão para ir até a página", max_qtd=1)
+def indice(x):
+    P, c, t, f = x.P, x.c, x.t, x.f
+    itens = [(r, k, d) for r, k, d, _ in P.secoes]
+    cols = _cols(x, 4, 3); rows = max(1, math.ceil(len(itens) / cols)); gx, gy = 18, 16
+    bw = (f.largura - gx * (cols - 1)) / cols; bh = min(150, (x.y - f.y0 - 10 - gy * (rows - 1)) / rows)
+    for i, (rot, chave, dsc) in enumerate(itens):
+        r, cc = divmod(i, cols); cx = f.x0 + cc * (bw + gx); yy = x.y - 10 - (r + 1) * bh - r * gy
+        cor = t.acentos[i % len(t.acentos)]
+        caixa(c, cx, yy, bw, bh, 18, fill=cor); caixa(c, cx + 6, yy + 6, bw - 12, bh - 12, 14, fill=t.caixa)
+        if bh > 80: t.ornar(c, cx + 30, yy + bh - 32, 12, i)
+        tam = caber(c, rot, t.f_negrito, 15, bw - 40, 10)
+        txt(c, cx + 20, yy + bh / 2 - (8 if bh > 80 else 0), cortar(c, rot, t.f_negrito, tam, bw - 36), t.f_negrito, tam, t.tinta)
+        if bh > 80:
+            for k, ln in enumerate(quebrar(c, dsc, t.f_texto, 10.5, bw - 40)[:2]): txt(c, cx + 20, yy + bh / 2 - 28 - k * 14, ln, t.f_texto, 10.5, t.suave)
+        link(c, chave, cx, yy, bw, bh)
+
+
+@bloco("calendario_ano", "Ano", "os 12 meses num relance; toque no mês ou na semana", titulo="Calendário {ano}",
+       sub=lambda x: "toque no mês ou numa semana", max_qtd=1)
+def calendario_ano(x):
+    P, c, t, f = x.P, x.c, x.t, x.f
+    a0, a1 = P.meses[0][0], P.meses[-1][0]
+    cols, rows = _cols(x, (6, 2), (3, 4)); gx, gy = 12, 14
+    bw = (f.largura - gx * (cols - 1)) / cols; bh = (x.y - f.y0 - gy * (rows - 1)) / rows
+    cal = calendar.Calendar(P.inicio_semana)
+    for i, (ano, m) in enumerate(P.meses):
+        r, cc = divmod(i, cols); cx = f.x0 + cc * (bw + gx); yy = x.y - (r + 1) * bh - r * gy
+        cor = t.acentos[i % len(t.acentos)]
+        caixa(c, cx, yy, bw, bh, 12, fill=t.caixa, stroke=None if t.escuro else t.linha, lw=0.8)
+        caixa(c, cx, yy + bh - 26, bw, 26, 12, fill=cor); c.setFillColor(cor); c.rect(cx, yy + bh - 26, bw, 12, fill=1, stroke=0)
+        txt(c, cx + bw / 2, yy + bh - 18, MESES[m - 1] + ("" if a0 == a1 else f" {ano}"), t.f_negrito, 11, t.txt_acento, "center")
+        link(c, f"m{i}", cx, yy + bh - 26, bw, 26)
+        cw = (bw - 12) / 7
+        for k, dl in enumerate(DIAS_AB[P.inicio_semana]): txt(c, cx + 6 + cw * (k + .5), yy + bh - 42, dl, t.f_negrito, 8, t.suave, "center")
+        semanas = cal.monthdatescalendar(ano, m); rh = (bh - 52) / 6
+        for ri, sem in enumerate(semanas):
+            y2 = yy + bh - 48 - (ri + 1) * rh
+            for k, dt in enumerate(sem):
+                if dt.month == m: txt(c, cx + 6 + cw * (k + .5), y2 + rh * .3, str(dt.day), t.f_texto, 8.5, t.tinta, "center")
+            link(c, P.chave_semana(sem[0]), cx + 4, y2, bw - 8, rh)
+
+
+class PCaixas(Params):
+    caixas: List[Curto] = Field(default_factory=lambda: ["Metas do mês", "Notas"], max_length=4)
+
+
+@bloco("mes", "Mês", "calendário do mês com caixas de anotação; liga as abas laterais dos meses", PCaixas,
+       titulo="{mes}", repetir=("mensal",), sub=lambda x: str(_mes_de(x)[0]))
+def mes(x):
+    pagina_mes(x.P, x.c, x.mes, list(x.p.caixas), x.y)
+
+
+class PSemana(Params):
+    caixas: List[Curto] = Field(default_factory=lambda: ["Prioridades", "Notas"], max_length=3)
+
+
+def _sub_semana(x):
+    ini = x.P.semanas[x.i]; fim = ini + datetime.timedelta(days=6)
+    return f"{ini.day:02d}/{ini.month:02d} a {fim.day:02d}/{fim.month:02d}"
+
+
+@bloco("semana", "Semana", "uma página por semana, com os 7 dias e caixas", PSemana, titulo="Semana {n}",
+       repetir=("semanal",), sub=_sub_semana)
+def semana(x):
+    P, c, t, f = x.P, x.c, x.t, x.f; ini = P.semanas[x.i]; caixas = list(x.p.caixas)
+    nomes = DIAS[P.inicio_semana]; gx = gy = 12
+    if f.em_pe:
+        base = f.y0 + (230 if caixas else 0); cols, rows = 2, 4; gw = f.largura
+    else:
+        base = f.y0; cols, rows = 4, 2; gw = f.largura - (266 if caixas else 0)
+    bw = (gw - gx * (cols - 1)) / cols; bh = (x.y - base - gy * (rows - 1)) / rows
+    for k in range(8):
+        r, cc = divmod(k, cols); cx = f.x0 + cc * (bw + gx); yy = x.y - (r + 1) * bh - r * gy
+        if k == 7:
+            caixa(c, cx, yy, bw, bh, 14, fill=clarear(t.acentos[x.i % 6], 0.5) if not t.escuro else t.caixa)
+            t.ornar(c, cx + bw / 2, yy + bh / 2 + 14, min(30, bh / 4), x.i + 2)
+            txt(c, cx + bw / 2, yy + 26, "um dia de cada vez", t.f_negrito, 12, t.tinta, "center"); continue
+        dt = ini + datetime.timedelta(days=k)
+        P.bloco(c, cx, yy, bw, bh, nomes[k], t.acentos[k % 6], "checks", 28)
+        txt(c, cx + bw - 12, yy + bh - 21, f"{dt.day:02d}/{dt.month:02d}", t.f_negrito, 10.5, t.txt_acento, "right")
+    if caixas:
+        if f.em_pe: P.caixas_lado(c, f.x0, f.y0 + 216, f.largura, f.y0, caixas, x.i + 2)
+        else: P.caixas_lado(c, f.x0 + gw + 16, x.y, 250, f.y0, caixas, x.i + 2)
+
+
+class PNotas(Params):
+    estilo: Literal["pontilhada", "pautada", "quadriculada", "lisa"] = "pontilhada"
+
+
+@bloco("notas", "Notas", "páginas livres para anotar (pontilhada, pautada, quadriculada ou lisa)", PNotas,
+       titulo="Anotações", sub=lambda x: f"página {x.i + 1}" if x.n > 1 else None, max_qtd=40)
+def notas(x):
+    _folha(x, x.p.estilo, x.f.y0, x.y)
+
+
+def _folha(x, estilo, y0, y1, x0=None, x1=None):
+    t, c, f = x.t, x.c, x.f; x0 = f.x0 if x0 is None else x0; x1 = f.x1 if x1 is None else x1
+    cor = t.linha
+    if estilo == "pontilhada": grade(c, x0, y0, x1 - x0, y1 - y0, 18, cor, pontos=True, r=1)
+    elif estilo == "pautada": linhas(c, x0, y0, y1, x1 - x0, 28, cor, 0.8)
+    elif estilo == "quadriculada": grade(c, x0, y0, x1 - x0, y1 - y0, 18, cor, 0.4)
+    else: caixa(c, x0, y0, x1 - x0, y1 - y0, 14, stroke=cor, lw=0.8)
+
+
+# ===================================================================== listas e tabelas
+class PTabela(Params):
+    colunas: List[Curto] = Field(min_length=1, max_length=8)
+    linhas: int = Field(15, ge=4, le=30)
+    valores: List[List[Celula]] = Field(default_factory=list, max_length=30, description="linhas já preenchidas (opcional)")
+
+
+@bloco("tabela", "Tabela", "tabela livre com as colunas que a cliente precisa", PTabela, titulo="Minha tabela")
+def tabela(x):
+    cols = list(x.p.colunas); fr = 1 / len(cols)
+    marc = [k for k, nome in enumerate(cols) if _e_check(nome)]
+    x.P.tabela(x.c, x.f.x0, x.y, x.f.largura, [(n, fr) for n in cols], max(x.p.linhas, len(x.p.valores)), checks=marc,
+               valores={k: v for k, v in enumerate(x.p.valores)}, ybase=x.f.y0)
+
+
+def _e_check(nome):
+    n = nome.strip().lower()
+    return n.endswith("?") or n in ("feito", "ok", "pago", "pronto", "fiz", "concluído", "concluido", "lido", "✓")
+
+
+class PChecklist(Params):
+    itens: List[Medio] = Field(default_factory=list, max_length=40)
+    colunas: Optional[Literal[1, 2]] = None
+
+
+@bloco("checklist", "Lista", "lista de tarefas com quadradinhos para marcar (pode vir com itens já escritos)", PChecklist,
+       titulo="Checklist")
+def checklist(x):
+    f = x.f; nc = x.p.colunas or (1 if f.em_pe else 2); gx = 18
+    w = (f.largura - gx * (nc - 1)) / nc; itens = list(x.p.itens)
+    por_col = max(1, math.floor((x.y - f.y0 - 40) / 32))
+    for k in range(nc):
+        cx = f.x0 + k * (w + gx)
+        topo = _cartao(x, cx, f.y0, w, x.y - f.y0, "Para fazer" if nc == 1 else ("Para fazer" if k == 0 else "E também"), k)
+        _checks(x, cx + 14, topo - 4, w - 28, f.y0, itens[k * por_col:(k + 1) * por_col], 32)
+
+
+class PRastreador(Params):
+    itens: List[Curto] = Field(default_factory=lambda: ["Água", "Sono", "Leitura", "Exercício"], min_length=1, max_length=12)
+
+
+@bloco("rastreador_mensal", "Hábitos", "rastreador de hábitos do mês: um item por linha (água, sono, leitura...), um dia por coluna",
+       PRastreador, titulo="Hábitos de {mes}", repetir=("mensal", ""))
+def rastreador_mensal(x):
+    P, c, t, f = x.P, x.c, x.t, x.f; ano, m = _mes_de(x)
+    dias = calendar.monthrange(ano, m)[1] if x.mes is not None else 31
+    lab = 150 if f.em_pe else 190; cw = (f.largura - lab) / dias
+    itens = list(x.p.itens); rh = min(48, (x.y - f.y0 - 60) / len(itens))
+    for d in range(dias):
+        cx = f.x0 + lab + d * cw
+        if x.mes is not None:
+            wd = (datetime.date(ano, m, d + 1).weekday() - (0 if P.inicio_semana == 0 else 6)) % 7
+            txt(c, cx + cw / 2, x.y - 14, DIAS_AB[P.inicio_semana][wd], t.f_texto, 7.5, t.suave, "center")
+        caixa(c, cx + 1, x.y - 40, cw - 2, 20, 5, fill=t.acentos[d % 6] if not t.escuro else t.caixa)
+        txt(c, cx + cw / 2, x.y - 34, str(d + 1), t.f_negrito, 8 if cw > 16 else 7, t.txt_acento if not t.escuro else t.tinta, "center")
+    r = max(2.5, min(cw, rh) * 0.3)
+    for k, item in enumerate(itens):
+        yy = x.y - 48 - (k + 1) * rh
+        if k % 2 == 0: caixa(c, f.x0, yy, f.largura, rh, 6, fill=t.caixa)
+        txt(c, f.x0 + 10, yy + rh / 2 - 4, cortar(c, item, t.f_negrito, 11, lab - 16), t.f_negrito, 11, t.tinta)
+        c.saveState(); c.setStrokeColor(t.suave); c.setLineWidth(0.7)
+        for d in range(dias): c.circle(f.x0 + lab + d * cw + cw / 2, yy + rh / 2, r, fill=0, stroke=1)
+        c.restoreState()
+    resto = x.y - 48 - len(itens) * rh - 16
+    if resto - f.y0 > 110:
+        w2 = (f.largura - 16) / 2
+        P.bloco(c, f.x0, f.y0, w2, resto - f.y0, "Como foi o mês", t.acentos[1], "linhas", 26)
+        P.bloco(c, f.x0 + w2 + 16, f.y0, w2, resto - f.y0, "Para o próximo mês", t.acentos[2], "checks", 26)
+
+
+def _hora(s):
+    h, m = s.split(":"); return int(h) * 60 + int(m)
+
+
+class PHorario(Params):
+    dias: List[Curto] = Field(default_factory=lambda: ["Segunda", "Terça", "Quarta", "Quinta", "Sexta"], min_length=1, max_length=7)
+    inicio: str = Field("07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    fim: str = Field("22:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    intervalo: Literal[30, 45, 50, 60, 90, 120] = 60
+
+    @model_validator(mode="after")
+    def _faixa(self):
+        a, b = _hora(self.inicio), _hora(self.fim)
+        if b <= a: raise ValueError("o horário de fim tem que ser depois do início")
+        if (b - a) / self.intervalo > 30: raise ValueError("horários demais: aumente o intervalo ou encurte o dia (máximo 30 linhas)")
+        return self
+
+
+@bloco("grade_horario", "Horário", "grade de horários da semana (aulas, trabalho, estudos)", PHorario, titulo="Meu horário")
+def grade_horario(x):
+    c, t, f = x.c, x.t, x.f; p = x.p
+    a, b = _hora(p.inicio), _hora(p.fim); n = math.ceil((b - a) / p.intervalo)
+    tw = 66; dw = (f.largura - tw) / len(p.dias); rh = (x.y - 34 - f.y0) / n
+    for k, d in enumerate(p.dias):
+        caixa(c, f.x0 + tw + k * dw + 2, x.y - 28, dw - 4, 26, 8, fill=t.acentos[k % 6])
+        txt(c, f.x0 + tw + k * dw + dw / 2, x.y - 19, cortar(c, d, t.f_negrito, 10.5, dw - 10), t.f_negrito, 10.5, t.txt_acento, "center")
+    for r in range(n):
+        yy = x.y - 34 - (r + 1) * rh; mm = a + r * p.intervalo
+        txt(c, f.x0 + tw - 10, yy + rh - 14, f"{mm // 60:02d}:{mm % 60:02d}", t.f_negrito, 9.5, t.suave, "right")
+        for k in range(len(p.dias)):
+            caixa(c, f.x0 + tw + k * dw + 2, yy + 2, dw - 4, rh - 4, 6, fill=t.caixa, stroke=t.linha, lw=0.6)
+
+
+@bloco("cornell", "Cornell", "folha de anotação no método Cornell (palavras-chave, anotações e resumo)", titulo="Anotações Cornell",
+       sub=lambda x: f"folha {x.i + 1}" if x.n > 1 else None, max_qtd=40)
+def cornell(x):
+    c, t, f, P = x.c, x.t, x.f, x.P
+    _campos(x, f.x0, x.y + 8, f.largura * 0.55 - 20, ["Matéria"], 28)
+    _campos(x, f.x0 + f.largura * 0.6, x.y + 8, f.largura * 0.4, ["Data"], 28)
+    topo = x.y - 34; resumo = (topo - f.y0) * (0.22 if not f.em_pe else 0.2)
+    lw = f.largura * 0.3
+    P.bloco(c, f.x0, f.y0 + resumo + 12, lw, topo - f.y0 - resumo - 12, "Palavras-chave e perguntas", t.acentos[0], "linhas", 28)
+    P.bloco(c, f.x0 + lw + 12, f.y0 + resumo + 12, f.largura - lw - 12, topo - f.y0 - resumo - 12, "Anotações", t.acentos[1], "linhas", 28)
+    P.bloco(c, f.x0, f.y0, f.largura, resumo, "Resumo com as minhas palavras", t.acentos[2], "linhas", 26)
+
+
+class PDiario(Params):
+    perguntas: List[Medio] = Field(default_factory=lambda: ["Como foi o meu dia?", "Sou grata por", "Amanhã eu quero"], min_length=1, max_length=6)
+    humor: bool = True
+
+
+@bloco("diario", "Diário", "página de diário com perguntas e o humor do dia", PDiario, titulo="Diário",
+       sub=lambda x: "data: ____/____", max_qtd=60)
+def diario(x):
+    c, t, f, P = x.c, x.t, x.f, x.P; topo = x.y
+    if x.p.humor:
+        txt(c, f.x0, topo - 18, "Como estou:", t.f_negrito, 11.5, t.suave)
+        for k, rot in enumerate(["ótima", "bem", "ok", "cansada", "triste"]):
+            cx = f.x0 + 110 + k * 92
+            c.saveState(); c.setStrokeColor(t.acentos[k % 6]); c.setLineWidth(1.4); c.circle(cx, topo - 14, 9, fill=0, stroke=1); c.restoreState()
+            txt(c, cx + 15, topo - 18, rot, t.f_texto, 10.5, t.tinta)
+        topo -= 42
+    pergs = list(x.p.perguntas); n = len(pergs)
+    if f.em_pe or n <= 2:
+        h = (topo - f.y0 - 12 * (n - 1)) / n
+        for k, q in enumerate(pergs): P.bloco(c, f.x0, topo - (k + 1) * h - k * 12, f.largura, h, q, t.acentos[k % 6], "linhas", 28)
+    else:
+        rows = math.ceil(n / 2); w = (f.largura - 16) / 2; h = (topo - f.y0 - 12 * (rows - 1)) / rows
+        for k, q in enumerate(pergs):
+            r, cc = divmod(k, 2); hh = h if not (k == n - 1 and n % 2) else h
+            ww = f.largura if (k == n - 1 and n % 2) else w
+            P.bloco(c, f.x0 + cc * (w + 16), topo - (r + 1) * h - r * 12, ww, hh, q, t.acentos[k % 6], "linhas", 28)
+
+
+# ===================================================================== vida e metas
+class PRoda(Params):
+    areas: List[Curto] = Field(default_factory=lambda: ["Saúde", "Estudos", "Trabalho", "Dinheiro", "Família", "Amizades", "Lazer", "Eu comigo"],
+                               min_length=4, max_length=12)
+
+
+@bloco("roda_vida", "Roda da vida", "roda da vida: dê uma nota de 1 a 10 para cada área", PRoda, titulo="Roda da vida",
+       sub=lambda x: "pinte de 1 a 10 o quanto cada área está boa hoje")
+def roda_vida(x):
+    c, t, f, P = x.c, x.t, x.f, x.P; areas = list(x.p.areas); n = len(areas)
+    if f.em_pe:
+        R = min(f.largura, (x.y - f.y0) * 0.6) / 2 - 60; cx, cy = f.x0 + f.largura / 2, x.y - R - 50
+        caixa_ = (f.x0, f.y0, f.largura, cy - R - 60 - f.y0)
+    else:
+        R = min((x.y - f.y0) / 2 - 50, f.largura * 0.28); cx, cy = f.x0 + R + 80, x.y - (x.y - f.y0) / 2
+        caixa_ = (cx + R + 90, f.y0, f.x1 - (cx + R + 90), x.y - f.y0)
+    for k in range(n):
+        a0 = 90 - k * 360 / n; ext = -360 / n
+        c.saveState(); c.setFillColor(clarear(t.acentos[k % 6], 0.35) if not t.escuro else t.acentos[k % 6]); c.setFillAlpha(0.55)
+        p = c.beginPath(); p.moveTo(cx, cy); p.arcTo(cx - R, cy - R, cx + R, cy + R, a0, ext); p.close(); c.drawPath(p, fill=1, stroke=0); c.restoreState()
+        am = math.radians(a0 + ext / 2); lx, ly = cx + (R + 26) * math.cos(am), cy + (R + 26) * math.sin(am)
+        al = "center" if abs(math.cos(am)) < 0.3 else ("left" if math.cos(am) > 0 else "right")
+        txt(c, lx, ly - 4, areas[k], t.f_negrito, 11.5, t.tinta, al)
+    c.saveState(); c.setStrokeColor(t.suave); c.setLineWidth(0.5)
+    for r in range(1, 11): c.circle(cx, cy, R * r / 10, fill=0, stroke=1)
+    for k in range(n):
+        a = math.radians(90 - k * 360 / n); c.line(cx, cy, cx + R * math.cos(a), cy + R * math.sin(a))
+    c.restoreState()
+    for r in (5, 10): txt(c, cx + 3, cy + R * r / 10 - 10, str(r), t.f_texto, 8, t.suave)
+    bx, by, bw, bh = caixa_
+    if bh > 120: P.bloco(c, bx, by, bw, bh, "O que eu quero melhorar", t.acentos[1], "checks", 30)
+
+
+class PMetas(Params):
+    metas_por_pagina: int = Field(4, ge=1, le=6)
+
+
+@bloco("metas", "Metas", "cartões de metas com motivo, prazo e passos", PMetas, titulo="Minhas metas",
+       sub=lambda x: "uma meta por cartão, passo a passo")
+def metas(x):
+    c, t, f, P = x.c, x.t, x.f, x.P; n = x.p.metas_por_pagina
+    cols = 1 if n == 1 else 2; rows = math.ceil(n / cols); gx = gy = 16
+    w = (f.largura - gx * (cols - 1)) / cols; h = (x.y - f.y0 - gy * (rows - 1)) / rows
+    for k in range(n):
+        r, cc = divmod(k, cols); cx = f.x0 + cc * (w + gx); yy = x.y - (r + 1) * h - r * gy
+        topo = _cartao(x, cx, yy, w, h, f"Meta {x.i * n + k + 1}", k)
+        y2 = _campos(x, cx + 14, topo + 4, w - 28, ["Meta", "Por quê", "Prazo"], 32)
+        txt(c, cx + 14, y2 - 22, "Passos", t.f_negrito, 10.5, t.suave)
+        _checks(x, cx + 14, y2 - 26, w - 28, yy + 4, (), 28)
+
+
+@bloco("metas_trimestre", "Trimestres", "metas divididas pelos 4 trimestres do ano", titulo="Metas por trimestre")
+def metas_trimestre(x):
+    c, t, f, P = x.c, x.t, x.f, x.P; cols, rows = _cols(x, (4, 1), (2, 2)); gx = gy = 14
+    w = (f.largura - gx * (cols - 1)) / cols; h = (x.y - f.y0 - gy * (rows - 1)) / rows
+    for q in range(4):
+        r, cc = divmod(q, cols); cx = f.x0 + cc * (w + gx); yy = x.y - (r + 1) * h - r * gy
+        m1, m3 = P.meses[q * 3][1], P.meses[q * 3 + 2][1]
+        topo = _cartao(x, cx, yy, w, h, f"{q + 1}º trimestre · {MES_AB[m1 - 1].title()}–{MES_AB[m3 - 1].title()}", q)
+        meio = yy + h * 0.36
+        _checks(x, cx + 14, topo - 2, w - 28, meio, (), 28)
+        txt(c, cx + 14, meio - 16, "Como foi", t.f_negrito, 10.5, t.suave)
+        linhas(c, cx + 14, yy + 4, meio - 20, w - 28, 26, t.linha)
+
+
+# ===================================================================== finanças
+class POrcamento(Params):
+    categorias: List[Curto] = Field(default_factory=lambda: ["Casa", "Mercado", "Transporte", "Contas", "Estudos", "Lazer", "Saúde", "Outros"],
+                                    min_length=1, max_length=14)
+
+
+@bloco("orcamento_mes", "Orçamento", "orçamento do mês: entradas, saídas por categoria e contas a pagar", POrcamento,
+       titulo="Orçamento de {mes}", repetir=("mensal", ""))
+def orcamento_mes(x):
+    c, t, f, P = x.c, x.t, x.f, x.P; cats = list(x.p.categorias)
+    bw = (f.largura - 24) / 3
+    for k, rot in enumerate(["Entradas", "Saídas", "Sobrou"]):
+        cx = f.x0 + k * (bw + 12)
+        caixa(c, cx, x.y - 64, bw, 64, 14, fill=t.acentos[k], stroke=None)
+        txt(c, cx + 16, x.y - 24, rot, t.f_negrito, 12, t.txt_acento); txt(c, cx + 16, x.y - 50, "R$", t.f_negrito, 14, t.txt_acento)
+    topo = x.y - 80
+    cols = [("Categoria", 0.34), ("Previsto", 0.22), ("Gasto", 0.22), ("Diferença", 0.22)]
+    if f.em_pe:
+        base = f.y0 + 250; tw = f.largura
+    else:
+        base = f.y0; tw = f.largura - 266
+    n = max(len(cats), 10)
+    P.tabela(c, f.x0, topo, tw, cols, n, valores={k: [v] for k, v in enumerate(cats)}, ybase=base)
+    if f.em_pe:
+        w2 = (f.largura - 16) / 2
+        P.bloco(c, f.x0, f.y0, w2, 236, "Contas a pagar", t.acentos[3], "checks", 28)
+        P.bloco(c, f.x0 + w2 + 16, f.y0, w2, 236, "Anotações", t.acentos[4], "linhas", 26)
+    else:
+        h2 = (topo - f.y0 - 12) / 2
+        P.bloco(c, f.x0 + tw + 16, f.y0 + h2 + 12, 250, h2, "Contas a pagar", t.acentos[3], "checks", 28)
+        P.bloco(c, f.x0 + tw + 16, f.y0, 250, h2, "Anotações", t.acentos[4], "linhas", 26)
+
+
+class PDividas(Params):
+    linhas: int = Field(12, ge=4, le=24)
+
+
+@bloco("dividas", "Dívidas", "controle de dívidas: quanto falta, parcelas e quitadas", PDividas, titulo="Minhas dívidas",
+       sub=lambda x: "uma por linha, da menor para a maior")
+def dividas(x):
+    c, t, f, P = x.c, x.t, x.f, x.P
+    cols = [("Dívida", 0.3), ("Total", 0.16), ("Parcelas", 0.24), ("Já paguei", 0.16), ("Quitada", 0.14)]
+    tw = f.largura if f.em_pe else f.largura - 266; base = f.y0 + 220 if f.em_pe else f.y0
+    P.tabela(c, f.x0, x.y, tw, cols, x.p.linhas, checks=[4], circulos=[2], ybase=base)
+    if f.em_pe: P.bloco(c, f.x0, f.y0, f.largura, 206, "Meu plano para quitar", t.acentos[2], "linhas", 26)
+    else: P.bloco(c, f.x0 + tw + 16, f.y0, 250, x.y - f.y0, "Meu plano para quitar", t.acentos[2], "linhas", 26)
+
+
+class PDesafio(Params):
+    meta: Optional[Curto] = None
+    casas: Literal[30, 52, 100, 150, 200] = 100
+
+
+@bloco("desafio_economia", "Desafio", "desafio de economia: pinte uma casinha a cada valor guardado", PDesafio,
+       titulo="Desafio de economia", sub=lambda x: f"meta: {x.p.meta}" if x.p.meta else "pinte cada casinha quando guardar")
+def desafio_economia(x):
+    c, t, f = x.c, x.t, x.f; n = x.p.casas
+    cols = {30: 6, 52: 13 if not f.em_pe else 8, 100: 10, 150: 15 if not f.em_pe else 10, 200: 20 if not f.em_pe else 10}[n]
+    rows = math.ceil(n / cols); topo = x.y - 50
+    txt(c, f.x0, x.y - 22, "Guardei até agora: R$", t.f_negrito, 12, t.suave)
+    c.setStrokeColor(t.linha); c.line(f.x0 + 150, x.y - 24, f.x0 + 330, x.y - 24)
+    for k in range(10):
+        caixa(c, f.x1 - 300 + k * 30, x.y - 32, 26, 16, 5, stroke=t.acentos[k % 6], lw=1.2)
+    s = min(f.largura / cols, (topo - f.y0) / rows); r = s * 0.38
+    ox = f.x0 + (f.largura - s * cols) / 2
+    for k in range(n):
+        rr, cc = divmod(k, cols); cx = ox + cc * s + s / 2; cy = topo - rr * s - s / 2
+        c.saveState(); c.setStrokeColor(t.acentos[k % 6] if not t.escuro else t.suave); c.setLineWidth(1.3)
+        c.circle(cx, cy, r, fill=0, stroke=1); c.restoreState()
+        txt(c, cx, cy - 4, str(k + 1), t.f_negrito, max(7, min(13, r * 0.6)), t.suave, "center")
+    sobra = topo - rows * s - 16
+    if sobra - f.y0 > 120:
+        x.P.bloco(c, f.x0, f.y0, f.largura, sobra - f.y0, "Para que estou guardando", t.acentos[2], "linhas", 28)
+
+
+# ===================================================================== estudos
+class PContagem(Params):
+    evento: Medio = "o grande dia"
+    data: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    dias: int = Field(30, ge=7, le=100)
+
+    @field_validator("data")
+    @classmethod
+    def _data(cls, v):
+        if v: datetime.date.fromisoformat(v)
+        return v
+
+
+def _sub_contagem(x):
+    if x.p.data:
+        d = datetime.date.fromisoformat(x.p.data); return f"{x.p.evento} · {d.day:02d}/{d.month:02d}/{d.year}"
+    return x.p.evento
+
+
+@bloco("contagem_regressiva", "Contagem", "contagem regressiva para uma data (prova, viagem, formatura)", PContagem,
+       titulo="Contagem regressiva", sub=_sub_contagem)
+def contagem_regressiva(x):
+    c, t, f, P = x.c, x.t, x.f, x.P; n = x.p.dias
+    cols = 10 if (n > 40 or f.em_pe) else 8; rows = math.ceil(n / cols)
+    baixo = f.y0 + (200 if f.em_pe else 0); larg = f.largura - (0 if f.em_pe else 266)
+    s = min(larg / cols, (x.y - baixo) / rows)
+    for k in range(n):
+        rr, cc = divmod(k, cols); cx = f.x0 + cc * s; cy = x.y - (rr + 1) * s
+        caixa(c, cx + 3, cy + 3, s - 6, s - 6, 10, fill=t.caixa, stroke=t.acentos[k % 6], lw=1.2)
+        txt(c, cx + s / 2, cy + s / 2 - 6, str(n - k), t.f_titulo, max(9, min(22, s * 0.32)), t.tinta, "center")
+    if f.em_pe:
+        fundo = x.y - rows * s - 16
+        P.bloco(c, f.x0, f.y0, f.largura, fundo - f.y0, "O que preparar", t.acentos[1], "checks", 28)
+    else: P.bloco(c, f.x0 + larg + 16, f.y0, 250, x.y - f.y0, "O que preparar", t.acentos[1], "checks", 28)
+
+
+class Materia(Params):
+    nome: Curto
+    topicos: List[Medio] = Field(default_factory=list, max_length=25)
+
+
+class PEdital(Params):
+    materias: List[Materia] = Field(min_length=1, max_length=30)
+
+
+@bloco("edital", "Edital", "edital verticalizado: uma página por matéria, com os tópicos para marcar teoria, questões e revisão",
+       PEdital, titulo="{materia}", sub=lambda x: f"matéria {x.i + 1} de {x.n}", paginas=lambda p: len(p.materias))
+def edital(x):
+    mat = x.p.materias[x.i]; f = x.f
+    cols = [("Tópico", 0.44), ("Teoria", 0.14), ("Questões", 0.14), ("Revisão 1", 0.14), ("Revisão 2", 0.14)]
+    n = max(len(mat.topicos), 14 if not f.em_pe else 22)
+    x.P.tabela(x.c, f.x0, x.y, f.largura, cols, n, checks=[1, 2, 3, 4], valores={k: [v] for k, v in enumerate(mat.topicos)}, ybase=f.y0)
+
+
+class MateriaCiclo(Params):
+    nome: Curto
+    horas: float = Field(1, ge=0.5, le=12)
+
+
+class PCiclo(Params):
+    materias: List[MateriaCiclo] = Field(min_length=1, max_length=16)
+
+
+@bloco("ciclo_estudos", "Ciclo", "ciclo de estudos: cada matéria com suas horas; pinte uma bolinha por hora estudada", PCiclo,
+       titulo="Ciclo de estudos", sub=lambda x: f"{sum(m.horas for m in x.p.materias):g} horas por volta")
+def ciclo_estudos(x):
+    c, t, f, P = x.c, x.t, x.f, x.P; mats = x.p.materias
+    tw = f.largura if f.em_pe else f.largura - 266; base = f.y0 + 220 if f.em_pe else f.y0
+    rh = min(46, (x.y - 30 - base) / len(mats))
+    P.tabela(c, f.x0, x.y, tw, [("Matéria", 0.34), ("Horas", 0.12), ("Uma bolinha por hora", 0.54)], len(mats), rh=rh,
+             valores={k: [m.nome, f"{m.horas:g} h"] for k, m in enumerate(mats)})
+    for k, m in enumerate(mats):
+        yy = x.y - 30 - (k + 1) * rh + rh / 2; nb = min(16, math.ceil(m.horas * 2) if m.horas < 3 else math.ceil(m.horas))
+        _bolinhas(x, f.x0 + tw * 0.46 + 14, yy, nb, min(6, rh * 0.22), min(18, tw * 0.5 / max(nb, 1)))
+    if f.em_pe:
+        topo = _cartao(x, f.x0, f.y0, f.largura, 206, "Voltas completas", 2)
+        for k in range(20):
+            rr, cc = divmod(k, 10); cx = f.x0 + 20 + cc * (f.largura - 40) / 10
+            check(c, cx, topo - 34 - rr * 40, 14, t.suave, 1, 4); txt(c, cx + 20, topo - 31 - rr * 40, str(k + 1), t.f_negrito, 10, t.tinta)
+    else:
+        topo = _cartao(x, f.x0 + tw + 16, f.y0, 250, x.y - f.y0, "Voltas completas", 2)
+        for k in range(min(20, int((topo - f.y0 - 10) / 30) * 2)):
+            rr, cc = divmod(k, 2); cx = f.x0 + tw + 36 + cc * 115
+            check(c, cx, topo - 30 - rr * 30, 14, t.suave, 1, 4); txt(c, cx + 22, topo - 27 - rr * 30, f"volta {k + 1}", t.f_negrito, 10.5, t.tinta)
+
+
+@bloco("caderno_erros", "Erros", "caderno de erros: a questão, onde errei e o jeito certo", titulo="Caderno de erros",
+       sub=lambda x: f"página {x.i + 1}" if x.n > 1 else "errar faz parte; revisar é o segredo", max_qtd=30)
+def caderno_erros(x):
+    f = x.f
+    cols = [("Matéria e assunto", 0.22), ("Onde errei", 0.29), ("O certo é", 0.29), ("Revisei", 0.2)]
+    x.P.tabela(x.c, f.x0, x.y, f.largura, cols, 10 if not f.em_pe else 15, checks=[3], ybase=f.y0)
+
+
+class PRevisao(Params):
+    intervalos: List[Curto] = Field(default_factory=lambda: ["1 dia", "7 dias", "30 dias"], min_length=1, max_length=5)
+
+
+@bloco("revisao_espacada", "Revisão", "revisão espaçada: o conteúdo, quando estudou e as revisões para marcar", PRevisao,
+       titulo="Revisão espaçada", sub=lambda x: f"página {x.i + 1}" if x.n > 1 else None, max_qtd=30)
+def revisao_espacada(x):
+    f = x.f; iv = list(x.p.intervalos); resto = 0.6 / len(iv)
+    cols = [("Conteúdo", 0.28), ("Estudei em", 0.12)] + [(f"Revisão {r}", resto) for r in iv]
+    x.P.tabela(x.c, f.x0, x.y, f.largura, cols, 16 if not f.em_pe else 26, checks=list(range(2, 2 + len(iv))), ybase=f.y0)
+
+
+class PLeitura(Params):
+    livros: int = Field(12, ge=4, le=24)
+
+
+@bloco("leitura", "Leitura", "estante de leitura: título, autora, nota e data em que terminou", PLeitura, titulo="Minhas leituras")
+def leitura(x):
+    c, t, f = x.c, x.t, x.f; n = x.p.livros
+    cols = _cols(x, 4, 3) if n > 6 else (min(n, 4) if not x.f.em_pe else 3); rows = math.ceil(n / cols); gx = gy = 14
+    w = (f.largura - gx * (cols - 1)) / cols; h = (x.y - f.y0 - gy * (rows - 1)) / rows
+    for k in range(n):
+        r, cc = divmod(k, cols); cx = f.x0 + cc * (w + gx); yy = x.y - (r + 1) * h - r * gy
+        caixa(c, cx, yy, w, h, 12, fill=t.caixa, stroke=t.linha, lw=0.8)
+        caixa(c, cx, yy, 12, h, 6, fill=t.acentos[k % 6])
+        gap = min(30, (h - 30) / 4)
+        y2 = _campos(x, cx + 24, yy + h - 6, w - 36, ["Livro", "Autor(a)"], gap, 10)
+        for j in range(5): estrela(c, cx + 34 + j * 20, y2 - gap * 0.7, 7, t.linha if not t.escuro else t.suave)
+        if y2 - gap * 1.6 - (yy + 30) > 50:
+            txt(c, cx + 24, y2 - gap * 1.6, "O que achei", t.f_negrito, 9.5, t.suave)
+            linhas(c, cx + 24, yy + 30, y2 - gap * 1.6 - 6, w - 36, 22, t.linha)
+        txt(c, cx + 24, yy + 10, "terminei em ___/___", t.f_texto, 9.5, t.suave)
+
+
+# ===================================================================== pessoas, pets, rotina, saúde neutra
+CAMPOS_FICHA = {
+    "pet": ["Nome", "Espécie e raça", "Aniversário", "Cor e jeitinho", "Comida favorita", "Vacinas", "Veterinário(a)", "Cuidados"],
+    "pessoa": ["Nome", "Aniversário", "Cor favorita", "Comida favorita", "Música do momento", "Um sonho", "Frase que me define"],
+    "livre": ["Nome", "Data", "Detalhes", "Observações"],
+}
+
+
+class PFicha(Params):
+    tipo: Literal["pet", "pessoa", "livre"] = "pessoa"
+    campos: List[Curto] = Field(default_factory=list, max_length=12)
+    valores: List[Resposta] = Field(default_factory=list, max_length=12, description="respostas já escritas, na ordem dos campos")
+    foto: bool = True
+
+
+@bloco("ficha", "Ficha", "ficha com campos (do pet, sobre mim ou livre) e um espaço 'cole aqui sua foto'", PFicha,
+       titulo="Sobre mim", max_qtd=10)
+def ficha(x):
+    c, t, f, P = x.c, x.t, x.f, x.P
+    campos = list(x.p.campos) or CAMPOS_FICHA[x.p.tipo]
+    if x.p.foto:
+        if f.em_pe: fx, fy, fw, fh = f.x0 + f.largura / 2 - 140, x.y - 290, 280, 280
+        else: fx, fy, fw, fh = f.x0, x.y - 330, 300, 320
+        caixa(c, fx, fy, fw, fh, 18, fill=t.caixa, stroke=t.suave, lw=1.2, dash=(6, 5))
+        t.ornar(c, fx + fw / 2, fy + fh / 2 + 22, 22, x.i)
+        txt(c, fx + fw / 2, fy + fh / 2 - 22, "cole aqui sua foto", t.f_negrito, 12, t.suave, "center")
+    if f.em_pe:
+        topo = (fy - 16) if x.p.foto else x.y; cx, w = f.x0, f.largura
+    else:
+        topo = x.y; cx = f.x0 + (320 if x.p.foto else 0); w = f.x1 - cx
+    gap = min(40, (topo - f.y0 - 140) / max(1, len(campos)))
+    y2 = _campos(x, cx, topo + 6, w, campos, gap, 11.5, list(x.p.valores))
+    if not f.em_pe and x.p.foto: y2 = min(y2, x.y - 346)
+    if y2 - f.y0 > 90:
+        if not f.em_pe and x.p.foto: P.bloco(c, f.x0, f.y0, f.largura, y2 - 16 - f.y0, "Anotações", t.acentos[2], "linhas", 26)
+        else: P.bloco(c, f.x0, f.y0, f.largura, y2 - 16 - f.y0, "Anotações", t.acentos[2], "linhas", 26)
+
+
+class PEscala(Params):
+    regime: Literal["12x36", "24x48", "12x60", "6x1", "livre"] = "12x36"
+    colunas: List[Curto] = Field(default_factory=lambda: ["Data", "Local", "Horário", "Feito"], min_length=2, max_length=6)
+
+
+@bloco("escala_plantoes", "Plantões", "escala de plantões do mês (12x36, 24x48...), com horas e trocas", PEscala,
+       titulo="Plantões de {mes}", repetir=("mensal", ""), sub=lambda x: f"escala {x.p.regime}" if x.p.regime != "livre" else None)
+def escala_plantoes(x):
+    c, t, f, P = x.c, x.t, x.f, x.P; cols = list(x.p.colunas)
+    n = {"12x36": 16, "24x48": 11, "12x60": 11, "6x1": 26, "livre": 16}[x.p.regime]
+    fr = [0.2] + [0.8 / (len(cols) - 1)] * (len(cols) - 1)
+    tw = f.largura if f.em_pe else f.largura - 266; base = f.y0 + 220 if f.em_pe else f.y0
+    P.tabela(c, f.x0, x.y, tw, list(zip(cols, fr)), n, checks=[k for k, nm in enumerate(cols) if _e_check(nm)], ybase=base)
+    if f.em_pe:
+        w2 = (f.largura - 16) / 2
+        topo = _cartao(x, f.x0, f.y0, w2, 206, "Horas no mês", 3); _campos(x, f.x0 + 14, topo, w2 - 28, ["Plantões", "Horas", "Extras"], 40)
+        P.bloco(c, f.x0 + w2 + 16, f.y0, w2, 206, "Trocas e folgas", t.acentos[4], "linhas", 26)
+    else:
+        h2 = (x.y - f.y0 - 12) / 2
+        topo = _cartao(x, f.x0 + tw + 16, f.y0 + h2 + 12, 250, h2, "Horas no mês", 3)
+        _campos(x, f.x0 + tw + 30, topo, 222, ["Plantões", "Horas", "Extras"], 40)
+        P.bloco(c, f.x0 + tw + 16, f.y0, 250, h2, "Trocas e folgas", t.acentos[4], "linhas", 26)
+
+
+class PTreino(Params):
+    treinos: List[Curto] = Field(default_factory=lambda: ["Treino A", "Treino B"], min_length=1, max_length=4)
+    colunas: List[Curto] = Field(default_factory=lambda: ["Exercício", "Séries", "Repetições", "Carga", "Feito"], min_length=2, max_length=6)
+
+
+@bloco("treino", "Treino", "fichas de treino: exercícios, séries, repetições e carga (nada de peso do corpo ou calorias)",
+       PTreino, titulo="Meus treinos", max_qtd=12)
+def treino(x):
+    c, t, f, P = x.c, x.t, x.f, x.P; trs = list(x.p.treinos); cols = list(x.p.colunas)
+    fr = [0.34] + [0.66 / (len(cols) - 1)] * (len(cols) - 1)
+    h = (x.y - f.y0 - 16 * (len(trs) - 1)) / len(trs)
+    for k, tr in enumerate(trs):
+        topo = x.y - k * (h + 16)
+        txt(c, f.x0, topo - 16, tr, t.f_negrito, 13, t.tinta)
+        n = max(3, int((h - 30 - 30) / 26))
+        P.tabela(c, f.x0, topo - 26, f.largura, list(zip(cols, fr)), n, rh=26, checks=[j for j, nm in enumerate(cols) if _e_check(nm)])
+
+
+class PRotina(Params):
+    periodos: List[Curto] = Field(default_factory=lambda: ["Manhã", "Tarde", "Noite"], min_length=1, max_length=4)
+    lembretes: List[Medio] = Field(default_factory=list, max_length=10)
+
+
+@bloco("rotina", "Rotina", "rotina do dia por período e lembretes (página neutra, boa para quem cita saúde)", PRotina,
+       titulo="Minha rotina", sub=lambda x: "data: ____/____", max_qtd=60)
+def rotina(x):
+    c, t, f, P = x.c, x.t, x.f, x.P; per = list(x.p.periodos); lem = list(x.p.lembretes)
+    base = f.y0 + (240 if f.em_pe else 210)
+    if f.em_pe:
+        h = (x.y - base - 12 * (len(per) - 1)) / len(per)
+        for k, pr in enumerate(per): P.bloco(c, f.x0, x.y - (k + 1) * h - k * 12, f.largura, h, pr, t.acentos[k % 6], "checks", 28)
+    else:
+        w = (f.largura - 14 * (len(per) - 1)) / len(per)
+        for k, pr in enumerate(per): P.bloco(c, f.x0 + k * (w + 14), base + 14, w, x.y - base - 14, pr, t.acentos[k % 6], "checks", 28)
+    topo = _cartao(x, f.x0, f.y0, f.largura, base - f.y0 - (14 if f.em_pe else 0), "Lembretes", 4)
+    _checks(x, f.x0 + 14, topo, f.largura - 28, f.y0, lem, 30)

@@ -123,8 +123,8 @@ def _pet(d):
     valores = [nome if d["pet_nome"] else "", _cut(raca, 60), _cut(d["nascimento"], 60), "", "", _cut(d["veterinario"], 60), ""]
     pags = [{"bloco": "indice"}, {"bloco": "ficha", "titulo": f"Ficha {de}"[:48], "params": {"tipo": "pet", "campos": campos, "valores": valores}}]
     tab = lambda tit, rot, cols, n=14: {"bloco": "tabela", "titulo": tit, "rotulo": rot, "params": {"colunas": cols, "linhas": n}}
-    if "vacinas" in ct: pags.append(tab("Vacinas", "Vacinas", ["Vacina", "Data", "Próxima dose", "Feito"]))
-    if "vermifugo" in ct: pags.append(tab("Vermífugo e antipulgas", "Vermífugo", ["Remédio", "Data", "Próxima dose", "Feito"]))
+    if "vacinas" in ct: pags.append(tab("Vacinas", "Vacinas", ["Vacina", "Data", "Reforço", "Feito"]))
+    if "vermifugo" in ct: pags.append(tab("Vermífugo e antipulgas", "Vermífugo", ["Remédio", "Data", "Reforço", "Feito"]))
     if "consultas" in ct: pags.append(tab("Consultas", "Consultas", ["Data", "Motivo", "O que o vet disse", "Retorno"]))
     if "banho" in ct: pags.append(tab("Banho e tosa", "Banho", ["Data", "Onde", "Valor", "Feito"]))
     if "peso" in ct: pags.append(tab(f"Peso {de}"[:48], "Peso", ["Data", "Peso (kg)", "Observação"]))

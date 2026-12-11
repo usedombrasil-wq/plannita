@@ -115,19 +115,16 @@
   const novoId = (nome) => `${nome.toLowerCase()}_${crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)}`;
   const metaIds = () => ({ fbp: cookie('_fbp'), fbc: cookie('_fbc') });
   // Dispara no Pixel e devolve o event_id para o servidor repetir na API de Conversões.
-  // PageView e ViewContent o próprio navegador pede ao servidor; Lead e InitiateCheckout vão junto da chamada da página.
-  async function meta(nome) {
+  // Só Lead (prévia gerada), InitiateCheckout e Purchase. Sem PageView, nem o automático do código base.
+  const PERMITIDOS = ['Lead', 'InitiateCheckout', 'Purchase'];
+  async function meta(nome, idFixo) {
+    if (!PERMITIDOS.includes(nome)) return null;
     const ok = await metaCarregar();
     if (ok === null) return null;
-    const id = novoId(nome);
+    const id = idFixo || novoId(nome);
     if (ok && window.fbq) window.fbq('track', nome, {}, { eventID: id });
-    if (nome === 'PageView' || nome === 'ViewContent') {
-      try { fetch('/api/meta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-        body: JSON.stringify({ evento: nome, eventId: id, path: location.pathname, ...metaIds() }) }).catch(() => {}); } catch (e) { /* medição nunca quebra a página */ }
-    }
     return id;
   }
-  meta('PageView'); // toda página carregada
 
   window.PL = { vid, attr, navegador, evento, visita, quandoVisivel, api, sessao, brl, esc, config, COR_NICHO, ESTETICAS, arteEstetica, meta, metaIds };
 })();

@@ -189,6 +189,9 @@
    "bloco": "rotina"
   },
   {
+   "bloco": "controle_remedios"
+  },
+  {
    "bloco": "mes",
    "repetir": "mensal"
   },

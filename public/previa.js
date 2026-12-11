@@ -71,7 +71,6 @@
 
   document.getElementById('folhas').innerHTML = html;
   PL.evento('planner_previa_vista', {}, s.nicho);
-  PL.meta('ViewContent');
 
   const $ = (id) => document.getElementById(id);
   const entrar = Plannita.Button({ label: 'Quero entrar na lista de espera', variant: 'primary', type: 'submit' });
@@ -85,8 +84,7 @@
     if (!$('consentimento').checked) { $('erro').textContent = 'Marque a caixa para receber o aviso do lançamento.'; return; }
     entrar.disabled = true;
     try {
-      const eventId = await PL.meta('Lead'); // mesmo id no Pixel e na API de Conversões
-      await PL.api('/api/lista', { email, nicho: s.nicho, consentimento: true, visitor_id: PL.vid, respostas_id: s.respostas_id, attr: PL.attr, navegador: PL.navegador, eventId, ...PL.metaIds() });
+      await PL.api('/api/lista', { email, nicho: s.nicho, consentimento: true, visitor_id: PL.vid, respostas_id: s.respostas_id, attr: PL.attr, navegador: PL.navegador });
       // planner_email_ok é gravado pelo servidor quando salva o e-mail.
       PL.sessao.salvar({ na_lista: true });
       $('form-lista').hidden = true; $('ok').hidden = false;

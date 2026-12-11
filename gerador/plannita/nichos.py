@@ -452,7 +452,7 @@ def montar_pet(L):
     ctrl = set(d["controlar"])
     _comuns_inicio(L, f"Planner do {nome}" if d.get("genero_pet", "o") == "o" else f"Planner da {nome}", f"{d['ano']} · saúde, rotina e mimos")
     secs = [("Ficha", "ficha", f"dados e contatos do {nome}")]
-    opc = [("vacinas", "Vacinas", "vacinas", "vacinas e próximas doses"), ("vermifugo", "Vermífugo", "vermifugo", "vermífugo e antipulgas"),
+    opc = [("vacinas", "Vacinas", "vacinas", "vacinas e reforços"), ("vermifugo", "Vermífugo", "vermifugo", "vermífugo e antipulgas"),
            ("consultas", "Consultas", "consultas", "consultas ao veterinário"), ("banho", "Banho", "banho", "banho e tosa"),
            ("peso", "Peso", "peso", "peso mês a mês"), ("gastos", "Gastos", "gastos", "gastos com o pet por mês"), ("rotina", "Rotina", "rotina", "passeios e alimentação da semana")]
     for k, rot, ch, dsc in opc:
@@ -478,7 +478,7 @@ def montar_pet(L):
     L.add("ficha", pg_ficha)
 
     tabelas = {
-        "vacinas": ("Vacinas", [("Vacina", .26), ("Data", .13), ("Próxima dose", .15), ("Lote", .12), ("Veterinário(a)", .22), ("Feito", .12)], (5,)),
+        "vacinas": ("Vacinas", [("Vacina", .26), ("Data", .13), ("Reforço", .15), ("Lote", .12), ("Veterinário(a)", .22), ("Feito", .12)], (5,)),
         "vermifugo": ("Vermífugo e antipulgas", [("Produto", .26), ("Tipo", .16), ("Data", .13), ("Próxima", .13), ("Peso no dia", .16), ("Feito", .16)], (5,)),
         "consultas": ("Consultas ao veterinário", [("Data", .1), ("Motivo", .24), ("Veterinário(a)", .18), ("O que foi dito", .32), ("Retorno", .16)], ()),
         "banho": ("Banho e tosa", [("Data", .12), ("Banho / tosa", .18), ("Onde", .24), ("Valor", .12), ("Observações", .34)], ()),

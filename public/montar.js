@@ -269,9 +269,7 @@
         throw e;
       });
       else {
-        const eventId = await PL.meta('Lead');
-        ped = await api('/api/pedido', { ...extra, respostas: est.respostas, visitor_id: PL.vid, attr: PL.attr, navegador: PL.navegador,
-          eventId, ...PL.metaIds() });
+        ped = await api('/api/pedido', { ...extra, respostas: est.respostas, visitor_id: PL.vid, attr: PL.attr, navegador: PL.navegador });
       }
       if (!ped) return;
       chaves.guardar(ped.id, ped.chave);
@@ -328,6 +326,8 @@
   // ------------------------------------------------------------------ prévia
   let previaVista = false;
   function previa() {
+    // Lead = prévia gerada: uma vez por pedido, com o mesmo id que o servidor manda à API de Conversões
+    try { const k = `plannita_lead_${est.pedido}`; if (est.pedido && !localStorage.getItem(k)) { localStorage.setItem(k, '1'); PL.meta('Lead', `lead_${est.pedido}`); } } catch (e) { /* medição nunca quebra a página */ }
     const p = pedido;
     if (!p) { buscar().then(previa).catch(() => ir('pra')); return; }
     if (p.status === 'gerando') { ir('montando', false); return; }

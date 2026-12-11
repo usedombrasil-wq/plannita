@@ -15,6 +15,7 @@ const rotinas = require('./lib/rotinas');
 const app = express();
 app.set('trust proxy', 1); // Railway na frente: req.protocol vira https
 app.disable('x-powered-by');
+app.use(require('./lib/acessos').middleware); // Marco Civil: IP, data e hora por 6 meses
 // o webhook do Stripe precisa do corpo cru (assinatura): o JSON fica para as outras rotas
 const json = express.json({ limit: '32kb' });
 app.use((req, res, next) => (req.path === '/api/stripe/webhook' ? next() : json(req, res, next)));
@@ -88,8 +89,7 @@ app.post('/api/lista', async (req, res) => {
     });
   }
   gravarEvento('planner_email_ok', { visitor_id, nicho, attr, navegador, path: '/api/lista' });
-  // Lead na Meta: mesmo event_id do Pixel, e-mail só em hash.
-  if (!ja) meta.enviar('Lead', { eventId, email: e, fbp, fbc, url: urlDe(req, '/previa') });
+  // Lista de espera não manda Lead à Meta: Lead é só "prévia gerada" (adendo jurídico, 11/12/2026).
   res.json({ ok: true, novo: !ja });
 });
 
@@ -100,15 +100,7 @@ app.post('/api/events', (req, res) => {
   res.json({ ok: true });
 });
 
-// Espelho dos eventos de página do Pixel (PageView e ViewContent) na API de Conversões, com o mesmo event_id.
-// Sem IP, navegador, nome ou respostas (Jason, 10/12).
-app.post('/api/meta', (req, res) => {
-  if (!meta.ATIVO) return res.status(204).end(); // META_PIXEL_ATIVO desligada: não faz nada
-  const { evento, eventId, fbp, fbc, path: p } = req.body || {};
-  if (!['PageView', 'ViewContent'].includes(evento) || !meta.idEvento(eventId)) return res.status(400).json({ erro: 'evento inválido' });
-  meta.enviar(evento, { eventId, fbp, fbc, url: urlDe(req, limpo(p, 60)) });
-  res.json({ ok: true });
-});
+// /api/meta (espelho de PageView e ViewContent) saiu: a Meta só recebe Lead, InitiateCheckout e Purchase.
 
 // Checkout: pronto, mas desligado. Com a trava ligada, sempre 403.
 app.post('/api/checkout', async (req, res) => {

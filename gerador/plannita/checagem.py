@@ -42,6 +42,40 @@ DIETA = [
     "peso ideal", "meta de peso", "metas de peso", "meu peso", "pesagem", "quilos a perder", "jejum", "jejum intermitente",
     "imc", "low carb", "deficit calorico", "contar calorias", "barriga chapada", "barriga negativa", "medidas do corpo",
 ]
+# Saúde (trava): o planner não escreve dose, tratamento, diagnóstico, dieta para doença nem conteúdo sobre transtornos.
+# Remédio e doença só existem como campo em branco que ela preenche. Palavra inteira, sem acento.
+SAUDE = [
+    # dose e forma
+    "dose", "doses", "dosagem", "posologia", "mg", "mcg", "gotas", "comprimido", "comprimidos", "capsula", "capsulas",
+    "miligramas", "de 8 em 8", "de 12 em 12", "em jejum",
+    # tratamento e diagnóstico
+    "tratamento", "tratamentos", "diagnostico", "diagnosticos", "diagnosticada", "diagnosticado", "prescricao", "receita medica",
+    "sintoma", "sintomas", "quimioterapia", "quimio", "radioterapia", "terapia hormonal", "insulina",
+    # doenças e transtornos
+    "transtorno", "transtornos", "sindrome", "depressao", "depressiva", "ansiedade generalizada", "crise de ansiedade",
+    "crises de ansiedade", "sindrome do panico", "tdah", "toc", "bipolar", "bipolaridade", "borderline", "autismo",
+    "tea", "esquizofrenia", "anorexia", "bulimia", "compulsao alimentar", "automutilacao", "suicidio", "diabetes", "diabetica",
+    "diabetico", "hipertensao", "pressao alta", "cancer", "tumor", "endometriose", "hipotireoidismo", "hipertireoidismo",
+    "epilepsia", "fibromialgia", "lupus", "gastrite", "enxaqueca", "colesterol", "anemia", "covid",
+    # remédios comuns (nome de remédio nunca vai no planner)
+    "rivotril", "clonazepam", "fluoxetina", "sertralina", "escitalopram", "paroxetina", "venlafaxina", "bupropiona",
+    "ritalina", "metilfenidato", "venvanse", "lisdexanfetamina", "quetiapina", "risperidona", "aripiprazol", "litio",
+    "metformina", "losartana", "levotiroxina", "puran", "omeprazol", "dipirona", "paracetamol", "ibuprofeno", "anticoncepcional",
+    "roacutan", "isotretinoina", "zolpidem", "melatonina", "ozempic", "semaglutida", "sibutramina", "antidepressivo",
+    "ansiolitico", "antibiotico",
+]
+DOSE = re.compile(r"\d+\s?(mg|mcg|ui|gotas?|comprimidos?|c[aá]psulas?)\b", re.I)
+# blocos de estudo: tópico de edital ("Farmacologia", "Cálculo de medicação") é matéria, não orientação de saúde
+ESTUDO = {"edital", "ciclo_estudos", "cronograma_estudos", "controle_questoes", "cornell", "simulados", "revisao",
+          "caderno_erros", "plano_dia", "materias", "disciplinas", "aulas", "provas_trabalhos"}
+
+
+def fala_de_saude(texto):
+    """o texto da cliente fala de remédio, doença, tratamento ou dieta?"""
+    n = _normal(texto or "")
+    return bool(DOSE.search(texto or "")) or any(f" {d} " in n for d in SAUDE + DIETA + ["remedio", "remedios", "medicamento", "medicamentos", "medicacao", "doenca", "doencas"])
+
+
 # Palavrão não entra no planner (público a partir de 13 anos). Palavra inteira, sem acento.
 PALAVROES = [
     "porra", "caralho", "merda", "foda", "foder", "fodase", "foda se", "puta", "puto", "putaria", "cacete", "buceta",
@@ -152,8 +186,15 @@ def checar(bruto):
 
     # textos: personagens e marcas, dieta, dados pessoais
     textos = list(_textos(rec.model_dump(exclude={"imagens", "nome", "pedido_id"}, exclude_none=True)))
+    estudo = tuple(f"receita.paginas[{i}]." for i, p in enumerate(rec.paginas) if p.bloco in ESTUDO) + ("receita.extras.caderno",)
     for caminho, s in textos:
         n = _normal(s)
+        if not caminho.startswith(estudo):
+            termo = next((d for d in SAUDE if f" {d} " in n), None) or (DOSE.search(s) and "dose")
+            if termo:
+                problemas.append(f"{caminho}: '{s}' traz conteúdo de saúde ({termo}); o planner não escreve dose, tratamento, "
+                                 "diagnóstico, doença, transtorno nem nome de remédio. Tire esse texto; se precisar, use "
+                                 "controle_remedios (campos em branco), rotina ou lembretes neutros")
         for m in MARCAS:
             if f" {m} " in n:
                 problemas.append(f"{caminho}: '{s}' cita personagem ou marca de terceiros ({m}); use só o clima (cores e motivos genéricos)")
@@ -177,6 +218,7 @@ def checar(bruto):
 # semana, notas, tabela, checklist, hábitos, metas, rotina, contagem) servem a qualquer planner.
 # Palavras sem acento e comparadas pelo começo da palavra ("estud" pega estudo, estudar...).
 MOTIVOS = {
+    "controle_remedios": (("bemestar",), ("remedi", "medica", "comprimid", "tomar ", "vitamin", "suplement", "tratament", "saude")),
     "dividas": ((), ("sair do vermelho", "no vermelho", "nome sujo", "divid", "devo", "devendo", "deve ", "cartao", "emprestimo", "parcela", "estour", "quitar",
                      "negativ", "serasa", "fatura", "juros")),
     "orcamento_mes": (("financas",), ("gasto", "gastar", "gasta", "dinheiro", "orcament", "salario", "recebo", "receb",

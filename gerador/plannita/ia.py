@@ -269,9 +269,12 @@ Português do Brasil, tom informal e carinhoso, sem exagero.
   (Flamengo, Mengão, flamenguista, Corinthians, Timão, Verdão...). Pode: as cores do time, frases de torcida sem o
   nome ("dia de jogo", "meu time do coração", "vou ao estádio") e nomes de estádios e lugares públicos (Maracanã,
   Morumbi, Mineirão).
-- Saúde: se ela citar remédio, diagnóstico, tratamento ou dieta, faça páginas neutras ("Rotina", "Lembretes",
-  "Consultas", "Como me senti"), sem o nome do remédio ou da doença. Nunca metas de peso, calorias, IMC, dieta,
-  jejum ou medidas do corpo, nem se ela pedir; ofereça bem-estar e rotina no lugar.
+- Saúde (trava): o planner NUNCA escreve dose, nome de remédio, tratamento, diagnóstico, doença, sintoma, dieta
+  (nem para doença) ou conteúdo sobre transtornos, nem se ela pedir. Se ela citar remédio, use o bloco
+  controle_remedios (só campos em branco, ela preenche) e/ou páginas neutras ("Rotina", "Lembretes", "Consultas",
+  "Como me senti"), sem nomes. Nunca metas de peso, calorias, IMC, dieta, jejum ou medidas do corpo.
+  Em observacoes_para_a_cliente, diga numa frase gentil que deixou esses espaços em branco para ela preencher, sem
+  citar o remédio, a doença ou a dieta. Tópico de edital ou matéria de faculdade (ex.: Farmacologia) pode.
 - Dados pessoais: ignore endereço, telefone, e-mail, documentos e nomes completos de outras pessoas. Nome de pet ou
   primeiro nome de alguém pode.
 - Palavrão, ofensa ou pedido de conteúdo impróprio: ignore e monte o planner com o resto do texto. Nada de palavrão
@@ -519,6 +522,21 @@ def _plano_b(r):
     return rec
 
 
+FRASE_SAUDE = ("Deixei os espaços de saúde em branco pra você preencher do seu jeito: "
+               "orientação sobre isso fica com quem cuida de você.")
+
+
+def _frase_saude(rec, texto):
+    """se ela falou de remédio, doença ou dieta, a prévia explica com delicadeza por que isso ficou em branco"""
+    from .checagem import fala_de_saude, _normal
+    if not isinstance(rec, dict) or not fala_de_saude(texto): return
+    obs = (rec.get("observacoes_para_a_cliente") or "").strip()
+    n = _normal(obs)
+    if "quem cuida de voce" in n or "em branco" in n: return  # a IA já explicou
+    obs = obs[: 400 - len(FRASE_SAUDE) - 1].rstrip()
+    rec["observacoes_para_a_cliente"] = f"{obs} {FRASE_SAUDE}".strip()
+
+
 def _avaliar(d, r, base_fixa, anterior=None):
     rec, problemas = da_ia(d, r, base_fixa)
     if anterior is not None:  # ajuste: se não couber, o código abre espaço no que ela não pediu
@@ -566,6 +584,7 @@ def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cl
                   if desenhar_enfeites and not ajustando and enfeite_ia.ativo() else None)
 
     def fim(rec, origem, de_primeira, problemas=(), avisos=()):
+        if origem != "ajuste_recusado": _frase_saude(rec, r_checagem.texto)
         if antecipado and not ajustando and origem in ("ia", "ia_corrigida"):
             # desenhos que começaram durante a receita (ou agora, se o streaming não deu para ler a tempo)
             feitos = enfeite_ia.completar_receita(rec, cliente_enfeite, antecipado)

@@ -107,7 +107,7 @@ before(async () => {
 beforeEach(async () => {
   if (!ok) return;
   chamadas.length = 0; receitaAjuste = null;
-  await db.q(`truncate contas, codigos_login, sessoes, links_acesso, pedidos, previa_imagens, gasto_ia, alertas_teto, eventos, registros, rotinas,
+  await db.q(`truncate contas, codigos_login, sessoes, links_acesso, registros_acesso, pedidos, previa_imagens, gasto_ia, alertas_teto, eventos, registros, rotinas,
     stripe_eventos restart identity cascade`);
   fs.rmSync(process.env.EMAILS_DIR, { recursive: true, force: true });
 });
@@ -455,6 +455,54 @@ t2('descadastro: link do rodapé (GET) e um clique (POST) tiram da lista; cabeç
   assert.equal(await rotinas.lembrarQuemNaoPagou('http://site'), 0);
   assert.equal((await req('POST', '/api/entrar', { email: 'sim@exemplo.com' }, { ip: '10.9.9.9' })).status, 200);
   assert.ok(emails().some((e) => e.modelo === 'codigo' && e.para === 'sim@exemplo.com'));
+});
+
+// ------------------------------------------------------------------ Meta: Lead = prévia gerada, uma vez por pedido
+t2('meta: Lead sai quando a prévia fica pronta (uma vez, id lead_<pedido>), não no e-mail', async () => {
+  const meta = require('../lib/meta'); const orig = meta.enviar; const vistos = [];
+  meta.enviar = async (nome, d) => { vistos.push([nome, d.eventId]); return 'desligado'; };
+  try {
+    const p = await novoPedido('lead@exemplo.com');
+    assert.deepEqual(vistos, []);                                   // só o e-mail: nada
+    const g = await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: p.ip });
+    assert.equal(g.status, 200, JSON.stringify(g.json));
+    await ate(p.id, p.chave, (x) => { if (x.status === 'falhou') throw new Error(JSON.stringify(x)); return x.status === 'previa'; });
+    assert.deepEqual(vistos, [['Lead', `lead_${p.id}`]]);
+    receitaAjuste = null;
+    await req('POST', `/api/pedido/${p.id}/ajuste`, { texto: 'quero tons de azul' }, { chave: p.chave });
+    await ate(p.id, p.chave, (x) => x.status === 'previa' && x.ajustes_restantes === 2);
+    await espera(300);
+    assert.equal(vistos.filter((v) => v[0] === 'Lead').length, 1);  // ajuste não repete o Lead
+  } finally { meta.enviar = orig; }
+});
+
+// ------------------------------------------------------------------ Marco Civil: registros de acesso por 6 meses
+t2('registros de acesso: IP, data e hora de páginas e ações; rotina apaga após 6 meses e anonimiza IP de pedido pago', async () => {
+  assert.equal((await req('GET', '/montar', undefined, { ip: '203.0.113.7' })).status, 200);
+  const p = await comPrevia('ana@exemplo.com');
+  assert.equal((await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true }, { chave: p.chave, ip: '203.0.113.9' })).status, 200);
+  await req('GET', '/ds/tokens.css');                       // arquivo estático: não registra
+  await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave }); // consulta de status: não registra
+  await espera(150);
+  const rs = await db.q('select host(ip) as ip, acao, caminho, status, conta_id, pedido_id, momento from registros_acesso order by id');
+  const acoes = rs.map((r) => r.acao);
+  for (const a of ['acesso', 'pedido', 'previa', 'compra']) assert.ok(acoes.includes(a), `faltou ${a}: ${acoes}`);
+  assert.ok(!acoes.includes(undefined) && rs.every((r) => r.momento instanceof Date));
+  assert.equal(rs.find((r) => r.acao === 'acesso').ip, '203.0.113.7');
+  const compra = rs.find((r) => r.acao === 'compra');
+  assert.equal(compra.ip, '203.0.113.9'); assert.equal(compra.pedido_id, p.id); assert.ok(compra.conta_id);
+  assert.ok(rs.every((r) => !r.caminho.includes('?')));
+  // tudo "envelhece" 7 meses: a rotina apaga os registros e o IP (hash) do pedido pago
+  await db.q("update registros_acesso set momento = now() - interval '7 months'");
+  await db.q("insert into registros_acesso (ip, acao, metodo, caminho) values ('198.51.100.1', 'acesso', 'GET', '/')"); // recente: fica
+  await db.q("update pedidos set criado_em = now() - interval '7 months'");
+  const r = await require('../lib/acessos').limpar();
+  assert.equal(r.ips_pedidos, 1);
+  assert.equal((await db.um('select count(*)::int as n from registros_acesso')).n, 1);
+  const ped = await db.um('select ip_hash, visitor_id, status from pedidos');
+  assert.deepEqual(ped, { ip_hash: null, visitor_id: null, status: 'pago' });
+  // a rotina diária chama a limpeza
+  assert.ok('registros' in await require('../lib/rotinas').limpar());
 });
 
 // ------------------------------------------------------------------ eventos, páginas e voz

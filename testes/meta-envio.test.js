@@ -44,7 +44,8 @@ test('envio: só a flag liga o Pixel e a API (sem AMBIENTE)', () => {
 
 test('envio: sem e-mail, _fbp nem _fbc, não chama a Meta (ela recusaria com 2804050)', async () => {
   const s = simulado();
-  assert.equal(await meta.enviar('PageView', { eventId: 'pageview_abcdef12', url: 'http://x/' }, s), 'sem_dados');
+  assert.equal(await meta.enviar('InitiateCheckout', { eventId: 'initiatecheckout_abcdef12', url: 'http://x/' }, s), 'sem_dados');
   assert.equal(s.chamadas.length, 0);
-  assert.equal(await meta.enviar('PageView', { eventId: 'pageview_abcdef12', fbp: 'fb.1.1700000000000.123456' }, s), 'enviado');
+  assert.equal(await meta.enviar('InitiateCheckout', { eventId: 'initiatecheckout_abcdef12', fbp: 'fb.1.1700000000000.123456' }, s), 'enviado');
+  assert.equal(await meta.enviar('PageView', { eventId: 'pageview_abcdef12', fbp: 'fb.1.1700000000000.123456' }, s), 'evento_desconhecido');
 });

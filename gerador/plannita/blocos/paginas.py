@@ -792,6 +792,23 @@ def treino(x):
         P.tabela(c, f.x0, topo - 26, f.largura, list(zip(cols, fr)), n, rh=26, checks=[j for j, nm in enumerate(cols) if _e_check(nm)])
 
 
+class PRemedios(Params):
+    linhas: int = Field(8, ge=3, le=12, description="quantas linhas em branco")
+
+
+@bloco("controle_remedios", "Remédios", "controle de remédios SÓ com campos em branco (nome, horário, check da semana) "
+       "que ela preenche à mão; nunca escreva nome de remédio, dose, doença ou orientação", PRemedios,
+       titulo="Controle de remédios", sub=lambda x: "semana ____/____", max_qtd=12)
+def controle_remedios(x):
+    # tudo em branco de propósito: o planner não traz remédio, dose nem orientação de saúde
+    c, t, f, P = x.c, x.t, x.f, x.P
+    dias = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
+    cols = [("Nome", 0.27), ("Horário", 0.15)] + [(d, 0.58 / 7) for d in dias]
+    base = f.y0 + (200 if f.em_pe else 150)
+    P.tabela(c, f.x0, x.y, f.largura, cols, x.p.linhas, checks=list(range(2, 9)), ybase=base)
+    P.bloco(c, f.x0, f.y0, f.largura, base - f.y0 - 16, "Anotações e consultas", t.acentos[3], "linhas", 26)
+
+
 class PRotina(Params):
     periodos: List[Curto] = Field(default_factory=lambda: ["Manhã", "Tarde", "Noite"], min_length=1, max_length=4)
     lembretes: List[Medio] = Field(default_factory=list, max_length=10)

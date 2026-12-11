@@ -30,6 +30,16 @@ test('envio: flag ligada vai com test_event_code, mesmo event_id, e-mail em hash
   assert.ok(!/1\.2\.3\.4|Mozilla|ana@x/i.test(JSON.stringify(corpo)));
 });
 
+test('envio: PageView e IniciouPlanner saem com o mesmo event_id do Pixel e sem valor', async () => {
+  for (const n of ['PageView', 'IniciouPlanner']) {
+    const s = simulado();
+    assert.equal(await meta.enviar(n, { eventId: `${n.toLowerCase()}_abcdef12`, fbp: 'fb.1.1700000000000.123456', url: 'http://localhost/montar?x=1' }, s), 'enviado');
+    const d = s.chamadas[0].corpo.data[0];
+    assert.equal(d.event_name, n); assert.equal(d.event_id, `${n.toLowerCase()}_abcdef12`);
+    assert.equal(d.event_source_url, 'http://localhost/montar'); assert.equal(d.custom_data, undefined);
+  }
+});
+
 test('envio: Purchase leva valor e moeda', async () => {
   const s = simulado();
   await meta.enviar('Purchase', { eventId: 'pur_abcdef12', email: 'a@b.com', custom: meta.valor(3980) }, s);
@@ -47,5 +57,5 @@ test('envio: sem e-mail, _fbp nem _fbc, não chama a Meta (ela recusaria com 280
   assert.equal(await meta.enviar('InitiateCheckout', { eventId: 'initiatecheckout_abcdef12', url: 'http://x/' }, s), 'sem_dados');
   assert.equal(s.chamadas.length, 0);
   assert.equal(await meta.enviar('InitiateCheckout', { eventId: 'initiatecheckout_abcdef12', fbp: 'fb.1.1700000000000.123456' }, s), 'enviado');
-  assert.equal(await meta.enviar('PageView', { eventId: 'pageview_abcdef12', fbp: 'fb.1.1700000000000.123456' }, s), 'evento_desconhecido');
+  assert.equal(await meta.enviar('ViewContent', { eventId: 'viewcontent_abcdef12', fbp: 'fb.1.1700000000000.123456' }, s), 'evento_desconhecido');
 });

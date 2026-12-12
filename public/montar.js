@@ -418,6 +418,34 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saiuDaPrevia(); });
   window.addEventListener('pagehide', saiuDaPrevia);
 
+  // "O que faltou para você levar?" (PERGUNTA_PREVIA, desligada por padrão): embaixo do botão de comprar, para quem chegou ao botão
+  // com o preço e ficou 5 s sem clicar. O lugar já nasce reservado: nada se mexe quando ela aparece. Opcional, sem texto livre, uma vez por planner.
+  const FALTOU = [['nao_minha_cara', 'Não ficou a minha cara'], ['caro', 'Achei caro'], ['vou_pensar', 'Vou pensar'], ['outro', 'Outro']];
+  let clicouQuero = false;
+  const chaveFaltou = () => `plannita_faltou_${est.pedido}`;
+  function perguntar(p) {
+    try { return !!config.perguntaPrevia && !p.pago && !clicouQuero && !localStorage.getItem(chaveFaltou()); } catch (e) { return false; }
+  }
+  const blocoFaltou = () => `<div class="faltou" id="faltou" role="group" aria-labelledby="faltou-t"><p id="faltou-t">O que faltou para você levar? <small>(opcional)</small></p>
+      <div>${FALTOU.map(([k, t]) => `<button type="button" data-m="${k}">${t}</button>`).join('')}</div></div>`;
+  function ligarFaltou(p) {
+    const el = $('faltou'); let t = null;
+    // olha o lugar da pergunta, não o botão: com o aviso de cookies aberto o botão fica preso no rodapé, e a pergunta ficaria acima
+    // dele. Por isso, com o aviso aberto ela não aparece (v2.css); respondido o aviso, o botão volta ao lugar e ela pode aparecer.
+    if (!('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver((es) => {
+      clearTimeout(t);
+      if (es[es.length - 1].isIntersecting) t = setTimeout(() => { io.disconnect(); el.classList.add('aparece'); }, 5000);
+    }, { threshold: 0.3 });
+    io.observe(el);
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      try { localStorage.setItem(chaveFaltou(), '1'); } catch (er) { /* sem armazenamento: pode perguntar de novo */ }
+      PL.evento('planner_previa_faltou', { motivo: b.dataset.m }, p.nicho);
+      el.innerHTML = '<p role="status">Obrigada por contar.</p>';
+    });
+  }
+
   function previa() {
     // Lead = prévia gerada: uma vez por pedido, com o mesmo id que o servidor manda à API de Conversões
     try { const k = `plannita_lead_${est.pedido}`; if (est.pedido && !localStorage.getItem(k)) { localStorage.setItem(k, '1'); PL.meta('Lead', `lead_${est.pedido}`); } } catch (e) { /* medição nunca quebra a página */ }
@@ -450,7 +478,8 @@
       <p class="erro" id="erro" role="alert">${p.erro ? esc(p.erro) : ''}</p>
       <div class="rodape-botoes">
         <button class="pl-btn pl-btn--primary" id="quero" type="button">${p.pago ? 'Ver meus arquivos' : `Quero o meu planner · ${preco('planner')}`}</button>
-        <span class="nota">O PDF final é igualzinho a esta prévia.</span></div>`, 'previa');
+        <span class="nota">O PDF final é igualzinho a esta prévia.</span></div>${perguntar(p) ? blocoFaltou() : ''}`, 'previa');
+    if ($('faltou')) ligarFaltou(p);
     if (!previaVista) { previaVista = true; previaDesde = Date.now(); PL.evento('planner_previa_vista', {}, p.nicho); }
     if (!p.pago && !exemplosVistos) contarExemplos(p.nicho);
     // com o aviso de cookies aberto, a barra do botão fica presa no rodapé: o preço aparece sem a pessoa rolar a prévia
@@ -473,6 +502,7 @@
     $('quero').onclick = () => {
       if (p.pago) { location.href = `/prontinho?pedido=${est.pedido}`; return; }
       PL.evento('planner_quero_clique', { onde: 'previa' }, p.nicho);
+      clicouQuero = true;
       ir('finalizar');
     };
   }

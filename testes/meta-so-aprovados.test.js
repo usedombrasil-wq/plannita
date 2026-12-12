@@ -14,7 +14,7 @@ const INTERNOS = eventos.NOMES_NAVEGADOR;
 
 test('nenhum evento do funil vai para a Meta; a lista da Meta continua com os 5 aprovados', async () => {
   const post = (rota, corpo) => fetch(`http://127.0.0.1:${srv.address().port}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-  for (const name of ['planner_finalizar_aberto', 'planner_pagamento_erro', 'planner_previa_saiu', 'planner_exemplos_vistos']) assert.ok(INTERNOS.has(name));
+  for (const name of ['planner_finalizar_aberto', 'planner_pagamento_erro', 'planner_previa_saiu', 'planner_exemplos_vistos', 'planner_previa_faltou']) assert.ok(INTERNOS.has(name));
   for (const name of INTERNOS) {
     await post('/api/events', { name, visitor_id: 'aaaaaaaa-0000', fbp: 'fb.1.1700000000000.123456', props: {} });
     assert.equal((await post('/api/meta', { evento: name, eventId: 'abcdef1234', fbp: 'fb.1.1700000000000.123456' })).status, 400, name);

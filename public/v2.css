@@ -230,3 +230,12 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
   font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; }
 .chip-gosto[aria-pressed="true"] { border-color: var(--brand-strong); background: var(--brand-tint); color: var(--brand-deep); }
 .campo .rot small { font-weight: 400; opacity: .75; }
+
+/* "O que faltou para você levar?" (PERGUNTA_PREVIA): embaixo do botão de comprar, com o lugar já reservado */
+.faltou { min-height: 118px; padding-top: 22px; text-align: center; visibility: hidden; opacity: 0; transition: opacity .4s; }
+.faltou.aparece { visibility: visible; opacity: 1; }
+body.aviso-sobre-barra .faltou { visibility: hidden; opacity: 0; }
+.faltou p { margin: 0 0 8px; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.faltou div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.faltou button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: none; font: inherit; font-size: 14px; color: var(--ink-muted); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .faltou { transition: none; } }

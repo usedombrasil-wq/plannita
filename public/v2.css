@@ -21,6 +21,8 @@ body.pl-root { min-height: 100vh; }
 .progresso > div { height: 8px; border-radius: 4px; background: var(--brand-strong); transition: width .3s; }
 .passo-n { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
 .t1 { margin: 24px 0 6px; font-family: var(--font-display); font-weight: 600; font-size: 30px; line-height: 36px; }
+/* o título recebe foco só para o leitor de tela anunciar o passo; não é botão, então sem contorno */
+.tela h1:focus { outline: none; }
 .t1.menor { font-size: 28px; line-height: 34px; margin-top: 12px; }
 .sub { margin: 0 0 16px; font-size: 15px; line-height: 22px; color: var(--ink-muted); }
 .t2 { margin: 22px 0 10px; font-family: var(--font-display); font-weight: 600; font-size: 20px; }

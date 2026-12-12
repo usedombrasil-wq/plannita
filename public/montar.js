@@ -386,6 +386,19 @@
   }
 
   let previaVista = false;
+  // saída da prévia sem clicar em "Quero" (fechou, trocou de app ou voltou): uma vez por visita, só no nosso banco.
+  // sendBeacon no visibilitychange é o que o iPhone ainda entrega quando a pessoa fecha o app.
+  let previaDesde = 0; let previaSaiu = false; let precoNaPrevia = false; let exemplosVistos = false; let abriuImagem = 0;
+  function saiuDaPrevia() {
+    if (previaSaiu || !pedido || pedido.pago || !app.querySelector('[data-tela="previa"]')) return;
+    if (Date.now() - abriuImagem < 3000) return;                              // só foi ver a página ampliada em outra aba
+    previaSaiu = true;
+    PL.evento('planner_previa_saiu', { tipo: precoNaPrevia ? 'viu_preco' : 'nao_viu_preco', segundos: Math.round((Date.now() - previaDesde) / 1000) }, pedido.nicho);
+  }
+  app.addEventListener('click', (e) => { if (e.target.closest('a[target="_blank"]')) abriuImagem = Date.now(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saiuDaPrevia(); });
+  window.addEventListener('pagehide', saiuDaPrevia);
+
   function previa() {
     // Lead = prévia gerada: uma vez por pedido, com o mesmo id que o servidor manda à API de Conversões
     try { const k = `plannita_lead_${est.pedido}`; if (est.pedido && !localStorage.getItem(k)) { localStorage.setItem(k, '1'); PL.meta('Lead', `lead_${est.pedido}`); } } catch (e) { /* medição nunca quebra a página */ }
@@ -419,8 +432,13 @@
       <div class="rodape-botoes">
         <button class="pl-btn pl-btn--primary" id="quero" type="button">${p.pago ? 'Ver meus arquivos' : `Quero o meu planner · ${preco('planner')}`}</button>
         <span class="nota">O PDF final é igualzinho a esta prévia.</span></div>`, 'previa');
-    if (!previaVista) { previaVista = true; PL.evento('planner_previa_vista', {}, p.nicho); }
-    PL.quandoVisivel($('quero'), () => PL.evento('planner_preco_visto', {}, p.nicho));
+    if (!previaVista) { previaVista = true; previaDesde = Date.now(); PL.evento('planner_previa_vista', {}, p.nicho); }
+    if (!p.pago && !exemplosVistos) contarExemplos(p.nicho);
+    // com o aviso de cookies aberto, a barra do botão fica presa no rodapé: o preço aparece sem a pessoa rolar a prévia
+    if (!p.pago) PL.quandoVisivel($('quero'), () => {
+      precoNaPrevia = true;
+      PL.evento('planner_preco_visto', document.body.classList.contains('aviso-sobre-barra') ? { onde: 'previa_fixa' } : {}, p.nicho);
+    });
     $('fontes').addEventListener('click', async (e) => {
       const b = e.target.closest('.fonte'); if (!b || b.getAttribute('aria-pressed') === 'true' || p.pago) return;
       est.fonte = b.dataset.f; salvar();
@@ -438,6 +456,19 @@
       PL.evento('planner_quero_clique', { onde: 'previa' }, p.nicho);
       ir('finalizar');
     };
+  }
+
+  // exemplos vistos: só depois que a capa e o índice carregaram (antes disso os exemplos sobem sozinhos na tela) e com 1 s à vista
+  async function contarExemplos(nicho) {
+    const alvo = app.querySelector('.exemplos .pag-previa');
+    if (!alvo || !('IntersectionObserver' in window)) return;
+    await Promise.all([...app.querySelectorAll('.previa-dela img')].map((i) => { i.loading = 'eager'; return i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; }); }));
+    let t = null;
+    const io = new IntersectionObserver((es) => {
+      clearTimeout(t);
+      if (es[es.length - 1].isIntersecting) t = setTimeout(() => { io.disconnect(); if (!exemplosVistos && alvo.isConnected) { exemplosVistos = true; PL.evento('planner_exemplos_vistos', {}, nicho); } }, 1000);
+    }, { threshold: 0.6 });
+    io.observe(alvo);
   }
 
   function esperarRefazer(msg) {

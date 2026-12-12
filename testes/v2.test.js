@@ -346,12 +346,17 @@ t2('funil da prévia: por pessoa, dia da primeira prévia, página de venda sepa
   await evt('planner_checkout_iniciado', vidN(4), '2026-12-12T18:03:00-03:00', { path: '/api/pedido/comprar' });
   await evt('planner_pagamento_erro', vidN(4), '2026-12-12T18:03:00-03:00', { path: '/montar', props: { motivo: 'stripe' } });
   await evt('planner_pagamento_erro', vidN(5), '2026-12-12T18:03:00-03:00', { path: '/montar', props: { motivo: 'sem_aceite' } });
+  await evt('planner_preco_visto', vidN(6), '2026-12-12T18:02:00-03:00', { path: '/montar', props: { onde: 'previa_fixa' } });
+  for (const n of [5, 6]) await evt('planner_previa_saiu', vidN(n), '2026-12-12T18:04:00-03:00', { path: '/montar', props: { tipo: 'viu_preco' } });   // 5 voltou e clicou: não conta
+  for (const n of [5, 6]) await evt('planner_exemplos_vistos', vidN(n), '2026-12-12T18:03:00-03:00', { path: '/montar' });
   m = await resumo('tudo');
   const t = m.previa.total;
+  assert.deepEqual([t.exemplos, t.exemplos_quero], [2, 1]);
+  assert.deepEqual([t.saiu, t.saiu_viu_preco, t.preco_fixo], [1, 1, 1]);
   assert.deepEqual([t.previa, t.quero, t.medidos, t.quero_medido, t.finalizar, t.pagamento, t.pagou], [6, 3, 3, 2, 2, 2, 1]);
   assert.deepEqual([t.erro, t.erro_sem_pagar, t.sem_aceite, t.sem_aceite_parou], [1, 1, 1, 1]);
   assert.ok(t.previa >= t.preco && t.preco >= t.quero && t.quero >= t.pagamento && t.pagamento >= t.pagou);
-  assert.match(pagina(m), /desde 12\/12, 18:00: 2 de 2 que clicaram/);
+  assert.match(pagina(m), /só desde 12\/12, 18:00[\s\S]{0,120}2 de 2/);
 });
 
 t2('funil da prévia: testes do time saem da conta (botão do painel e METRICAS_TIME_EMAILS) e nenhum e-mail aparece', async () => {

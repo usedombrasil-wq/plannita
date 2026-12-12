@@ -30,6 +30,10 @@ body.pl-root { min-height: 100vh; }
 .nota { font-size: 12px; color: var(--ink-muted); text-align: center; }
 .erro { color: var(--error, #B3261E); font-size: 14px; font-weight: 700; min-height: 20px; margin: 6px 0 0; }
 
+/* erro dentro da barra do botão: sempre à vista, logo acima do "Continuar"; vazio não ocupa espaço */
+.rodape-botoes .erro { margin: 0; text-align: center; }
+.rodape-botoes .erro:empty { min-height: 0; margin-bottom: -8px; }
+
 /* 2: pra que é */
 .escolhas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .escolhas .pl-choice { padding: 18px 10px 14px; gap: 8px; }

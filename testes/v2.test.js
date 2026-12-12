@@ -312,6 +312,78 @@ t2('admin: métricas com senha mostram funil, vendas e receita; sem senha 401; p
   assert.equal((await req('GET', '/admin/metricas')).status, 404);
 });
 
+// ------------------------------------------------------------------ funil da prévia (dados inventados)
+const vidN = (n) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const evt = (nome, vid, quando, dados = {}) => db.q('insert into eventos (nome, visitor_id, dados, criado_em) values ($1, $2, $3, $4)', [nome, vid, dados, quando]);
+const NA = { path: '/montar', props: {} };
+const pedidoDe = async (vid, email, pagoEm) => {
+  const c = await db.um('insert into contas (email) values ($1) on conflict (email) do update set email = excluded.email returning id', [email]);
+  await db.q(`insert into pedidos (conta_id, chave_hash, respostas, visitor_id, status, criado_em, pago_em) values ($1, 'x', '{}', $2, $3, $4, $5)`,
+    [c.id, vid, pagoEm ? 'pago' : 'previa', pagoEm || '2026-12-11T12:00:00-03:00', pagoEm]);
+};
+
+t2('funil da prévia: por pessoa, dia da primeira prévia, página de venda separada, Finalizar e erros só daqui para frente', async () => {
+  const { resumo, pagina } = require('../lib/metricas');
+  const D11 = '2026-12-11T23:50:00-03:00'; const D12 = '2026-12-12T00:10:00-03:00';
+  // 1: viu duas vezes, chegou ao preço. 2: cliques só na página de venda não contam. 3: pagou no dia seguinte, sem o evento de preço
+  await evt('planner_previa_vista', vidN(1), D11, NA); await evt('planner_previa_vista', vidN(1), D12, NA); await evt('planner_preco_visto', vidN(1), D11, NA);
+  await evt('planner_visita', vidN(2), D11, { path: '/' }); await evt('planner_preco_visto', vidN(2), D11, { path: '/', props: { onde: 'venda' } });
+  await evt('planner_quero_clique', vidN(2), D11, { path: '/', props: { onde: 'hero' } }); await evt('planner_quero_clique', vidN(2), D11, { path: '/', props: { onde: 'preco' } });
+  await evt('planner_previa_vista', vidN(2), D11, NA);
+  await evt('planner_previa_vista', vidN(3), D11, NA); await evt('planner_quero_clique', vidN(3), D11, { path: '/montar', props: { onde: 'previa' } });
+  await evt('planner_checkout_iniciado', vidN(3), D12, { path: '/api/pedido/comprar' }); await pedidoDe(vidN(3), 'cliente@exemplo.com', D12);
+  let m = await resumo('tudo');
+  assert.deepEqual(m.previa.dias.map((d) => [d.dia, d.previa, d.preco, d.quero, d.medidos, d.pagamento, d.pagou]), [['11/12', 3, 2, 1, 0, 1, 1]]);
+  assert.equal(m.previa.total.completadas, 1); assert.equal(m.previa.finalizarDesde, null);
+  assert.deepEqual(m.venda, { visitas: 1, preco: 1, clique: 1, clique_topo: 1, clique_preco: 1 });
+  assert.match(pagina(m), /Abriram o Finalizar<\/div><div class=bar><\/div><div class=v>sem dado/);
+  assert.match(pagina(m), /Sem dado ainda: os erros/);
+
+  // versão nova no ar: 4 abriu o Finalizar e teve erro; 5 esqueceu a caixa; 6 só viu a prévia
+  const N = '2026-12-12T18:00:00-03:00';
+  for (const n of [4, 5, 6]) await evt('planner_previa_vista', vidN(n), '2026-12-12T18:01:00-03:00', NA);
+  for (const n of [4, 5]) { await evt('planner_quero_clique', vidN(n), '2026-12-12T18:02:00-03:00', { path: '/montar', props: { onde: 'previa' } }); await evt('planner_finalizar_aberto', vidN(n), n === 4 ? N : '2026-12-12T18:02:00-03:00', NA); }
+  await evt('planner_checkout_iniciado', vidN(4), '2026-12-12T18:03:00-03:00', { path: '/api/pedido/comprar' });
+  await evt('planner_pagamento_erro', vidN(4), '2026-12-12T18:03:00-03:00', { path: '/montar', props: { motivo: 'stripe' } });
+  await evt('planner_pagamento_erro', vidN(5), '2026-12-12T18:03:00-03:00', { path: '/montar', props: { motivo: 'sem_aceite' } });
+  m = await resumo('tudo');
+  const t = m.previa.total;
+  assert.deepEqual([t.previa, t.quero, t.medidos, t.quero_medido, t.finalizar, t.pagamento, t.pagou], [6, 3, 3, 2, 2, 2, 1]);
+  assert.deepEqual([t.erro, t.erro_sem_pagar, t.sem_aceite, t.sem_aceite_parou], [1, 1, 1, 1]);
+  assert.ok(t.previa >= t.preco && t.preco >= t.quero && t.quero >= t.pagamento && t.pagamento >= t.pagou);
+  assert.match(pagina(m), /desde 12\/12, 18:00: 2 de 2 que clicaram/);
+});
+
+t2('funil da prévia: testes do time saem da conta (botão do painel e METRICAS_TIME_EMAILS) e nenhum e-mail aparece', async () => {
+  const { resumo, pagina } = require('../lib/metricas');
+  const agora = new Date().toISOString();
+  for (const n of [1, 2, 3]) { await evt('planner_previa_vista', vidN(n), agora, NA); await evt('planner_visita', vidN(n), agora, { path: '/' }); }
+  await pedidoDe(vidN(2), 'time@exemplo.com', agora); await pedidoDe(null, 'semvisita@exemplo.com', agora);
+  process.env.ADMIN_SENHA = 'senha-teste'; process.env.METRICAS_TIME_EMAILS = ' Time@exemplo.com ,';
+  const auth = { cabecalhos: { Authorization: 'Basic ' + Buffer.from('x:senha-teste').toString('base64') } };
+  const url = '/admin/metricas/time';
+  try {
+    assert.equal((await req('POST', url, { visitor_id: vidN(1), acao: 'marcar' })).status, 401);
+    assert.equal((await req('POST', url, { visitor_id: "x' or 1=1", acao: 'marcar' }, auth)).status, 400);
+    assert.deepEqual((await req('POST', url, { visitor_id: vidN(1), acao: 'ver' }, auth)).json, { marcado: false });
+    for (let i = 0; i < 2; i++) assert.deepEqual((await req('POST', url, { visitor_id: vidN(1), acao: 'marcar' }, auth)).json, { marcado: true });
+    const m = await resumo('hoje');
+    assert.equal(m.previa.total.previa, 1); assert.equal(m.previa.time.previa, 2); assert.equal(m.previa.time.pagou, 1); assert.equal(m.venda.visitas, 1);
+    assert.equal(m.previa.vendasSemPrevia, 1);
+    assert.doesNotMatch(pagina(m), /@exemplo\.com|aaaaaaaa-0000/);
+    assert.deepEqual((await req('POST', url, { visitor_id: vidN(1), acao: 'desmarcar' }, auth)).json, { marcado: false });
+    assert.equal((await resumo('hoje')).previa.total.previa, 2);
+  } finally { delete process.env.ADMIN_SENHA; delete process.env.METRICAS_TIME_EMAILS; }
+});
+
+t2('erro ao pagar: só motivos da lista; qualquer texto vira "outro"', async () => {
+  for (const motivo of ['stripe', 'cartão da ana@exemplo.com']) await req('POST', '/api/events', { name: 'planner_pagamento_erro', visitor_id: vidN(1), props: { motivo } });
+  await req('POST', '/api/events', { name: 'planner_finalizar_aberto', visitor_id: vidN(1), path: '/montar' });
+  await espera(150);
+  assert.deepEqual((await db.q("select dados->'props'->>'motivo' as m from eventos where nome = 'planner_pagamento_erro' order by id")).map((x) => x.m).sort(), ['outro', 'stripe']);
+  assert.equal((await db.um("select count(*)::int as n from eventos where nome = 'planner_finalizar_aberto'")).n, 1);
+});
+
 t2('compra: com o checkout desligado e sem modo de teste, 403', async () => {
   const p = await comPrevia('ana@exemplo.com');
   process.env.PULAR_STRIPE = 'false';

@@ -454,6 +454,7 @@
   function finalizar() {
     const p = pedido;
     if (!p) { ir('pra'); return; }
+    PL.evento('planner_finalizar_aberto', {}, p.nicho);
     const marcados = { caderno: false, figurinhas: false };
     const bump = (k, nome, desc) => `<div class="pl-bump" data-checked="false" data-k="${k}">
       <div class="pl-bump__body"><div class="pl-bump__thumb"><img src="${img(k)}" alt="" loading="lazy"></div><div>
@@ -491,7 +492,7 @@
       totais();
     }));
     $('pagar').onclick = async () => {
-      if (!$('aceite').checked) { $('erro').textContent = 'Marca a caixa dos Termos e da Política para continuar.'; return; }
+      if (!$('aceite').checked) { $('erro').textContent = 'Marca a caixa dos Termos e da Política para continuar.'; PL.evento('planner_pagamento_erro', { motivo: 'sem_aceite' }, p.nicho); return; }
       $('pagar').disabled = true; $('erro').textContent = '';
       try {
         const eventId = await PL.meta('InitiateCheckout');
@@ -500,6 +501,8 @@
         location.href = r.url;
       } catch (e) {
         $('pagar').disabled = false;
+        // só o tipo do erro, nunca a mensagem. Cartão recusado acontece dentro do Stripe e não passa por aqui.
+        PL.evento('planner_pagamento_erro', { motivo: !e.status ? 'conexao' : e.status === 403 ? 'desligado' : e.status === 502 ? 'stripe' : e.status >= 500 ? 'servidor' : 'outro' }, p.nicho);
         $('erro').textContent = e.status === 403 ? 'As vendas abrem em breve. Sua prévia fica salva em Meus planners, com este e-mail.' : e.message;
       }
     };

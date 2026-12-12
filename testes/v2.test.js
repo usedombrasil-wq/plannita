@@ -134,7 +134,7 @@ t2('prévia: IA no gerador, imagens só com a chave do aparelho, sem respostas n
   assert.equal(conta('/receita'), 1);
   const r = await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave });
   assert.equal(r.json.titulo, 'Rumo à posse'); assert.equal(r.json.n_imagens, 2); assert.equal(r.json.ajustes_restantes, 3);
-  assert.equal(r.json.formato, 'em_pe'); assert.deepEqual(r.json.secoes, [{ rotulo: 'Ano', paginas: 1 }]);
+  assert.equal(r.json.formato, 'em_pe'); assert.deepEqual(r.json.secoes, [{ rotulo: 'Ano', paginas: 1, ...(process.env.PREVIA_PAGINAS_DELA === 'true' ? { previa: 0 } : {}) }]);
   assert.ok(!JSON.stringify(r.json).includes('ana@exemplo.com')); assert.ok(!JSON.stringify(r.json).includes('INSS. Amo'));
   assert.equal((await req('GET', `/api/pedido/${p.id}`)).status, 404);
   assert.equal((await req('GET', `/api/pedido/${p.id}`, undefined, { chave: 'outra' })).status, 404);
@@ -778,6 +778,7 @@ t2('recusar medição: o pedido nasce com sem_medicao e o cookie é lido pelo se
 t2('páginas dela na prévia: desligadas nada muda; ligadas vêm com a imagem; no planner padrão não aparecem', async () => {
   const pedidos = () => chamadas.filter((c) => c.rota === '/gerar' && c.corpo.produto === 'planner');
   const ordens = async (id) => (await db.q('select ordem from previa_imagens where pedido_id = $1 and ordem < 100 order by ordem', [id])).map((x) => x.ordem);
+  const antes = process.env.PREVIA_PAGINAS_DELA; delete process.env.PREVIA_PAGINAS_DELA;
   chamadas.length = 0;
   const a = await comPrevia('semdela@exemplo.com');
   assert.ok(!('paginas_dela' in pedidos()[0].corpo)); assert.deepEqual(await ordens(a.id), [0, 1]);
@@ -793,9 +794,13 @@ t2('páginas dela na prévia: desligadas nada muda; ligadas vêm com a imagem; n
     await req('POST', `/api/pedido/${b.id}/fonte`, { fonte: 'casinha' }, { chave: b.chave });
     await ate(b.id, b.chave, (x) => x.status === 'previa');
     assert.ok(!('paginas_dela' in pedidos()[2].corpo)); assert.deepEqual(await ordens(b.id), [0, 1]);
+    const exs = async () => (await req('GET', `/api/pedido/${b.id}`, undefined, { chave: b.chave })).json.exemplos;      // dois temas: o principal primeiro
+    await db.q(`update pedidos set receita = jsonb_set(receita::jsonb, '{nichos_exemplo}', '["empreendedora","estudante"]'), respostas = jsonb_set(respostas::jsonb, '{nichos}', '["faculdade"]') where id = $1`, [b.id]);
+    assert.deepEqual(await exs(), ['estudante', 'empreendedora']);
+    process.env.PREVIA_PAGINAS_DELA = 'false'; assert.deepEqual(await exs(), ['empreendedora', 'estudante']); process.env.PREVIA_PAGINAS_DELA = 'true';
     const c = await comPrevia('desliga@exemplo.com');
     process.env.PREVIA_PAGINAS_DELA = 'false';                                  // desligou depois: some na hora, sem refazer a prévia
     assert.ok(!('paginas_dela' in (await req('GET', `/api/pedido/${c.id}`, undefined, { chave: c.chave })).json));
     assert.deepEqual((await req('GET', `/api/pedido/${c.id}`, undefined, { chave: c.chave })).json.secoes, [{ rotulo: 'Ano', paginas: 1 }]);
-  } finally { delete process.env.PREVIA_PAGINAS_DELA; }
+  } finally { if (antes === undefined) delete process.env.PREVIA_PAGINAS_DELA; else process.env.PREVIA_PAGINAS_DELA = antes; }
 });

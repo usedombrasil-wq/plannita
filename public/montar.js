@@ -400,6 +400,14 @@
     }
     return fica;
   }
+  // protótipo, dois temas: sempre pelo menos um exemplo de cada, o tema principal primeiro. Começa pela "Página do tema" de cada um, que é
+  // a que mais mostra o tema; as vagas que sobram vão para a Semana, o To-do e a Rotina, de preferência as que ela não viu na versão dela.
+  function exemplosDeDois(lista, dela) {
+    const [A, B] = lista; const vistas = dela.map((s) => s.rotulo); const [sem, todo, rot, nic] = PAGINAS_EXEMPLO;
+    const resto = [[A, ...sem], [B, ...todo], [A, ...rot]].sort((x, y) => vistas.includes(x[2]) - vistas.includes(y[2]));
+    const fica = [[A, ...nic], [B, ...nic], ...resto].slice(0, 4 - dela.length);
+    return [...fica.filter((x) => x[0] === A), ...fica.filter((x) => x[0] === B)];
+  }
   const secoesDela = (p) => (p.secoes || []).filter((s) => Number.isInteger(s.previa)).sort((a, b) => a.previa - b.previa);
   function blocoExemplos(p) {
     const lista = p.exemplos || []; const dela = secoesDela(p);
@@ -407,7 +415,7 @@
     const todos = lista.length > 1
       ? lista.flatMap((n, k) => (k ? [PAGINAS_EXEMPLO[3], PAGINAS_EXEMPLO[1]] : [PAGINAS_EXEMPLO[0], PAGINAS_EXEMPLO[2]]).map((pg) => [n, ...pg]))
       : PAGINAS_EXEMPLO.map((pg) => [lista[0], ...pg]);
-    const pags = trocarExemplos(todos, dela);
+    const pags = dela.length && lista.length > 1 ? exemplosDeDois(lista, dela) : trocarExemplos(todos, dela);
     return `<h2 class="t2">Veja como fica preenchido</h2>
       <p class="etiqueta-exemplo">${p.paginas_dela ? 'Exemplos de uso, pra você ver o estilo. O que está escrito à mão neles não vem no seu planner.' : 'Exemplo de uso. Seu planner chega em branco, pronto pra você preencher.'}</p>
       <div class="exemplos">${pags.map(([n, arq, rot]) => `<figure class="pag-previa">
@@ -456,9 +464,18 @@
     // olha o lugar da pergunta, não o botão: com o aviso de cookies aberto o botão fica preso no rodapé, e a pergunta ficaria acima
     // dele. Por isso, com o aviso aberto ela não aparece (v2.css); respondido o aviso, o botão volta ao lugar e ela pode aparecer.
     if (!('IntersectionObserver' in window)) return;
+    const aparecer = () => {
+      if (!el.isConnected) return;
+      // aviso de cookies aberto ou aba escondida: ela ainda não veria a pergunta. Espera, e só conta quando aparece de verdade
+      if (document.hidden || document.body.classList.contains('aviso-sobre-barra')) { t = setTimeout(aparecer, 500); return; }
+      io.disconnect(); el.classList.add('aparece');
+      const k = chaveFaltou() + '_vista';                                        // uma vez por planner, só no nosso banco
+      try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (er) { return; }
+      PL.evento('planner_previa_faltou_vista', {}, p.nicho);
+    };
     const io = new IntersectionObserver((es) => {
       clearTimeout(t);
-      if (es[es.length - 1].isIntersecting) t = setTimeout(() => { io.disconnect(); el.classList.add('aparece'); }, 5000);
+      if (es[es.length - 1].isIntersecting) t = setTimeout(aparecer, 5000);
     }, { threshold: 0.3 });
     io.observe(el);
     el.addEventListener('click', (e) => {

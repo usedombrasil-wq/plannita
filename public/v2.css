@@ -30,9 +30,21 @@ body.pl-root { min-height: 100vh; }
 .nota { font-size: 12px; color: var(--ink-muted); text-align: center; }
 .erro { color: var(--error, #B3261E); font-size: 14px; font-weight: 700; min-height: 20px; margin: 6px 0 0; }
 
+/* erro dentro da barra do botão: sempre à vista, logo acima do "Continuar"; vazio não ocupa espaço */
+.rodape-botoes .erro { margin: 0; text-align: center; }
+.rodape-botoes .erro:empty { min-height: 0; margin-bottom: -8px; }
+
 /* 2: pra que é */
 .escolhas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .escolhas .pl-choice { padding: 18px 10px 14px; gap: 8px; }
+/* celular: 4 das 6 opções cabem inteiras na primeira tela mesmo com o aviso de cookies aberto */
+@media (max-width: 480px) {
+  [data-tela="pra"] .t1 { margin-top: 4px; font-size: 26px; line-height: 32px; }
+  [data-tela="pra"] .sub { margin-bottom: 12px; font-size: 14px; line-height: 20px; }
+  [data-tela="pra"] .escolhas { gap: 10px; }
+  [data-tela="pra"] .pl-choice { padding: 10px 8px; gap: 4px; }
+  [data-tela="pra"] .pl-choice__art { width: 44px; height: 44px; }
+}
 
 /* campos */
 .campo { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }

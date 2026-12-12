@@ -110,8 +110,8 @@
         <span class="pl-choice__check">${ICONE.check}</span>
         <span class="pl-choice__art" style="background:${n.cor}"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3D2B33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${n.svg}</svg></span>
         <span class="pl-choice__title">${n.t}</span><span class="pl-choice__hint">${n.h}</span></button>`).join('')}</div>
-      <p class="erro" id="erro" role="alert"></p>
-      <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button></div>`, 'pra');
+      <div class="rodape-botoes"><p class="erro" id="erro" role="alert"></p>
+        <button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button></div>`, 'pra');
     app.querySelector('[data-voltar]').onclick = () => { location.href = '/'; };
     app.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => {
       const on = b.getAttribute('aria-pressed') !== 'true';

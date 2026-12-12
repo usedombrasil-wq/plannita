@@ -41,3 +41,10 @@
 .v-rodape a { color: inherit; }
 @media (min-width: 700px) { .v-hero h1 { font-size: 48px; line-height: 54px; } }
 .v-arte { position: absolute; left: 50%; top: 36px; transform: translateX(-55%); }
+/* celular baixo (navegador com as barras à mostra): o botão cabe inteiro acima do aviso de cookies */
+@media (max-width: 480px) and (max-height: 610px) {
+  .v-topo { padding: 8px 20px; }
+  .v-hero { padding-top: 4px; gap: 10px; }
+  .v-hero h1 { font-size: 34px; line-height: 38px; }
+  .v-hero p { font-size: 16px; line-height: 23px; }
+}

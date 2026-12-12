@@ -94,6 +94,25 @@
     const h1 = app.querySelector('h1'); if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
   }
 
+  // Erro sempre à vista. O aviso de cookies e a barra do botão (presa no rodapé enquanto ele está aberto) tapam a parte de baixo.
+  function trazer(el) {
+    const aviso = document.getElementById('aviso-cookies');
+    const livre = (aviso ? aviso.getBoundingClientRect().top : window.innerHeight) - 12;
+    const r = el.getBoundingClientRect();
+    if (r.top < 12 || r.bottom > livre) window.scrollBy(0, r.height > livre - 12 ? r.top - 12 : r.top < 12 ? r.top - 12 : r.bottom - livre);
+  }
+  // falta: o campo que ela precisa preencher; sem ele, mostra a própria mensagem
+  function avisarErro(texto, falta) {
+    const e = $('erro'); e.textContent = texto;
+    const barra = e.closest('.rodape-botoes');
+    requestAnimationFrame(() => {                                              // depois que o aviso subir: a mensagem aumenta a barra
+      if (!e.isConnected) return;
+      if (falta && document.getElementById('aviso-cookies')) trazer(falta);     // aviso aberto: barra e erro já estão presos à vista
+      else if (barra) barra.scrollIntoView({ block: 'nearest' });
+      else trazer(e);
+    });
+  }
+
   function ir(tela, empurrar = true) {
     if (empurrar && history.state?.tela !== tela) history.pushState({ tela }, '', location.pathname + location.search);
     if (tela === 'sair') { location.href = '/'; return; }
@@ -200,7 +219,7 @@
     if (gravador) { gravador.stop(); return; }
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) {
-      bt.hidden = true; $('erro').textContent = 'O navegador não deixou gravar. Pode digitar?'; return;
+      bt.hidden = true; avisarErro('O navegador não deixou gravar. Pode digitar?'); return;
     }
     const tipo = ['audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
     const partes = []; const t0 = Date.now();
@@ -223,7 +242,7 @@
         if (!r.ok) throw new Error(j.erro);
         if (j.texto) { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + j.texto; atualizar(); }
         if (r.status === 503) bt.hidden = true;
-      } catch (e) { $('erro').textContent = e.message || 'Não deu para entender o áudio. Tenta de novo ou digita?'; }
+      } catch (e) { avisarErro(e.message || 'Não deu para entender o áudio. Tenta de novo ou digita?'); }
       bt.disabled = false; txt.textContent = 'Falar em vez de digitar';
     };
     gravador.start(1000);
@@ -290,13 +309,13 @@
         <input class="entrada" id="email" type="email" inputmode="email" autocomplete="email" maxlength="120" value="${esc(est.email || '')}" placeholder="voce@email.com"></div>
       <label class="check"><input type="checkbox" id="aceite"><span>Concordo que a Plannita use minhas respostas e meu e-mail para montar e entregar o meu planner, inclusive enviando as respostas aos serviços de IA da Anthropic e da OpenAI, nos Estados Unidos, conforme a <a href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>
       <label class="check"><input type="checkbox" id="lista"><span>Quero receber e-mails sobre o lançamento e novidades da Plannita. Posso cancelar a qualquer momento pelo link no e-mail. <a href="/privacidade" target="_blank">Política de Privacidade</a></span></label>
-      <p class="erro" id="erro" role="alert"></p>
-      <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="seguir" type="button">Montar o meu planner</button>
+      <div class="rodape-botoes"><p class="erro" id="erro" role="alert"></p>
+        <button class="pl-btn pl-btn--primary" id="seguir" type="button">Montar o meu planner</button>
         <span class="nota">Ver a prévia não custa nada. Você só paga se gostar.</span></div>`, 'email');
     $('seguir').onclick = async () => {
       const e = $('email').value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { $('erro').textContent = 'Confere o e-mail? Parece que faltou alguma coisa.'; return; }
-      if (!$('aceite').checked) { $('erro').textContent = 'Marca a caixa da Política de Privacidade para continuar.'; return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { avisarErro('Confere o e-mail? Parece que faltou alguma coisa.', $('email')); return; }
+      if (!$('aceite').checked) { avisarErro('Marca a caixa da Política de Privacidade para continuar.', $('aceite').closest('label')); return; }
       est.email = e; salvar();
       await criarPedido({ email: e, aceite: true, lista: $('lista').checked });
     };
@@ -322,8 +341,8 @@
       ir('montando');
     } catch (e) {
       bt.disabled = false;
-      const erro = $('erro') || app.querySelector('.sub');
-      if (erro) erro.textContent = e.message;
+      const sub = app.querySelector('.sub');
+      if ($('erro')) avisarErro(e.message); else if (sub) { sub.textContent = e.message; trazer(sub); }   // quem já entrou cria o pedido na tela do visual
     }
   }
 
@@ -443,13 +462,13 @@
       const b = e.target.closest('.fonte'); if (!b || b.getAttribute('aria-pressed') === 'true' || p.pago) return;
       est.fonte = b.dataset.f; salvar();
       try { await api(`/api/pedido/${est.pedido}/fonte`, { fonte: est.fonte || null }, { chave: chave() }); esperarRefazer('Trocando a letra…'); }
-      catch (er) { $('erro').textContent = er.message; }
+      catch (er) { avisarErro(er.message); }
     });
     if ($('ajustar')) $('ajustar').onclick = async () => {
       const texto = $('ajuste').value.trim();
-      if (texto.length < 3) { $('erro').textContent = 'Conta o que você quer mudar.'; return; }
+      if (texto.length < 3) { avisarErro('Conta o que você quer mudar.'); return; }
       try { await api(`/api/pedido/${est.pedido}/ajuste`, { texto }, { chave: chave() }); esperarRefazer('Refazendo a sua prévia…'); }
-      catch (er) { $('erro').textContent = er.message; }
+      catch (er) { avisarErro(er.message); }
     };
     $('quero').onclick = () => {
       if (p.pago) { location.href = `/prontinho?pedido=${est.pedido}`; return; }
@@ -505,8 +524,8 @@
       <div class="totais" id="totais"></div>
       <label class="check" style="margin:0"><input type="checkbox" id="aceite"><span>Li e aceito os <a href="/termos" target="_blank">Termos</a> e a <a href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>
       </div>
-      <p class="erro" id="erro" role="alert"></p>
-      <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="pagar" type="button">Ir para o pagamento</button>
+      <div class="rodape-botoes"><p class="erro" id="erro" role="alert"></p>
+        <button class="pl-btn pl-btn--primary" id="pagar" type="button">Ir para o pagamento</button>
         <span class="nota">Pagamento seguro · Pix ou cartão · PDF no e-mail assim que aprovar</span></div>`, 'finalizar');
     const totais = () => {
       const itens = ['planner', ...Object.keys(marcados).filter((k) => marcados[k])];
@@ -523,7 +542,7 @@
       totais();
     }));
     $('pagar').onclick = async () => {
-      if (!$('aceite').checked) { $('erro').textContent = 'Marca a caixa dos Termos e da Política para continuar.'; PL.evento('planner_pagamento_erro', { motivo: 'sem_aceite' }, p.nicho); return; }
+      if (!$('aceite').checked) { avisarErro('Marca a caixa dos Termos e da Política para continuar.', $('aceite').closest('label')); PL.evento('planner_pagamento_erro', { motivo: 'sem_aceite' }, p.nicho); return; }
       $('pagar').disabled = true; $('erro').textContent = '';
       try {
         const eventId = await PL.meta('InitiateCheckout');
@@ -534,7 +553,7 @@
         $('pagar').disabled = false;
         // só o tipo do erro, nunca a mensagem. Cartão recusado acontece dentro do Stripe e não passa por aqui.
         PL.evento('planner_pagamento_erro', { motivo: !e.status ? 'conexao' : e.status === 403 ? 'desligado' : e.status === 502 ? 'stripe' : e.status >= 500 ? 'servidor' : 'outro' }, p.nicho);
-        $('erro').textContent = e.status === 403 ? 'As vendas abrem em breve. Sua prévia fica salva em Meus planners, com este e-mail.' : e.message;
+        avisarErro(e.status === 403 ? 'As vendas abrem em breve. Sua prévia fica salva em Meus planners, com este e-mail.' : e.message);
       }
     };
   }

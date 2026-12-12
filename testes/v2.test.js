@@ -287,6 +287,31 @@ t2('admin: reenvia o e-mail de entrega de um pedido pago (com senha); prévia n�
   } finally { delete process.env.ADMIN_SENHA; }
 });
 
+t2('admin: métricas com senha mostram funil, vendas e receita; sem senha 401; período inválido cai em 7 dias', async () => {
+  const p = await comPrevia('mari@exemplo.com');
+  await req('POST', '/api/events', { name: 'planner_visita', visitor_id: 'abcdef12-3456', attr: { last: { utm_campaign: 'lanc_dez' } } });
+  await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true }, { chave: p.chave });
+  for (let i = 0; i < 80 && !(await db.um("select 1 from eventos where nome = 'planner_pagou'")); i++) await espera(50);
+  process.env.ADMIN_SENHA = 'senha-teste';
+  const auth = (s) => ({ cabecalhos: { Authorization: 'Basic ' + Buffer.from('x:' + s).toString('base64') } });
+  try {
+    assert.equal((await req('GET', '/admin/metricas', undefined, auth('errada'))).status, 401);
+    for (const per of ['hoje', '7', '30', 'tudo', 'xyz']) {
+      const r = await req('GET', `/admin/metricas?periodo=${per}`, undefined, auth('senha-teste'));
+      assert.equal(r.status, 200);
+      assert.match(r.bytes.toString(), /Funil/);
+      assert.match(r.bytes.toString(), /Prévias geradas/);
+      assert.match(r.bytes.toString(), /R\$ 29,90|R\$ \d+,\d\d/);
+      assert.doesNotMatch(r.bytes.toString(), /mari@exemplo\.com/);
+    }
+    const r = await req('GET', '/admin/metricas?periodo=tudo', undefined, auth('senha-teste'));
+    assert.match(r.bytes.toString(), /lanc_dez/);
+    assert.match(r.bytes.toString(), /<small>Vendas<\/small><b>1<\/b>/);
+  } finally { delete process.env.ADMIN_SENHA; }
+  delete process.env.ADMIN_SENHA;
+  assert.equal((await req('GET', '/admin/metricas')).status, 404);
+});
+
 t2('compra: com o checkout desligado e sem modo de teste, 403', async () => {
   const p = await comPrevia('ana@exemplo.com');
   process.env.PULAR_STRIPE = 'false';

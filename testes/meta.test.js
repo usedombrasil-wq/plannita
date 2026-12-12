@@ -15,15 +15,18 @@ test('meta: flag desligada por padrão (mesmo com AMBIENTE=producao), nenhum env
   assert.equal(chamou, false);
 });
 
-test('meta: só Lead (prévia gerada), InitiateCheckout e Purchase; nada de PageView nem ViewContent', () => {
-  assert.deepEqual([...meta.EVENTOS], ['Lead', 'InitiateCheckout', 'Purchase']);
+test('meta: PageView, IniciouPlanner, Lead, InitiateCheckout e Purchase (Política final, seção 6); nada de ViewContent', () => {
+  assert.deepEqual([...meta.EVENTOS], ['PageView', 'IniciouPlanner', 'Lead', 'InitiateCheckout', 'Purchase']);
+  assert.deepEqual([...meta.DO_NAVEGADOR], ['PageView', 'IniciouPlanner']);
   const fs = require('fs'); const path = require('path');
   const pub = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
   for (const f of ['comum.js', 'montar.js', 'previa.js', 'checkout.html', 'prontinho.js']) {
     if (!fs.existsSync(path.join(__dirname, '..', 'public', f))) continue;
-    assert.ok(!/PageView|ViewContent/.test(pub(f).replace(/\/\/.*$/gm, '')), f);
+    assert.ok(!/ViewContent/.test(pub(f).replace(/\/\/.*$/gm, '')), f);
   }
-  assert.match(pub('comum.js'), /PERMITIDOS = \['Lead', 'InitiateCheckout', 'Purchase'\]/);
+  assert.match(pub('comum.js'), /PERMITIDOS = \['PageView', 'IniciouPlanner', 'Lead', 'InitiateCheckout', 'Purchase'\]/);
+  assert.match(pub('comum.js'), /fbq\('consent', 'revoke'\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'lib', 'pagina-venda.js'), 'utf8'), /data-meta="IniciouPlanner"/);
 });
 
 test('meta: e-mail só em SHA-256, mesmo event_id, sem IP nem navegador', () => {

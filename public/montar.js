@@ -386,6 +386,19 @@
   }
 
   let previaVista = false;
+  // saída da prévia sem clicar em "Quero" (fechou, trocou de app ou voltou): uma vez por visita, só no nosso banco.
+  // sendBeacon no visibilitychange é o que o iPhone ainda entrega quando a pessoa fecha o app.
+  let previaDesde = 0; let previaSaiu = false; let precoNaPrevia = false; let exemplosVistos = false; let abriuImagem = 0;
+  function saiuDaPrevia() {
+    if (previaSaiu || !pedido || pedido.pago || !app.querySelector('[data-tela="previa"]')) return;
+    if (Date.now() - abriuImagem < 3000) return;                              // só foi ver a página ampliada em outra aba
+    previaSaiu = true;
+    PL.evento('planner_previa_saiu', { tipo: precoNaPrevia ? 'viu_preco' : 'nao_viu_preco', segundos: Math.round((Date.now() - previaDesde) / 1000) }, pedido.nicho);
+  }
+  app.addEventListener('click', (e) => { if (e.target.closest('a[target="_blank"]')) abriuImagem = Date.now(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saiuDaPrevia(); });
+  window.addEventListener('pagehide', saiuDaPrevia);
+
   function previa() {
     // Lead = prévia gerada: uma vez por pedido, com o mesmo id que o servidor manda à API de Conversões
     try { const k = `plannita_lead_${est.pedido}`; if (est.pedido && !localStorage.getItem(k)) { localStorage.setItem(k, '1'); PL.meta('Lead', `lead_${est.pedido}`); } } catch (e) { /* medição nunca quebra a página */ }
@@ -419,8 +432,13 @@
       <div class="rodape-botoes">
         <button class="pl-btn pl-btn--primary" id="quero" type="button">${p.pago ? 'Ver meus arquivos' : `Quero o meu planner · ${preco('planner')}`}</button>
         <span class="nota">O PDF final é igualzinho a esta prévia.</span></div>`, 'previa');
-    if (!previaVista) { previaVista = true; PL.evento('planner_previa_vista', {}, p.nicho); }
-    PL.quandoVisivel($('quero'), () => PL.evento('planner_preco_visto', {}, p.nicho));
+    if (!previaVista) { previaVista = true; previaDesde = Date.now(); PL.evento('planner_previa_vista', {}, p.nicho); }
+    if (!p.pago && !exemplosVistos) contarExemplos(p.nicho);
+    // com o aviso de cookies aberto, a barra do botão fica presa no rodapé: o preço aparece sem a pessoa rolar a prévia
+    if (!p.pago) PL.quandoVisivel($('quero'), () => {
+      precoNaPrevia = true;
+      PL.evento('planner_preco_visto', document.body.classList.contains('aviso-sobre-barra') ? { onde: 'previa_fixa' } : {}, p.nicho);
+    });
     $('fontes').addEventListener('click', async (e) => {
       const b = e.target.closest('.fonte'); if (!b || b.getAttribute('aria-pressed') === 'true' || p.pago) return;
       est.fonte = b.dataset.f; salvar();
@@ -440,6 +458,19 @@
     };
   }
 
+  // exemplos vistos: só depois que a capa e o índice carregaram (antes disso os exemplos sobem sozinhos na tela) e com 1 s à vista
+  async function contarExemplos(nicho) {
+    const alvo = app.querySelector('.exemplos .pag-previa');
+    if (!alvo || !('IntersectionObserver' in window)) return;
+    await Promise.all([...app.querySelectorAll('.previa-dela img')].map((i) => { i.loading = 'eager'; return i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; }); }));
+    let t = null;
+    const io = new IntersectionObserver((es) => {
+      clearTimeout(t);
+      if (es[es.length - 1].isIntersecting) t = setTimeout(() => { io.disconnect(); if (!exemplosVistos && alvo.isConnected) { exemplosVistos = true; PL.evento('planner_exemplos_vistos', {}, nicho); } }, 1000);
+    }, { threshold: 0.6 });
+    io.observe(alvo);
+  }
+
   function esperarRefazer(msg) {
     app.querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
     $('erro').outerHTML = `<p class="refazendo" id="erro">${msg}</p>`;
@@ -454,6 +485,7 @@
   function finalizar() {
     const p = pedido;
     if (!p) { ir('pra'); return; }
+    PL.evento('planner_finalizar_aberto', {}, p.nicho);
     const marcados = { caderno: false, figurinhas: false };
     const bump = (k, nome, desc) => `<div class="pl-bump" data-checked="false" data-k="${k}">
       <div class="pl-bump__body"><div class="pl-bump__thumb"><img src="${img(k)}" alt="" loading="lazy"></div><div>
@@ -491,7 +523,7 @@
       totais();
     }));
     $('pagar').onclick = async () => {
-      if (!$('aceite').checked) { $('erro').textContent = 'Marca a caixa dos Termos e da Política para continuar.'; return; }
+      if (!$('aceite').checked) { $('erro').textContent = 'Marca a caixa dos Termos e da Política para continuar.'; PL.evento('planner_pagamento_erro', { motivo: 'sem_aceite' }, p.nicho); return; }
       $('pagar').disabled = true; $('erro').textContent = '';
       try {
         const eventId = await PL.meta('InitiateCheckout');
@@ -500,6 +532,8 @@
         location.href = r.url;
       } catch (e) {
         $('pagar').disabled = false;
+        // só o tipo do erro, nunca a mensagem. Cartão recusado acontece dentro do Stripe e não passa por aqui.
+        PL.evento('planner_pagamento_erro', { motivo: !e.status ? 'conexao' : e.status === 403 ? 'desligado' : e.status === 502 ? 'stripe' : e.status >= 500 ? 'servidor' : 'outro' }, p.nicho);
         $('erro').textContent = e.status === 403 ? 'As vendas abrem em breve. Sua prévia fica salva em Meus planners, com este e-mail.' : e.message;
       }
     };

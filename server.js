@@ -100,7 +100,16 @@ app.post('/api/events', (req, res) => {
   res.json({ ok: true });
 });
 
-// /api/meta (espelho de PageView e ViewContent) saiu: a Meta só recebe Lead, InitiateCheckout e Purchase.
+// /api/meta: o navegador pede para o servidor repetir PageView e IniciouPlanner na API de Conversões, com o mesmo event_id do Pixel.
+// Quem recusou (cookie plannita_medicao=recusada) não manda nada. Com META_PIXEL_ATIVO desligada, meta.enviar não envia.
+app.post('/api/meta', (req, res) => {
+  const { evento, eventId, fbp, fbc, path: p } = req.body || {};
+  if (!meta.DO_NAVEGADOR.has(evento)) return res.status(400).json({ erro: 'evento desconhecido' });
+  if (meta.recusou(req) || !meta.ATIVO) return res.status(204).end();
+  const caminho = typeof p === 'string' && /^\/[\w\-./]{0,120}$/.test(p) ? p : '/';
+  meta.enviar(evento, { eventId, fbp, fbc, url: urlDe(req, caminho) }).catch(() => {});
+  res.status(204).end();
+});
 
 // Checkout: pronto, mas desligado. Com a trava ligada, sempre 403.
 app.post('/api/checkout', async (req, res) => {

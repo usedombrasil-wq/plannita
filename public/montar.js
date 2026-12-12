@@ -400,11 +400,6 @@
     }
     return fica;
   }
-  // A: tem página com o que ela contou. B: planner padrão, ou nenhuma página dela para mostrar.
-  const LEGENDA = {
-    a: 'Estes são exemplos de uso, para você ver o estilo. O seu planner já vem com o que você contou escrito nas páginas, e as áreas para escrever ficam em branco.',
-    b: 'Estes são exemplos de uso, para você ver o estilo. O seu planner chega com a estrutura e as cores escolhidas por você, com as áreas em branco para preencher.',
-  };
   const secoesDela = (p) => (p.secoes || []).filter((s) => Number.isInteger(s.previa)).sort((a, b) => a.previa - b.previa);
   function blocoExemplos(p) {
     const lista = p.exemplos || []; const dela = secoesDela(p);
@@ -414,7 +409,7 @@
       : PAGINAS_EXEMPLO.map((pg) => [lista[0], ...pg]);
     const pags = trocarExemplos(todos, dela);
     return `<h2 class="t2">Veja como fica preenchido</h2>
-      <p class="etiqueta-exemplo">${p.paginas_dela ? LEGENDA[dela.length ? 'a' : 'b'] : 'Exemplo de uso. Seu planner chega em branco, pronto pra você preencher.'}</p>
+      <p class="etiqueta-exemplo">${p.paginas_dela ? 'Exemplos de uso, pra você ver o estilo. O que está escrito à mão neles não vem no seu planner.' : 'Exemplo de uso. Seu planner chega em branco, pronto pra você preencher.'}</p>
       <div class="exemplos">${pags.map(([n, arq, rot]) => `<figure class="pag-previa">
         <figcaption>${esc(rot)} <span>· exemplo ${esc(NOME_EXEMPLO[n] || '')}</span></figcaption>
         <a href="/exemplos-preenchidos/${n}/${arq}.png" target="_blank" rel="noopener"><picture>
@@ -429,7 +424,7 @@
         <a href="${img(10 + s.previa, p.v)}" target="_blank" rel="noopener"><picture>
           <source media="(max-width: 640px)" srcset="${img(15 + s.previa, p.v)}">
           <img src="${img(10 + s.previa, p.v)}" alt="Página ${esc(s.rotulo)} do seu planner" loading="lazy"></picture></a></figure>`).join('')
-      + (ss.length ? '<p class="etiqueta-exemplo">O que você contou já vem escrito. As linhas em branco são pra você preencher.</p>' : '');
+      + (ss.length ? '<p class="etiqueta-exemplo">O que já está escrito vem pronto no seu planner. As linhas em branco são pra você preencher.</p>' : '');
   }
 
   let previaVista = false;

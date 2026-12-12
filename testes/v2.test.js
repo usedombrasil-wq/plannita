@@ -156,6 +156,7 @@ t2('limite: até 3 prévias por e-mail por dia', async () => {
   const p = await novoPedido('bia@exemplo.com');
   const g = await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: p.ip });
   assert.equal(g.status, 429); assert.match(g.json.erro, /3 prévias hoje/);
+  await espera(150); // o evento é gravado depois da resposta
   assert.equal((await db.um("select dados from eventos where nome = 'planner_limite_pessoa'")).dados.props.tipo, 'previas_email');
   await comPrevia('outra@exemplo.com'); // outro e-mail segue normal
 });

@@ -184,6 +184,8 @@ class Servico(unittest.TestCase):
         self.assertEqual(len(r["previa_png_base64"]), 2); self.assertNotIn("candidatas", r["info"])
         self.assertEqual([r["info"]["secoes_detalhe"][d["secao"]]["rotulo"] for d in r["paginas_dela"]], ["Rotina"])
         self.assertTrue(r["paginas_dela"][0]["png_base64"] and r["paginas_dela"][0]["perto_base64"])
+        edital = {"bloco": "edital", "params": {"materias": [{"nome": "Português", "topicos": ["Crase", "Pontuação", "Regência", "Ortografia"]}]}}
+        self.assertEqual(pedir([edital, {"bloco": "notas"}], paginas_dela=True)["paginas_dela"], [])   # tópico do edital é sugestão nossa
         self.assertEqual(pedir([{"bloco": "notas"}, {"bloco": "rotina"}, {"bloco": "orcamento_mes"}], paginas_dela=True)["paginas_dela"], [])   # nada dela
 
     def test_receita_reprovada_volta_422_com_problemas(self):

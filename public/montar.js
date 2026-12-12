@@ -390,13 +390,31 @@
   const NOME_EXEMPLO = { estudante: 'estudante', concurso: 'concurso', mae_casa: 'mãe e casa', empreendedora: 'empreendedora',
     financas: 'finanças', bemestar: 'bem-estar e rotina', leitura: 'leitura' };
   const PAGINAS_EXEMPLO = [['semana', 'Semana'], ['todo', 'To-do'], ['rotina', 'Rotina'], ['nicho', 'Página do tema']];
-  function blocoExemplos(lista, comDela) {
+  // protótipo (PREVIA_PAGINAS_DELA): cada página de dentro do planner dela entra no lugar de um exemplo, para a prévia não crescer.
+  // Sai primeiro o exemplo da mesma página que ela já viu na versão dela; depois To-do e Rotina, que dizem menos sobre o tema.
+  function trocarExemplos(pags, dela) {
+    const fica = pags.slice();
+    for (const r of [...dela.map((s) => s.rotulo), 'To-do', 'Rotina', 'Semana']) {
+      const i = fica.findIndex((pg) => pg[2] === r);
+      if (i >= 0 && pags.length - fica.length < dela.length) fica.splice(i, 1);
+    }
+    return fica;
+  }
+  // A: tem página com o que ela contou. B: planner padrão, ou nenhuma página dela para mostrar.
+  const LEGENDA = {
+    a: 'Estes são exemplos de uso, para você ver o estilo. O seu planner já vem com o que você contou escrito nas páginas, e as áreas para escrever ficam em branco.',
+    b: 'Estes são exemplos de uso, para você ver o estilo. O seu planner chega com a estrutura e as cores escolhidas por você, com as áreas em branco para preencher.',
+  };
+  const secoesDela = (p) => (p.secoes || []).filter((s) => Number.isInteger(s.previa)).sort((a, b) => a.previa - b.previa);
+  function blocoExemplos(p) {
+    const lista = p.exemplos || []; const dela = secoesDela(p);
     if (!lista.length) return '';
-    const pags = lista.length > 1
+    const todos = lista.length > 1
       ? lista.flatMap((n, k) => (k ? [PAGINAS_EXEMPLO[3], PAGINAS_EXEMPLO[1]] : [PAGINAS_EXEMPLO[0], PAGINAS_EXEMPLO[2]]).map((pg) => [n, ...pg]))
       : PAGINAS_EXEMPLO.map((pg) => [lista[0], ...pg]);
+    const pags = trocarExemplos(todos, dela);
     return `<h2 class="t2">Veja como fica preenchido</h2>
-      <p class="etiqueta-exemplo">${comDela ? 'Exemplos de uso, pra você ver o estilo. O seu chega com o que você contou e com as áreas em branco, pronto pra você preencher.' : 'Exemplo de uso. Seu planner chega em branco, pronto pra você preencher.'}</p>
+      <p class="etiqueta-exemplo">${p.paginas_dela ? LEGENDA[dela.length ? 'a' : 'b'] : 'Exemplo de uso. Seu planner chega em branco, pronto pra você preencher.'}</p>
       <div class="exemplos">${pags.map(([n, arq, rot]) => `<figure class="pag-previa">
         <figcaption>${esc(rot)} <span>· exemplo ${esc(NOME_EXEMPLO[n] || '')}</span></figcaption>
         <a href="/exemplos-preenchidos/${n}/${arq}.png" target="_blank" rel="noopener"><picture>
@@ -406,7 +424,7 @@
 
   // protótipo: páginas de dentro do PDF dela, logo depois da capa e do índice (só vêm com PREVIA_PAGINAS_DELA ligada no servidor)
   function paginasDela(p) {
-    const ss = (p.secoes || []).filter((s) => Number.isInteger(s.previa)).sort((a, b) => a.previa - b.previa);
+    const ss = secoesDela(p);
     return ss.map((s) => `<figure class="pag-previa pag-dela"><figcaption>${esc(s.rotulo)} <span>· página do seu planner</span></figcaption>
         <a href="${img(10 + s.previa, p.v)}" target="_blank" rel="noopener"><picture>
           <source media="(max-width: 640px)" srcset="${img(15 + s.previa, p.v)}">
@@ -443,7 +461,7 @@
       <div class="previa-dela">${Array.from({ length: Math.min(n, 2) }, (_, i) => `<figure class="pag-previa">
         <figcaption>${['A sua capa', 'O seu índice'][i] || 'Página ' + (i + 1)}</figcaption>
         <a href="${img(i, p.v)}" target="_blank" rel="noopener"><img src="${img(i, p.v)}" alt="${['Capa', 'Índice'][i] || 'Página'} do seu planner" ${i ? 'loading="lazy"' : ''}></a></figure>`).join('')}${paginasDela(p)}</div>
-      ${blocoExemplos(p.exemplos || [], (p.secoes || []).some((s) => Number.isInteger(s.previa)))}
+      ${blocoExemplos(p)}
       ${p.observacao ? `<p class="observacao">${esc(p.observacao)}</p>` : ''}
       <h2 class="t2">O que vem dentro</h2>
       <ul class="lista-secoes">${(p.secoes || []).map((s, i) => `<li><span><span class="bolinha" style="background:${COR_SECAO[i % COR_SECAO.length]}"></span>${esc(s.rotulo)}</span>

@@ -11,7 +11,8 @@ import io
 from .mockup import ipad
 from .verificar import TRAVA_PDFIUM
 
-FORA = {"calendario_ano", "notas", "divisoria", "sessao_livre", "figurinhas_kit"}
+FORA = {"calendario_ano", "notas", "divisoria", "sessao_livre", "figurinhas_kit",
+        "edital"}               # os tópicos do edital são sugestão da Plannita: não foi ela que contou
 NEUTROS = {"dias", "periodos", "intervalos", "formas", "colunas", "campos"}             # parâmetros que não dizem nada sobre ela
 COMUNS = {"notas", "outros", "outras entradas", "metas do mês", "prioridades"}
 LARG, ALT = 460, 300            # recorte do celular, em pontos do PDF: a letra fica perto de 8 px na tela
@@ -42,7 +43,7 @@ def candidatas(P, rec):
     from .planner import _entradas
     pos = {k: i for i, (k, _) in enumerate(P.paginas)}
     fora = {f"p{k}_0" for k, e, _, _, _ in _entradas(rec) if e.bloco in FORA}
-    palavras = [e[0] for e in P.etiquetas] + [x for pg in rec.paginas if pg.bloco in BLOCOS for x in _dela(BLOCOS[pg.bloco], pg.params)]
+    palavras = [e[0] for e in P.etiquetas] + [x for pg in rec.paginas if pg.bloco in BLOCOS and pg.bloco not in FORA for x in _dela(BLOCOS[pg.bloco], pg.params)]
     return {"palavras": list(dict.fromkeys(palavras)),
             "paginas": [{"secao": i, "rotulo": s[0], "pagina": pos[s[1]]} for i, s in enumerate(P.secoes) if s[1] not in fora]}
 

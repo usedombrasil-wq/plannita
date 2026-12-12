@@ -785,7 +785,7 @@ t2('páginas dela na prévia: desligadas nada muda; ligadas vêm com a imagem; n
     const b = await comPrevia('comdela@exemplo.com');
     assert.equal(pedidos()[1].corpo.paginas_dela, true); assert.deepEqual(await ordens(b.id), [0, 1, 10, 15]);
     const r = (await req('GET', `/api/pedido/${b.id}`, undefined, { chave: b.chave })).json;
-    assert.equal(r.n_imagens, 2); assert.deepEqual(r.secoes, [{ rotulo: 'Ano', paginas: 1, previa: 0 }]);
+    assert.equal(r.paginas_dela, true); assert.equal(r.n_imagens, 2); assert.deepEqual(r.secoes, [{ rotulo: 'Ano', paginas: 1, previa: 0 }]);
     assert.equal((await req('GET', `/api/pedido/${b.id}/previa/15.png?chave=${encodeURIComponent(b.chave)}`)).status, 200);
     assert.equal((await req('GET', `/api/pedido/${b.id}/previa/15.png?chave=outra`)).status, 404);
     await db.q("update pedidos set origem = 'plano_b' where id = $1", [b.id]);
@@ -794,6 +794,7 @@ t2('páginas dela na prévia: desligadas nada muda; ligadas vêm com a imagem; n
     assert.ok(!('paginas_dela' in pedidos()[2].corpo)); assert.deepEqual(await ordens(b.id), [0, 1]);
     const c = await comPrevia('desliga@exemplo.com');
     process.env.PREVIA_PAGINAS_DELA = 'false';                                  // desligou depois: some na hora, sem refazer a prévia
+    assert.ok(!('paginas_dela' in (await req('GET', `/api/pedido/${c.id}`, undefined, { chave: c.chave })).json));
     assert.deepEqual((await req('GET', `/api/pedido/${c.id}`, undefined, { chave: c.chave })).json.secoes, [{ rotulo: 'Ano', paginas: 1 }]);
   } finally { delete process.env.PREVIA_PAGINAS_DELA; }
 });

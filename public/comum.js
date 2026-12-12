@@ -117,6 +117,14 @@
 #aviso-cookies button:hover { background: #ffe3ea; }
 #aviso-cookies button:active { transform: translateY(1px); }
 #aviso-cookies button:focus-visible { outline: 3px solid #ff9db5; outline-offset: 2px; }
+/* celular: mesmo texto e mesmos dois botões, só que mais baixo, para não cobrir as opções nem o botão da página */
+@media (max-width: 767px) {
+  #aviso-cookies { bottom: 8px; left: 8px; right: 8px; padding: 10px 12px; border-radius: 20px; font-size: 13px; line-height: 17px; }
+  #aviso-cookies p { display: inline; }
+  #aviso-cookies a { padding: 12px 4px 8px 0; }
+  #aviso-cookies .ac-botoes { margin-top: 10px; }
+  #aviso-cookies button { min-height: 44px; }
+}
 @media (min-width: 768px) {
   #aviso-cookies { left: 50%; right: auto; bottom: 24px; transform: translateX(-50%); width: calc(100% - 48px); max-width: 720px;
     display: flex; align-items: flex-end; gap: 16px; }
@@ -139,7 +147,7 @@ body.aviso-sobre-barra .rodape-botoes { position: fixed; left: 0; right: 0; bott
     }
     const d = document.createElement('div'); d.id = 'aviso-cookies'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Aviso de cookies');
     d.innerHTML = '<div class="ac-texto"><p>Usamos o Pixel da Meta para medir visitas e compras nos nossos anúncios. Você escolhe. '
-      + 'Se recusar, o Pixel não carrega no seu navegador.</p><a href="/privacidade">Política de Privacidade</a></div>'
+      + 'Se recusar, o Pixel não carrega no seu navegador.</p> <a href="/privacidade">Política de Privacidade</a></div>'
       + '<div class="ac-botoes"><button type="button" data-v="recusada">Recusar</button><button type="button" data-v="aceita">Aceitar</button></div>';
     d.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;

@@ -390,18 +390,28 @@
   const NOME_EXEMPLO = { estudante: 'estudante', concurso: 'concurso', mae_casa: 'mãe e casa', empreendedora: 'empreendedora',
     financas: 'finanças', bemestar: 'bem-estar e rotina', leitura: 'leitura' };
   const PAGINAS_EXEMPLO = [['semana', 'Semana'], ['todo', 'To-do'], ['rotina', 'Rotina'], ['nicho', 'Página do tema']];
-  function blocoExemplos(lista) {
+  function blocoExemplos(lista, comDela) {
     if (!lista.length) return '';
     const pags = lista.length > 1
       ? lista.flatMap((n, k) => (k ? [PAGINAS_EXEMPLO[3], PAGINAS_EXEMPLO[1]] : [PAGINAS_EXEMPLO[0], PAGINAS_EXEMPLO[2]]).map((pg) => [n, ...pg]))
       : PAGINAS_EXEMPLO.map((pg) => [lista[0], ...pg]);
     return `<h2 class="t2">Veja como fica preenchido</h2>
-      <p class="etiqueta-exemplo">Exemplo de uso. Seu planner chega em branco, pronto pra você preencher.</p>
+      <p class="etiqueta-exemplo">${comDela ? 'Exemplos de uso, pra você ver o estilo. O seu chega com o que você contou e com as áreas em branco, pronto pra você preencher.' : 'Exemplo de uso. Seu planner chega em branco, pronto pra você preencher.'}</p>
       <div class="exemplos">${pags.map(([n, arq, rot]) => `<figure class="pag-previa">
         <figcaption>${esc(rot)} <span>· exemplo ${esc(NOME_EXEMPLO[n] || '')}</span></figcaption>
         <a href="/exemplos-preenchidos/${n}/${arq}.png" target="_blank" rel="noopener"><picture>
           <source media="(max-width: 640px)" srcset="/exemplos-preenchidos/${n}/${arq}-zoom.png">
           <img src="/exemplos-preenchidos/${n}/${arq}.png" alt="${esc(rot)} preenchida, exemplo de uso" loading="lazy"></picture></a></figure>`).join('')}</div>`;
+  }
+
+  // protótipo: páginas de dentro do PDF dela, logo depois da capa e do índice (só vêm com PREVIA_PAGINAS_DELA ligada no servidor)
+  function paginasDela(p) {
+    const ss = (p.secoes || []).filter((s) => Number.isInteger(s.previa)).sort((a, b) => a.previa - b.previa);
+    return ss.map((s) => `<figure class="pag-previa pag-dela"><figcaption>${esc(s.rotulo)} <span>· página do seu planner</span></figcaption>
+        <a href="${img(10 + s.previa, p.v)}" target="_blank" rel="noopener"><picture>
+          <source media="(max-width: 640px)" srcset="${img(15 + s.previa, p.v)}">
+          <img src="${img(10 + s.previa, p.v)}" alt="Página ${esc(s.rotulo)} do seu planner" loading="lazy"></picture></a></figure>`).join('')
+      + (ss.length ? '<p class="etiqueta-exemplo">O que você contou já vem escrito. As linhas em branco são pra você preencher.</p>' : '');
   }
 
   let previaVista = false;
@@ -432,8 +442,8 @@
       <h1 class="t1 menor">Olha o seu planner${nome ? ', ' + esc(nome) : ''}</h1>
       <div class="previa-dela">${Array.from({ length: Math.min(n, 2) }, (_, i) => `<figure class="pag-previa">
         <figcaption>${['A sua capa', 'O seu índice'][i] || 'Página ' + (i + 1)}</figcaption>
-        <a href="${img(i, p.v)}" target="_blank" rel="noopener"><img src="${img(i, p.v)}" alt="${['Capa', 'Índice'][i] || 'Página'} do seu planner" ${i ? 'loading="lazy"' : ''}></a></figure>`).join('')}</div>
-      ${blocoExemplos(p.exemplos || [])}
+        <a href="${img(i, p.v)}" target="_blank" rel="noopener"><img src="${img(i, p.v)}" alt="${['Capa', 'Índice'][i] || 'Página'} do seu planner" ${i ? 'loading="lazy"' : ''}></a></figure>`).join('')}${paginasDela(p)}</div>
+      ${blocoExemplos(p.exemplos || [], (p.secoes || []).some((s) => Number.isInteger(s.previa)))}
       ${p.observacao ? `<p class="observacao">${esc(p.observacao)}</p>` : ''}
       <h2 class="t2">O que vem dentro</h2>
       <ul class="lista-secoes">${(p.secoes || []).map((s, i) => `<li><span><span class="bolinha" style="background:${COR_SECAO[i % COR_SECAO.length]}"></span>${esc(s.rotulo)}</span>

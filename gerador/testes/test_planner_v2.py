@@ -175,6 +175,17 @@ class Servico(unittest.TestCase):
         from PIL import Image
         self.assertEqual(Image.open(io.BytesIO(base64.b64decode(r["previa_png_base64"][0]))).mode, "RGBA")   # moldura com sombra
 
+    def test_paginas_dela_so_com_o_que_ela_contou(self):
+        def pedir(paginas, **k):
+            return self.c.post("/gerar", json={"receita": receita(paginas=paginas), "previa": True, **k}).json()
+        hab = {"bloco": "rotina", "params": {"habitos": ["Regar as plantas", "Ligar para a vó", "Tocar violão"]}}
+        self.assertNotIn("paginas_dela", pedir([hab]))                                   # desligado: resposta igual à de hoje
+        r = pedir([{"bloco": "notas"}, hab], paginas_dela=True)
+        self.assertEqual(len(r["previa_png_base64"]), 2); self.assertNotIn("candidatas", r["info"])
+        self.assertEqual([r["info"]["secoes_detalhe"][d["secao"]]["rotulo"] for d in r["paginas_dela"]], ["Rotina"])
+        self.assertTrue(r["paginas_dela"][0]["png_base64"] and r["paginas_dela"][0]["perto_base64"])
+        self.assertEqual(pedir([{"bloco": "notas"}, {"bloco": "rotina"}, {"bloco": "orcamento_mes"}], paginas_dela=True)["paginas_dela"], [])   # nada dela
+
     def test_receita_reprovada_volta_422_com_problemas(self):
         r = self.c.post("/gerar", json={"receita": receita(paginas=[{"bloco": "horoscopo"}])})
         self.assertEqual(r.status_code, 422); self.assertIn("não existe", r.json()["problemas"][0])

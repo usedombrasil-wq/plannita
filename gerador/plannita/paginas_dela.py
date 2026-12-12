@@ -12,7 +12,7 @@ from .mockup import ipad
 from .verificar import TRAVA_PDFIUM
 
 FORA = {"calendario_ano", "notas", "divisoria", "sessao_livre", "figurinhas_kit"}
-NEUTROS = {"dias", "periodos", "intervalos", "formas"}               # parâmetros que não dizem nada sobre ela
+NEUTROS = {"dias", "periodos", "intervalos", "formas", "colunas", "campos"}             # parâmetros que não dizem nada sobre ela
 COMUNS = {"notas", "outros", "outras entradas", "metas do mês", "prioridades"}
 LARG, ALT = 460, 300            # recorte do celular, em pontos do PDF: a letra fica perto de 8 px na tela
 TOPO, LADO = 62, 48             # o título e as abas laterais não contam como conteúdo dela
@@ -65,16 +65,17 @@ def _achar(pagina, palavras):
 
 
 def _melhor_corte(achados, larg, alt, vistas):
-    """janela de LARG x ALT que mostra mais palavras dela ainda não vistas"""
-    melhor = (0, (), None)
-    for x in {a[1] for a in achados}:
-        for y in {a[2] for a in achados}:
-            cx, cy = max(0, min(x - 16, larg - LARG)), max(0, min(y - 44, alt - ALT))
-            dentro = {a[0] for a in achados if a[1] >= cx and a[3] <= cx + LARG and a[2] >= cy and a[4] <= cy + ALT}
-            nota = len(dentro - vistas) + .25 * len(dentro & vistas)
-            if (nota, -cy, -cx) > (melhor[0], *(melhor[1] or (-9e9, -9e9))): melhor = (nota, (-cy, -cx), dentro)
-    nota, pos, dentro = melhor
-    return (nota, dentro, (-pos[1], -pos[0], -pos[1] + LARG, -pos[0] + ALT)) if dentro else (0, set(), None)
+    """janela de LARG x ALT que mostra mais palavras dela ainda não vistas: (nota, palavras na janela, recorte)"""
+    novos = [a for a in achados if a[0] not in vistas]
+    melhor = None
+    for x in {a[1] for a in novos}:
+        for y in {a[2] for a in novos}:
+            cx, cy = max(0, min(x - 34, larg - LARG)), max(0, min(y - 48, alt - ALT))
+            dentro = {a[0] for a in achados if a[1] >= cx and a[3] <= cx + LARG - 10 and a[2] >= cy + 20 and a[4] <= cy + ALT - 8}
+            chave = (len(dentro - vistas) - cy / 100, -cx)           # perto do topo a página se explica: descer 100 pt só por 1 palavra a mais
+            if melhor is None or chave > melhor[0]: melhor = (chave, dentro, (cx, cy, cx + LARG, cy + ALT))
+    if not melhor: return 0, set(), None
+    return len(melhor[1] - vistas) + .25 * len(melhor[1] & vistas), melhor[1], melhor[2]
 
 
 def escolher(pdf, cand, n=2):

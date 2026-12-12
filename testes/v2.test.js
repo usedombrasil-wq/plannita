@@ -44,7 +44,8 @@ const gerador = http.createServer((req, res) => {
     if (req.url === '/padrao') return json({ receita: { ...RECEITA, capa: { titulo: 'Planner padrão' } } });
     if (req.url === '/gerar') {
       return json({ arquivo: `plannita-${b.produto}.${b.produto === 'figurinhas' ? 'zip' : 'pdf'}`, paginas: 12, arquivo_base64: Buffer.from(`%PDF ${b.produto}`).toString('base64'),
-        previa_png_base64: b.previa ? [PNG.toString('base64'), PNG.toString('base64')] : [], info: { secoes_detalhe: [{ rotulo: 'Ano', descricao: '', paginas: 1 }] }, versao: 'teste' });
+        previa_png_base64: b.previa ? [PNG.toString('base64'), PNG.toString('base64')] : [], info: { secoes_detalhe: [{ rotulo: 'Ano', descricao: '', paginas: 1 }] }, versao: 'teste',
+        ...(b.paginas_dela ? { paginas_dela: [{ secao: 0, png_base64: PNG.toString('base64'), perto_base64: PNG.toString('base64') }] } : {}) });
     }
     res.statusCode = 404; res.end('{}');
   });
@@ -770,4 +771,29 @@ t2('recusar medição: o pedido nasce com sem_medicao e o cookie é lido pelo se
   assert.equal((await db.um('select sem_medicao from pedidos where id = $1', [r.json.id])).sem_medicao, true);
   const s = await novoPedido('aceitou@exemplo.com');
   assert.equal((await db.um('select sem_medicao from pedidos where id = $1', [s.id])).sem_medicao, false);
+});
+
+// ------------------------------------------------------------------ protótipo: páginas de dentro do planner dela na prévia
+t2('páginas dela na prévia: desligadas nada muda; ligadas vêm com a imagem; no planner padrão não aparecem', async () => {
+  const pedidos = () => chamadas.filter((c) => c.rota === '/gerar' && c.corpo.produto === 'planner');
+  const ordens = async (id) => (await db.q('select ordem from previa_imagens where pedido_id = $1 and ordem < 100 order by ordem', [id])).map((x) => x.ordem);
+  chamadas.length = 0;
+  const a = await comPrevia('semdela@exemplo.com');
+  assert.ok(!('paginas_dela' in pedidos()[0].corpo)); assert.deepEqual(await ordens(a.id), [0, 1]);
+  process.env.PREVIA_PAGINAS_DELA = 'true';
+  try {
+    const b = await comPrevia('comdela@exemplo.com');
+    assert.equal(pedidos()[1].corpo.paginas_dela, true); assert.deepEqual(await ordens(b.id), [0, 1, 10, 15]);
+    const r = (await req('GET', `/api/pedido/${b.id}`, undefined, { chave: b.chave })).json;
+    assert.equal(r.n_imagens, 2); assert.deepEqual(r.secoes, [{ rotulo: 'Ano', paginas: 1, previa: 0 }]);
+    assert.equal((await req('GET', `/api/pedido/${b.id}/previa/15.png?chave=${encodeURIComponent(b.chave)}`)).status, 200);
+    assert.equal((await req('GET', `/api/pedido/${b.id}/previa/15.png?chave=outra`)).status, 404);
+    await db.q("update pedidos set origem = 'plano_b' where id = $1", [b.id]);
+    await req('POST', `/api/pedido/${b.id}/fonte`, { fonte: 'casinha' }, { chave: b.chave });
+    await ate(b.id, b.chave, (x) => x.status === 'previa');
+    assert.ok(!('paginas_dela' in pedidos()[2].corpo)); assert.deepEqual(await ordens(b.id), [0, 1]);
+    const c = await comPrevia('desliga@exemplo.com');
+    process.env.PREVIA_PAGINAS_DELA = 'false';                                  // desligou depois: some na hora, sem refazer a prévia
+    assert.deepEqual((await req('GET', `/api/pedido/${c.id}`, undefined, { chave: c.chave })).json.secoes, [{ rotulo: 'Ano', paginas: 1 }]);
+  } finally { delete process.env.PREVIA_PAGINAS_DELA; }
 });

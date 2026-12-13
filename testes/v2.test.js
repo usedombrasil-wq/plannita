@@ -771,3 +771,12 @@ t2('recusar medição: o pedido nasce com sem_medicao e o cookie é lido pelo se
   const s = await novoPedido('aceitou@exemplo.com');
   assert.equal((await db.um('select sem_medicao from pedidos where id = $1', [s.id])).sem_medicao, false);
 });
+
+test('IP do cliente: usa X-Real-IP da borda do Railway, não o IP do proxy', () => {
+  const seg = require('../lib/seguranca');
+  const fake = (h, ip) => ({ get: (k) => h[k.toLowerCase()], ip, socket: {} });
+  assert.strictEqual(seg.ipCliente(fake({ 'x-real-ip': '200.1.2.3' }, '10.0.0.1')), '200.1.2.3');
+  assert.strictEqual(seg.ipCliente(fake({}, '::ffff:189.5.6.7')), '189.5.6.7');
+  // duas pessoas atrás do mesmo proxy não dividem o limite de prévias
+  assert.notStrictEqual(seg.ipHash(fake({ 'x-real-ip': '200.1.2.3' }, '10.0.0.1')), seg.ipHash(fake({ 'x-real-ip': '177.9.9.9' }, '10.0.0.1')));
+});

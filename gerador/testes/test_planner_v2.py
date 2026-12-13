@@ -210,6 +210,12 @@ class FeedbackVestibular(unittest.TestCase):
                 pdf, _ = gerar_planner(receita(ano=ano, mes_inicio=mes, semana_comeca=sem, paginas=[{"bloco": "semana", "repetir": "semanal"}]))
                 self.assertEqual(links_quebrados(pdf)[1], [])
 
+    def test_todo_gosto_tem_kit_de_figurinhas(self):
+        from plannita.biblioteca import GOSTOS, catalogo, kits_do_planner
+        self.assertEqual([g for g in GOSTOS if g not in catalogo()["figurinhas"]], [])
+        rec = checar(receita(gostos=["minimalista", "musica", "arte"])).receita
+        self.assertTrue({"minimalista", "musica", "arte"} <= set(kits_do_planner(rec)))
+
     def test_um_controle_de_questoes_so(self):
         mats = ["Matemática", "Redação", "Biologia"]
         r = receita(paginas=[{"bloco": "edital", "params": {"materias": [{"nome": m} for m in mats]}},

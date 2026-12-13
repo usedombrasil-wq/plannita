@@ -1,0 +1,30 @@
+{
+ "kit": "arte",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "paleta",
+   "arquivo": "01-paleta.png"
+  },
+  {
+   "nome": "pincéis",
+   "arquivo": "02-pinceis.png"
+  },
+  {
+   "nome": "tinta",
+   "arquivo": "03-tinta.png"
+  },
+  {
+   "nome": "cavalete",
+   "arquivo": "04-cavalete.png"
+  },
+  {
+   "nome": "lápis de cor",
+   "arquivo": "05-lapis-de-cor.png"
+  },
+  {
+   "nome": "aquarela",
+   "arquivo": "06-aquarela.png"
+  }
+ ]
+}

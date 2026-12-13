@@ -1,0 +1,30 @@
+{
+ "kit": "minimalista",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "vaso",
+   "arquivo": "01-vaso.png"
+  },
+  {
+   "nome": "arco",
+   "arquivo": "02-arco.png"
+  },
+  {
+   "nome": "folha",
+   "arquivo": "03-folha.png"
+  },
+  {
+   "nome": "caneca",
+   "arquivo": "04-caneca.png"
+  },
+  {
+   "nome": "vela",
+   "arquivo": "05-vela.png"
+  },
+  {
+   "nome": "formas",
+   "arquivo": "06-formas.png"
+  }
+ ]
+}

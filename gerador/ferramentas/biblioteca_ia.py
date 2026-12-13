@@ -112,6 +112,17 @@ KITS = {
     "doces": ("gosto", "Doces", "pastel pink and mint", [
         ("cupcake", "a cupcake"), ("macaron", "macarons"), ("sorvete", "an ice cream cone"),
         ("rosquinha", "a donut"), ("pirulito", "a swirl lollipop"), ("bolo", "a slice of cake")]),
+    # ---- gostos da tela "Deixa com a sua cara" (13/12/2026)
+    "minimalista": ("gosto", "Minimalista", "warm white, sand, soft grey and black line accents", [
+        ("vaso", "a simple ceramic vase with one dried stem"), ("arco", "a single soft rainbow arch in muted tones"),
+        ("folha", "one simple line-art leaf"), ("caneca", "a plain matte mug"), ("vela", "a simple pillar candle"),
+        ("formas", "three overlapping simple geometric shapes: a circle, an arch and a square")]),
+    "musica": ("gosto", "Música", "dusty blue, cream and mustard", [
+        ("fones", "over-ear headphones without any logo"), ("notas musicais", "two eighth music notes"), ("violão", "an acoustic guitar"),
+        ("vinil", "a vinyl record with a blank label"), ("teclado", "a small piano keyboard"), ("microfone", "a vintage microphone")]),
+    "arte": ("gosto", "Arte", "terracotta, mustard, teal and cream", [
+        ("paleta", "a painter's palette with paint blobs"), ("pincéis", "paintbrushes in a jar"), ("tinta", "a paint tube with a splash of paint"),
+        ("cavalete", "a small easel with a blank canvas"), ("lápis de cor", "a bundle of colored pencils"), ("aquarela", "a watercolor paint set")]),
 }
 
 CAPAS_TEXTURA = {
@@ -182,6 +193,12 @@ def recortar(im, n_esperado):
     if not partes: return []
     grande = sorted(n for n, _ in partes)[-min(n_esperado, len(partes))]
     caixas = [c for n, c in partes if n >= grande * 0.18]
+    # mais peças que figurinhas (ex.: duas notas musicais soltas numa figurinha só): junta as duas caixas mais próximas
+    def dist(a, b): return max(0, max(a[0], b[0]) - min(a[2], b[2])) + max(0, max(a[1], b[1]) - min(a[3], b[3]))
+    while len(caixas) > n_esperado:
+        i, j = min(((i, j) for i in range(len(caixas)) for j in range(i + 1, len(caixas))), key=lambda ij: dist(caixas[ij[0]], caixas[ij[1]]))
+        a, b = caixas[i], caixas.pop(j)
+        caixas[i] = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
     caixas.sort(key=lambda c: (c[1] + c[3]) / 2)
     linhas = []                                                              # agrupa por linha pelo centro vertical
     for c in caixas:

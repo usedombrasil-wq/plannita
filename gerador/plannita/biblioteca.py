@@ -17,8 +17,7 @@ ROTULO_GOSTO = {"minimalista": "Minimalista", "plantas": "Natureza e plantas", "
                 "livros": "Livros", "musica": "Música", "academia": "Esportes e academia", "moda": "Moda", "estrelas_lua": "Céu e estrelas",
                 "praia": "Praia", "cozinha": "Cozinha", "arte": "Arte", "bichinhos": "Bichinhos", "lacos": "Laços", "doces": "Doces",
                 "frutas": "Frutas"}
-# gostos sem kit próprio na biblioteca: não viram figurinha (só cores e enfeites pela IA); minimalista pede menos enfeite
-SEM_KIT = {"minimalista", "musica", "arte"}
+# todo gosto tem kit na biblioteca (minimalista, música e arte entraram em 13/12/2026)
 
 # dedução pelo que já está na receita (vale também no plano B, sem IA)
 _SAUDE = r"anatom|bioqu|biomed|farmac|patolog|parasit|microbio|histolog|fisiolog|morfolog|imunolog|biotec|genet|enferm|medic|nutri|fisio|odonto|reprodu|embriolog|citolog"

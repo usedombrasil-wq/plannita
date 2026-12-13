@@ -294,11 +294,14 @@
       <div class="campo"><span class="rot">Letra dos títulos</span>${blocoFontes(est.fonte)}</div>
       <div class="rodape-botoes"><p class="erro" id="erro" role="alert"></p><button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button></div>`, 'visual');
     // imagens prontas (feitas pelo gerador, sem IA): carrega todas do formato pra troca ser instantânea
-    const carregar = () => ESTETICAS.forEach((e) => { const im = new Image(); im.src = `/esteticas/${e.base}-${fmt()}.png`; });
+    const src = (e, parte) => `/esteticas/${e.base}-${fmt()}-${parte}.png`;
+    const carregar = () => ESTETICAS.forEach((e) => ['capa', 'semana'].forEach((p) => { const im = new Image(); im.src = src(e, p); }));
     function desenhar() {
       const e = ESTETICAS.find((x) => x.nome === est.estetica);
       $('previa-est').innerHTML = e
-        ? `<img class="${fmt()}" src="/esteticas/${e.base}-${fmt()}.png" alt="Capa e semana na estética ${esc(e.nome)}"><figcaption>${esc(e.nome)} · capa e semana</figcaption>`
+        ? `<img class="capa-est" src="${src(e, 'capa')}" alt="Capa na estética ${esc(e.nome)}">
+           <img class="semana-est" src="${src(e, 'semana')}" alt="Começo de uma semana na estética ${esc(e.nome)}">
+           <figcaption>${esc(e.nome)} · capa e começo da semana</figcaption>`
         : `${miniDeixa(coresDeixa, fmt())}<figcaption>Deixa com a gente · ${dt.achou ? 'cores do que você contou' : 'cores e enfeites saem do que você contar'}</figcaption>`;
     }
     carregar(); desenhar();

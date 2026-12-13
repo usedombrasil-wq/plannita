@@ -581,7 +581,7 @@ t2('lembrete "falta pagar": 1 dia depois da prévia, uma vez, só para quem acei
 // ------------------------------------------------------------------ e-mails: modelos, link de acesso e descadastro
 test('e-mails: os 4 modelos do Theo preenchem tudo, escapam HTML e recusam variável faltando', () => {
   const email = require('../lib/email');
-  const casos = { codigo: { codigo: '123456' }, entrega: { nome: 'Ana <b>', titulo: 'Rumo à posse', link: 'https://x/acesso/abc' },
+  const casos = { codigo: { codigo: '123456' }, entrega: { nome: 'Ana <b>', titulo: 'Rumo à posse', link: 'https://x/acesso/abc', data: '13/12' },
     'falta-pagar': { nome: 'Ana', titulo: 'Meu ano', link: 'https://x/meus-planners', link_sair: 'https://x/sair/tok' },
     'alerta-teto': { nivel: 80, gasto: '8.00', teto: '10.00', dia: '2026-12-11' } };
   for (const [modelo, vars] of Object.entries(casos)) {
@@ -593,6 +593,23 @@ test('e-mails: os 4 modelos do Theo preenchem tudo, escapam HTML e recusam vari�
   assert.ok(e.html.includes('Ana &lt;b&gt;') && !e.html.includes('Ana <b>'));
   assert.ok(email.montar('falta-pagar', casos['falta-pagar']).html.includes('https://x/sair/tok'));
   assert.throws(() => email.montar('falta-pagar', { nome: 'Ana', titulo: 'x', link: 'y' }), /link_sair/);
+});
+
+test('e-mails de serviço (código e entrega): visual da marca sem imagem, assunto direto, reply-to', () => {
+  const email = require('../lib/email');
+  const c = email.montar('codigo', { codigo: '123456' });
+  const e = email.montar('entrega', { nome: 'Ana', titulo: 'Rumo à posse', link: 'https://x/acesso/abc', data: '13/12' });
+  assert.equal(c.assunto, 'Seu código Plannita: 123456');
+  assert.equal(e.assunto, 'Seu planner Plannita chegou (pedido de 13/12)');
+  for (const m of [c, e]) {
+    assert.ok(!/<img/i.test(m.html), 'sem imagem (logo em texto)');
+    assert.ok(m.html.includes('>plannita</span>'), 'logo em texto');
+    assert.ok(m.texto.length > 40, 'mantém o texto puro');
+  }
+  assert.ok(e.html.includes('Baixar meu planner') && !e.html.includes('href="https://plannita.com.br"'), 'só o link do planner');
+  assert.ok(e.texto.includes('https://x/acesso/abc'));
+  assert.equal(email.responderPara(false), process.env.EMAIL_RESPONDER_PARA || 'contato@plannita.com.br');
+  assert.equal(email.responderPara(true), null, 'alerta da equipe sem reply-to');
 });
 
 async function compraComLink(emailCliente = 'ana@exemplo.com') {

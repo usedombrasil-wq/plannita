@@ -1,6 +1,6 @@
 Prontinho, {{nome}}!
 
-O {{titulo}} está pronto e ficou com a sua cara.
+Seu pagamento foi confirmado e o {{titulo}} está pronto.
 
 O PDF vai anexado neste e-mail e também fica salvo em Meus planners.
 
@@ -13,7 +13,7 @@ Como abrir no GoodNotes
 2. Toca no PDF anexo e escolhe Abrir no GoodNotes (ou Notability, Noteshelf).
 3. Usa no modo leitura pra tocar nas abas e nos links.
 
-Perdeu o arquivo? Ele fica salvo em Meus planners: é só tocar em Baixar meu planner, aqui em cima.
+O botão entra em Meus planners sem pedir código, funciona uma vez e vale por 7 dias. Depois, é só entrar com este e-mail.
 
 Se você levou o caderno ou as figurinhas, eles também estão em Meus planners.
 

@@ -1,15 +1,16 @@
 {
  "codigo": {
-  "assunto": "Seu código da Plannita: {{codigo}}",
-  "pre_cabecalho": "Use pra entrar em Meus planners. Ele vale por 10 minutos.",
+  "assunto": "Seu código Plannita: {{codigo}}",
+  "pre_cabecalho": "Use pra entrar em Meus planners. Vale por 10 minutos.",
   "variaveis": [
    "codigo"
   ]
  },
  "entrega": {
-  "assunto": "Prontinho, {{nome}}! Seu planner chegou",
-  "pre_cabecalho": "O {{titulo}} já está pronto pra baixar e usar no GoodNotes.",
+  "assunto": "Seu planner Plannita chegou (pedido de {{data}})",
+  "pre_cabecalho": "O PDF vai anexado e também fica salvo em Meus planners.",
   "variaveis": [
+   "data",
    "link",
    "nome",
    "titulo"

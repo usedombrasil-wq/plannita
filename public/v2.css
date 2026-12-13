@@ -50,6 +50,7 @@ body.pl-root { min-height: 100vh; }
 
 /* campos */
 .campo { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.campo[hidden] { display: none; }
 .campo > label, .campo > .rot { font-size: 14px; font-weight: 700; }
 .entrada { height: 52px; box-sizing: border-box; padding: 0 16px; border-radius: 16px; border: 2px solid var(--border);
   background: var(--surface); font-family: var(--font-body); font-size: 16px; font-weight: 600; color: var(--ink); width: 100%; }

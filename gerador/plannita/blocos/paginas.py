@@ -689,6 +689,9 @@ def edital(x):
             "ou escreva os seus nas linhas livres.", t.f_texto, 9.5, f.largura - 8), t.f_texto, 9.5, t.suave)
 
 
+def _horas(v): return f"{v:g}".replace(".", ",")   # 1,5 e não 1.5
+
+
 class MateriaCiclo(Params):
     nome: Curto
     horas: float = Field(1, ge=0.5, le=12)
@@ -699,7 +702,7 @@ class PCiclo(Params):
 
 
 @bloco("ciclo_estudos", "Ciclo", "ciclo de estudos: cada matéria com suas horas; pinte uma bolinha por hora estudada", PCiclo,
-       titulo="Ciclo de estudos", sub=lambda x: f"{sum(m.horas for m in x.p.materias):g} horas por volta")
+       titulo="Ciclo de estudos", sub=lambda x: f"{_horas(sum(m.horas for m in x.p.materias))} horas por volta")
 def ciclo_estudos(x):
     c, t, f, P = x.c, x.t, x.f, x.P; mats = x.p.materias; n = len(mats)
     tw = f.largura if f.em_pe else f.largura - 266; base = f.y0 + 226 if f.em_pe else f.y0
@@ -707,7 +710,7 @@ def ciclo_estudos(x):
     fim = x.y - 30 - n * rh
     if fim - base < 130: rh = (x.y - 30 - base) / n; fim = base   # sobra pouco: a tabela desce até o fim
     P.tabela(c, f.x0, x.y, tw, [("Matéria", 0.34), ("Horas", 0.12), ("Uma bolinha por hora", 0.54)], n, rh=rh,
-             valores={k: [m.nome, f"{m.horas:g} h"] for k, m in enumerate(mats)},
+             valores={k: [m.nome, f"{_horas(m.horas)} h"] for k, m in enumerate(mats)},
              cores_linhas={k: P.cor_materia(m.nome) for k, m in enumerate(mats)})
     for k, m in enumerate(mats):
         yy = x.y - 30 - (k + 1) * rh + rh / 2; nb = math.ceil(m.horas)   # uma por hora; meia hora arredonda para cima

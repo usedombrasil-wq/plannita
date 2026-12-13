@@ -78,6 +78,15 @@ class Exemplos(unittest.TestCase):
 
 
 class CicloDeEstudos(unittest.TestCase):
+    def test_horas_quebradas_do_ciclo_com_virgula(self):
+        import pypdfium2 as pdfium
+        mats = [{"nome": "Química", "horas": 1.5}, {"nome": "História", "horas": 3}]
+        pdf, _ = gerar_planner(receita(paginas=[{"bloco": "ciclo_estudos", "params": {"materias": mats}}]))
+        d = pdfium.PdfDocument(pdf)
+        texto = next(t for t in (d[i].get_textpage().get_text_range() for i in range(len(d))) if "Química" in t and "VOLTA" in t.upper())
+        self.assertIn("1,5 h", texto); self.assertIn("3 h", texto); self.assertIn("4,5 HORAS POR VOLTA", texto.upper())
+        self.assertNotIn("1.5", texto); self.assertNotIn("4.5", texto)
+
     def test_uma_bolinha_por_hora_deitado_e_em_pe(self):
         from unittest import mock
         from plannita.blocos import paginas

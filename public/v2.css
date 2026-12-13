@@ -159,7 +159,10 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
 .lista-secoes li .pg { color: var(--ink-muted); font-weight: 600; white-space: nowrap; }
 .lista-secoes li .bolinha { display: inline-block; width: 10px; height: 10px; border-radius: 5px; margin-right: 8px; }
 .lista-secoes li.sempre { font-weight: 600; color: var(--ink-muted); border-top: 1px solid var(--border); padding-top: 10px; }
-.observacao { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--brand-tint); font-size: 14px; line-height: 20px; }
+.observacao { margin: 8px 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--brand-tint); font-size: 14px; line-height: 20px; }
+.observacao p { margin: 0; }
+.observacao p + p { margin-top: 8px; }
+.observacao .pl-btn { width: auto; min-height: 44px; margin-top: 10px; padding: 0 18px; font-size: 14px; }
 .ajuste { display: flex; gap: 8px; }
 .ajuste .entrada { height: 48px; font-size: 15px; }
 .ajuste .pl-btn { width: auto; padding: 0 16px; }
@@ -221,6 +224,10 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
   .exemplos { grid-template-columns: 1fr; }
   /* no celular cada exemplo é um zoom de meia página (o recorte já tem os cantos arredondados) */
   .exemplos .pag-previa img { box-shadow: 0 6px 22px rgba(60, 40, 50, .14); background: transparent; border-radius: 14px; }
+  /* o recorte começa no título da página; a direita esmaece para mostrar que a página continua */
+  .pag-dela picture { display: block; overflow: hidden; border-radius: 14px; position: relative; }
+  .pag-dela picture::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 28px; background: linear-gradient(to right, transparent, var(--bg, #fff)); }
+  .pag-dela img { box-shadow: 0 6px 22px rgba(60, 40, 50, .14); border-radius: 14px; }
 }
 .previa-dela > *, .exemplos > * { min-width: 0; }
 .previa-dela, .exemplos { max-width: 100%; }
@@ -261,3 +268,12 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
 .mini-semana .dias i { display: block; height: 1px; background: #d9d4cf; }
 .mini-semana .lado { position: absolute; right: 6%; top: 20%; width: 24%; display: flex; flex-direction: column; gap: 6px; }
 .mini-semana .lado b { display: block; height: 14px; border-radius: 4px; opacity: .8; }
+
+/* "O que faltou para você levar?" (PERGUNTA_PREVIA): embaixo do botão de comprar, com o lugar já reservado */
+.faltou { min-height: 118px; padding-top: 22px; text-align: center; visibility: hidden; opacity: 0; transition: opacity .4s; }
+.faltou.aparece { visibility: visible; opacity: 1; }
+body.aviso-sobre-barra .faltou { visibility: hidden; opacity: 0; }
+.faltou p { margin: 0 0 8px; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.faltou div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.faltou button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: none; font: inherit; font-size: 14px; color: var(--ink-muted); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .faltou { transition: none; } }

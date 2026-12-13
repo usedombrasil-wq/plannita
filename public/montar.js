@@ -445,18 +445,58 @@
   const NOME_EXEMPLO = { estudante: 'estudante', concurso: 'concurso', mae_casa: 'mãe e casa', empreendedora: 'empreendedora',
     financas: 'finanças', bemestar: 'bem-estar e rotina', leitura: 'leitura' };
   const PAGINAS_EXEMPLO = [['semana', 'Semana'], ['todo', 'To-do'], ['rotina', 'Rotina'], ['nicho', 'Página do tema']];
-  function blocoExemplos(lista) {
+  // protótipo (PREVIA_PAGINAS_DELA): cada página de dentro do planner dela entra no lugar de um exemplo, para a prévia não crescer.
+  // Sai primeiro o exemplo da mesma página que ela já viu na versão dela; depois To-do e Rotina, que dizem menos sobre o tema.
+  function trocarExemplos(pags, dela) {
+    const fica = pags.slice();
+    for (const r of [...dela.map((s) => s.rotulo), 'To-do', 'Rotina', 'Semana']) {
+      const i = fica.findIndex((pg) => pg[2] === r);
+      if (i >= 0 && pags.length - fica.length < dela.length) fica.splice(i, 1);
+    }
+    return fica;
+  }
+  // protótipo, dois temas: sempre pelo menos um exemplo de cada, o tema principal primeiro. Começa pela "Página do tema" de cada um, que é
+  // a que mais mostra o tema; as vagas que sobram vão para a Semana, o To-do e a Rotina, de preferência as que ela não viu na versão dela.
+  function exemplosDeDois(lista, dela) {
+    const [A, B] = lista; const vistas = dela.map((s) => s.rotulo); const [sem, todo, rot, nic] = PAGINAS_EXEMPLO;
+    const resto = [[A, ...sem], [B, ...todo], [A, ...rot]].sort((x, y) => vistas.includes(x[2]) - vistas.includes(y[2]));
+    const fica = [[A, ...nic], [B, ...nic], ...resto].slice(0, 4 - dela.length);
+    return [...fica.filter((x) => x[0] === A), ...fica.filter((x) => x[0] === B)];
+  }
+  const secoesDela = (p) => (p.secoes || []).filter((s) => Number.isInteger(s.previa)).sort((a, b) => a.previa - b.previa);
+  function blocoExemplos(p) {
+    const lista = p.exemplos || []; const dela = secoesDela(p);
     if (!lista.length) return '';
-    const pags = lista.length > 1
+    const todos = lista.length > 1
       ? lista.flatMap((n, k) => (k ? [PAGINAS_EXEMPLO[3], PAGINAS_EXEMPLO[1]] : [PAGINAS_EXEMPLO[0], PAGINAS_EXEMPLO[2]]).map((pg) => [n, ...pg]))
       : PAGINAS_EXEMPLO.map((pg) => [lista[0], ...pg]);
+    const pags = dela.length && lista.length > 1 ? exemplosDeDois(lista, dela) : trocarExemplos(todos, dela);
     return `<h2 class="t2">Veja como fica preenchido</h2>
-      <p class="etiqueta-exemplo">Exemplo de uso. Seu planner chega em branco, pronto pra você preencher.</p>
+      <p class="etiqueta-exemplo">${p.paginas_dela ? 'Exemplos de uso, pra você ver o estilo. O que está escrito à mão neles não vem no seu planner.' : 'Exemplo de uso. Seu planner chega em branco, pronto pra você preencher.'}</p>
       <div class="exemplos">${pags.map(([n, arq, rot]) => `<figure class="pag-previa">
         <figcaption>${esc(rot)} <span>· exemplo ${esc(NOME_EXEMPLO[n] || '')}</span></figcaption>
         <a href="/exemplos-preenchidos/${n}/${arq}.png" target="_blank" rel="noopener"><picture>
           <source media="(max-width: 640px)" srcset="/exemplos-preenchidos/${n}/${arq}-zoom.png">
           <img src="/exemplos-preenchidos/${n}/${arq}.png" alt="${esc(rot)} preenchida, exemplo de uso" loading="lazy"></picture></a></figure>`).join('')}</div>`;
+  }
+
+  // protótipo: páginas de dentro do PDF dela, logo depois da capa e do índice (só vêm com PREVIA_PAGINAS_DELA ligada no servidor)
+  function paginasDela(p) {
+    const ss = secoesDela(p);
+    return ss.map((s) => `<figure class="pag-previa pag-dela"><figcaption>${esc(s.rotulo)} <span>· página do seu planner</span></figcaption>
+        <a href="${img(10 + s.previa, p.v)}" target="_blank" rel="noopener"><picture>
+          <source media="(max-width: 640px)" srcset="${img(15 + s.previa, p.v)}">
+          <img src="${img(10 + s.previa, p.v)}" alt="Página ${esc(s.rotulo)} do seu planner" loading="lazy"></picture></a></figure>`).join('')
+      + (ss.length ? '<p class="etiqueta-exemplo">O que já está escrito vem pronto no seu planner. As linhas em branco são pra você preencher.</p>' : '');
+  }
+
+  const textoQuero = (p) => (p.pago ? 'Ver meus arquivos' : `Quero o meu planner · ${preco('planner')}`);
+  // logo depois do título: o que foi montado para ela e, se faltou contar alguma coisa, a frase e o caminho até o campo de ajuste
+  function blocoExplicacao(p, podeAjustar) {
+    const e = p.explicacao || (p.observacao ? { feito: p.observacao, falta: '' } : null);
+    if (!e) return '';
+    return `<div class="observacao">${e.feito ? `<p>${esc(e.feito)}</p>` : ''}${e.falta ? `<p>${esc(e.falta)}</p>` : ''}
+      ${e.falta && podeAjustar ? '<button type="button" class="pl-btn pl-btn--secondary" id="contar">Contar agora</button>' : ''}</div>`;
   }
 
   let previaVista = false;
@@ -473,6 +513,43 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saiuDaPrevia(); });
   window.addEventListener('pagehide', saiuDaPrevia);
 
+  // "O que faltou para você levar?" (PERGUNTA_PREVIA, desligada por padrão): embaixo do botão de comprar, para quem chegou ao botão
+  // com o preço e ficou 5 s sem clicar. O lugar já nasce reservado: nada se mexe quando ela aparece. Opcional, sem texto livre, uma vez por planner.
+  const FALTOU = [['nao_minha_cara', 'Não ficou a minha cara'], ['caro', 'Achei caro'], ['vou_pensar', 'Vou pensar'], ['outro', 'Outro']];
+  let clicouQuero = false;
+  const chaveFaltou = () => `plannita_faltou_${est.pedido}`;
+  function perguntar(p) {
+    try { return !!config.perguntaPrevia && !p.pago && !clicouQuero && !localStorage.getItem(chaveFaltou()); } catch (e) { return false; }
+  }
+  const blocoFaltou = () => `<div class="faltou" id="faltou" role="group" aria-labelledby="faltou-t"><p id="faltou-t">O que faltou para você levar? <small>(opcional)</small></p>
+      <div>${FALTOU.map(([k, t]) => `<button type="button" data-m="${k}">${t}</button>`).join('')}</div></div>`;
+  function ligarFaltou(p) {
+    const el = $('faltou'); let t = null;
+    // olha o lugar da pergunta, não o botão: com o aviso de cookies aberto o botão fica preso no rodapé, e a pergunta ficaria acima
+    // dele. Por isso, com o aviso aberto ela não aparece (v2.css); respondido o aviso, o botão volta ao lugar e ela pode aparecer.
+    if (!('IntersectionObserver' in window)) return;
+    const aparecer = () => {
+      if (!el.isConnected) return;
+      // aviso de cookies aberto ou aba escondida: ela ainda não veria a pergunta. Espera, e só conta quando aparece de verdade
+      if (document.hidden || document.body.classList.contains('aviso-sobre-barra')) { t = setTimeout(aparecer, 500); return; }
+      io.disconnect(); el.classList.add('aparece');
+      const k = chaveFaltou() + '_vista';                                        // uma vez por planner, só no nosso banco
+      try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (er) { return; }
+      PL.evento('planner_previa_faltou_vista', {}, p.nicho);
+    };
+    const io = new IntersectionObserver((es) => {
+      clearTimeout(t);
+      if (es[es.length - 1].isIntersecting) t = setTimeout(aparecer, 5000);
+    }, { threshold: 0.3 });
+    io.observe(el);
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      try { localStorage.setItem(chaveFaltou(), '1'); } catch (er) { /* sem armazenamento: pode perguntar de novo */ }
+      PL.evento('planner_previa_faltou', { motivo: b.dataset.m }, p.nicho);
+      el.innerHTML = '<p role="status">Obrigada por contar.</p>';
+    });
+  }
+
   function previa() {
     // Lead = prévia gerada: uma vez por pedido, com o mesmo id que o servidor manda à API de Conversões
     try { const k = `plannita_lead_${est.pedido}`; if (est.pedido && !localStorage.getItem(k)) { localStorage.setItem(k, '1'); PL.meta('Lead', `lead_${est.pedido}`); } } catch (e) { /* medição nunca quebra a página */ }
@@ -485,11 +562,11 @@
     mostrar(`<div class="topo-passo" style="justify-content:space-between"><button class="voltar" type="button" aria-label="Voltar" data-voltar="sair">${ICONE.voltar}</button>
         <span class="selo">Feito só pra você</span></div>
       <h1 class="t1 menor">Olha o seu planner${nome ? ', ' + esc(nome) : ''}</h1>
+      ${blocoExplicacao(p, restam > 0 && !p.pago)}
       <div class="previa-dela">${Array.from({ length: Math.min(n, 2) }, (_, i) => `<figure class="pag-previa">
         <figcaption>${['A sua capa', 'O seu índice'][i] || 'Página ' + (i + 1)}</figcaption>
-        <a href="${img(i, p.v)}" target="_blank" rel="noopener"><img src="${img(i, p.v)}" alt="${['Capa', 'Índice'][i] || 'Página'} do seu planner" ${i ? 'loading="lazy"' : ''}></a></figure>`).join('')}</div>
-      ${blocoExemplos(p.exemplos || [])}
-      ${p.observacao ? `<p class="observacao">${esc(p.observacao)}</p>` : ''}
+        <a href="${img(i, p.v)}" target="_blank" rel="noopener"><img src="${img(i, p.v)}" alt="${['Capa', 'Índice'][i] || 'Página'} do seu planner" ${i ? 'loading="lazy"' : ''}></a></figure>${i ? '' : `<button class="pl-btn pl-btn--primary" id="quero-topo" type="button">${textoQuero(p)}</button>`}`).join('')}${paginasDela(p)}</div>
+      ${blocoExemplos(p)}
       <h2 class="t2">O que vem dentro</h2>
       <ul class="lista-secoes">${(p.secoes || []).map((s, i) => `<li><span><span class="bolinha" style="background:${COR_SECAO[i % COR_SECAO.length]}"></span>${esc(s.rotulo)}</span>
         <span class="pg">${s.paginas} ${s.paginas === 1 ? 'página' : 'páginas'}</span></li>`).join('')}
@@ -497,15 +574,16 @@
       <h2 class="t2">Letra dos títulos</h2>
       ${blocoFontes(p.fonte)}
       <p class="nota" style="text-align:left;margin:6px 0 0">Trocar a letra é na hora e não gasta ajuste.</p>
-      <h2 class="t2" style="margin-bottom:6px">Quer mudar alguma coisa?</h2>
+      <h2 class="t2" id="titulo-ajuste" style="margin-bottom:6px;scroll-margin-top:16px">Quer mudar alguma coisa?</h2>
       <p class="sub" style="font-size:14px;line-height:20px;margin-bottom:10px">${restam > 0 ? `Escreve aqui e a gente refaz a prévia. Você ainda tem ${restam} ${restam === 1 ? 'ajuste' : 'ajustes'}.` : 'Você já usou os 3 ajustes deste planner.'}</p>
       ${restam > 0 ? `<div class="ajuste"><label for="ajuste" style="position:absolute;width:1px;height:1px;overflow:hidden">Seu ajuste</label>
         <input class="entrada" id="ajuste" maxlength="400" placeholder="Ex.: tira a água e põe treino">
         <button type="button" class="pl-btn pl-btn--secondary" id="ajustar">Ajustar</button></div>` : ''}
       <p class="erro" id="erro" role="alert">${p.erro ? esc(p.erro) : ''}</p>
       <div class="rodape-botoes">
-        <button class="pl-btn pl-btn--primary" id="quero" type="button">${p.pago ? 'Ver meus arquivos' : `Quero o meu planner · ${preco('planner')}`}</button>
-        <span class="nota">O PDF final é igualzinho a esta prévia.</span></div>`, 'previa');
+        <button class="pl-btn pl-btn--primary" id="quero" type="button">${textoQuero(p)}</button>
+        <span class="nota">O PDF final é igualzinho a esta prévia.</span></div>${perguntar(p) ? blocoFaltou() : ''}`, 'previa');
+    if ($('faltou')) ligarFaltou(p);
     if (!previaVista) { previaVista = true; previaDesde = Date.now(); PL.evento('planner_previa_vista', {}, p.nicho); }
     if (!p.pago && !exemplosVistos) contarExemplos(p.nicho);
     // com o aviso de cookies aberto, a barra do botão fica presa no rodapé: o preço aparece sem a pessoa rolar a prévia
@@ -513,6 +591,12 @@
       precoNaPrevia = true;
       PL.evento('planner_preco_visto', document.body.classList.contains('aviso-sobre-barra') ? { onde: 'previa_fixa' } : {}, p.nicho);
     });
+    // o botão de cima também mostra o preço: registro separado, para "chegou ao botão do fim" continuar comparável com antes
+    if (!p.pago) PL.quandoVisivel($('quero-topo'), () => { precoNaPrevia = true; PL.evento('planner_preco_visto', { onde: 'previa_topo' }, p.nicho); });
+    if ($('contar')) $('contar').onclick = () => {
+      $('ajuste').focus({ preventScroll: true });                               // dentro do toque: é o que abre o teclado no iPhone
+      $('titulo-ajuste').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    };
     $('fontes').addEventListener('click', async (e) => {
       const b = e.target.closest('.fonte'); if (!b || b.getAttribute('aria-pressed') === 'true' || p.pago) return;
       est.fonte = b.dataset.f; salvar();
@@ -525,11 +609,15 @@
       try { await api(`/api/pedido/${est.pedido}/ajuste`, { texto }, { chave: chave() }); esperarRefazer('Refazendo a sua prévia…'); }
       catch (er) { avisarErro(er.message); }
     };
-    $('quero').onclick = () => {
+    const quero = (onde) => () => {
       if (p.pago) { location.href = `/prontinho?pedido=${est.pedido}`; return; }
-      PL.evento('planner_quero_clique', { onde: 'previa' }, p.nicho);
+      PL.evento('planner_quero_clique', { onde }, p.nicho);
+      clicouQuero = true;
       ir('finalizar');
     };
+    // preso no rodapé pelo aviso de cookies, o toque não é de quem chegou ao fim da página
+    $('quero').onclick = () => quero(document.body.classList.contains('aviso-sobre-barra') ? 'previa_fixa' : 'previa')();
+    $('quero-topo').onclick = quero('previa_topo');
   }
 
   // exemplos vistos: só depois que a capa e o índice carregaram (antes disso os exemplos sobem sozinhos na tela) e com 1 s à vista

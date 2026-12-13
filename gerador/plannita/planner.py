@@ -232,8 +232,9 @@ def nome_arquivo(rec, sufixo=""):
     return re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 _.-]", "", base)).strip() + ".pdf"
 
 
-def gerar_planner(receita):
-    """receita: dict ou Receita. Confere (checagem completa) e devolve (bytes do PDF, info)."""
+def gerar_planner(receita, paginas_dela=False):
+    """receita: dict ou Receita. Confere (checagem completa) e devolve (bytes do PDF, info).
+    paginas_dela: info["candidatas"] diz de onde podem sair as páginas de dentro da prévia (plannita/paginas_dela.py)."""
     from .checagem import checar
     inicio = time.time()
     res = checar(receita)
@@ -241,8 +242,15 @@ def gerar_planner(receita):
     rec = res.receita
     P = montar(rec)
     buf = io.BytesIO(); paginas = P.montar(buf, f"{rec.capa.titulo} · Plannita")
+    extra = {}
+    if paginas_dela:
+        try:
+            from .paginas_dela import candidatas
+            extra["candidatas"] = candidatas(P, rec)
+        except Exception as e:   # o planner dela sai do mesmo jeito; a prévia fica como é hoje
+            print("paginas_dela:", type(e).__name__)
     return buf.getvalue(), {
-        "paginas": paginas, "arquivo": nome_arquivo(rec), "segundos": round(time.time() - inicio, 2),
+        **extra, "paginas": paginas, "arquivo": nome_arquivo(rec), "segundos": round(time.time() - inicio, 2),
         "formato": rec.formato, "tema": P.t.resumo(), "ajustes": P.t.ajustes, "pedido_id": rec.pedido_id or "",
         "secoes": [s[0] for s in P.secoes], "avisos": res.avisos, "previa": paginas_previa(P),
         "secoes_detalhe": [{"rotulo": s[0], "descricao": s[2] if len(s) > 2 else "", "paginas": s[3] if len(s) > 3 else 1}

@@ -26,6 +26,7 @@ from plannita.checagem import checar
 from plannita.conversor import receita_padrao
 from plannita.enfeites import registrar_pedido
 from plannita.extras import gerar_caderno, gerar_figurinhas
+from plannita.paginas_dela import escolher, imagens
 from plannita.planner import ErroReceita, gerar_planner
 from plannita.relatorio_enfeites import relatorio
 from plannita.mockup import ipad
@@ -45,6 +46,7 @@ class PedidoGerar(BaseModel):
     receita: dict
     produto: Literal["planner", "caderno", "figurinhas"] = "planner"
     previa: bool = False
+    paginas_dela: bool = False          # protótipo: com a prévia, 1 ou 2 páginas de dentro do PDF dela
     registrar_enfeites: bool = False
 
 
@@ -96,7 +98,7 @@ def rota_padrao(p: PedidoPadrao):
 @app.post("/gerar", dependencies=[Depends(_token)])
 def rota_gerar(p: PedidoGerar):
     try:
-        if p.produto == "planner": dado, info = gerar_planner(p.receita)
+        if p.produto == "planner": dado, info = gerar_planner(p.receita, paginas_dela=p.previa and p.paginas_dela)
         elif p.produto == "caderno": dado, info = gerar_caderno(p.receita)
         else: dado, info = gerar_figurinhas(p.receita)
     except ErroReceita as e:
@@ -112,7 +114,16 @@ def rota_gerar(p: PedidoGerar):
     if p.previa and p.produto == "planner":   # qualidade 3: a capa e o índice DELA, cada um num iPad
         previas = [_b64(ipad(x)) for x in png_paginas(pdf, [0, 1], 1.0)]
     elif p.previa: previas = [_b64(x) for x in png_paginas(pdf, [0, 1, 2, 3], 0.8)]
-    return {"arquivo": info.get("arquivo"), "paginas": info.get("paginas") or info.get("folha_paginas"),
+    dela, cand = [], info.pop("candidatas", None)
+    if cand:
+        try:
+            escolhidas = escolher(pdf, cand)
+            dela = [{"secao": e["secao"], "png_base64": _b64(a), "perto_base64": _b64(b)}
+                    for e, (a, b) in zip(escolhidas, imagens(pdf, escolhidas))]
+        except Exception as e:   # a prévia nunca deixa de sair por causa destas páginas
+            print("paginas_dela:", type(e).__name__)
+    return {**({"paginas_dela": dela} if cand else {}),
+            "arquivo": info.get("arquivo"), "paginas": info.get("paginas") or info.get("folha_paginas"),
             "arquivo_base64": _b64(dado), "previa_png_base64": previas, "info": info, "versao": VERSAO}
 
 

@@ -96,6 +96,7 @@ app.post('/api/lista', async (req, res) => {
 app.post('/api/events', (req, res) => {
   const b = req.body || {};
   if (!eventos.NOMES_NAVEGADOR.has(b.name)) return res.status(400).json({ erro: 'evento desconhecido' });
+  if (eventos.PERGUNTA.has(b.name) && !eventos.perguntaLigada()) return res.json({ ok: true });
   gravarEvento(b.name, b);
   res.json({ ok: true });
 });

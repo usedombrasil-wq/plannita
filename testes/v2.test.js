@@ -811,3 +811,12 @@ t2('páginas dela na prévia: desligadas nada muda; ligadas vêm com a imagem; n
     assert.deepEqual((await req('GET', `/api/pedido/${c.id}`, undefined, { chave: c.chave })).json.secoes, [{ rotulo: 'Ano', paginas: 1 }]);
   } finally { falhaDela = false; if (antes === undefined) delete process.env.PREVIA_PAGINAS_DELA; else process.env.PREVIA_PAGINAS_DELA = antes; }
 });
+
+test('IP do cliente: usa X-Real-IP da borda do Railway, não o IP do proxy', () => {
+  const seg = require('../lib/seguranca');
+  const fake = (h, ip) => ({ get: (k) => h[k.toLowerCase()], ip, socket: {} });
+  assert.strictEqual(seg.ipCliente(fake({ 'x-real-ip': '200.1.2.3' }, '10.0.0.1')), '200.1.2.3');
+  assert.strictEqual(seg.ipCliente(fake({}, '::ffff:189.5.6.7')), '189.5.6.7');
+  // duas pessoas atrás do mesmo proxy não dividem o limite de prévias
+  assert.notStrictEqual(seg.ipHash(fake({ 'x-real-ip': '200.1.2.3' }, '10.0.0.1')), seg.ipHash(fake({ 'x-real-ip': '177.9.9.9' }, '10.0.0.1')));
+});

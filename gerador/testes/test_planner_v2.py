@@ -209,6 +209,16 @@ class Servico(unittest.TestCase):
                     [{"bloco": "orcamento_mes", "params": {"categorias": ["Viagem de dezembro", "Cartão da loja"]}}, rot(habitos=["Viagem"]), notas]):
             pdf, info = gerar_planner(receita(paginas=pgs), paginas_dela=True); self.assertEqual(escolher(pdf, info["candidatas"]), [])
 
+    def test_ciclo_mostra_a_ultima_coluna_inteira(self):
+        from plannita.paginas_dela import escolher, _achar, SOME
+        import pypdfium2 as pdfium
+        ciclo = {"bloco": "ciclo_estudos", "params": {"materias": [{"nome": n, "horas": 3} for n in ("Direito Civil", "Matemática", "Atualidades", "Informática")]}}
+        pdf, info = gerar_planner(receita(paginas=[ciclo, {"bloco": "notas"}], formato="em_pe"), paginas_dela=True)
+        e, = escolher(pdf, info["candidatas"]); doc = pdfium.PdfDocument(pdf)
+        _, caixas, _, _ = _achar(doc[e["pagina"]], []); doc.close()
+        coluna = [c for c in caixas if 80 < c[1] < 110 and c[0] > 350]                  # "Uma bolinha por hora"
+        self.assertTrue(coluna and all(c[2] + SOME <= e["corte"][2] for c in coluna))
+
     def test_paginas_dela_com_erro_nao_derruba_a_previa(self):
         from unittest import mock
         hab = {"bloco": "rotina", "params": {"habitos": ["Regar as plantas", "Ligar para a vó", "Tocar violão"]}}

@@ -19,6 +19,7 @@ NEUTROS = {"dias", "periodos", "intervalos", "formas", "colunas", "campos"}     
 COMUNS = {"notas", "outros", "outras entradas", "metas do mês", "prioridades"}
 ESQ, CIMA = 18, 12              # o recorte do celular sempre começa no canto do título da página
 LARG, FOLGA = 460, 30           # largura do recorte, em pontos do PDF (letra de 7 a 8 px na tela do celular), e quanto ela pode variar
+SOME, MAIS = 38, 62             # a borda direita some aos poucos no celular (v2.css): texto nenhum pode ficar ali; para isso o recorte pode alargar mais
 ALT, ALT_MIN = 530, 290         # altura: até um pouco depois da última palavra dela
 TITULO, TOPO = 62, 82           # até onde vai o título; as palavras dela só contam abaixo dos atalhos (Mês, Gastos...)
 LADO = 48                       # as abas laterais não contam
@@ -83,11 +84,11 @@ def _corte(achados, caixas, larg, alt):
         if c[1] < baixo < c[3] + 3: baixo = c[1] - 4
     faixa = [c for c in caixas if c[1] < baixo and c[0] >= ESQ]
     if not any(c[3] <= TITULO and c[0] < larg / 3 for c in faixa): return set(), None   # sem título à vista, não serve
-    for dir in sorted(range(ESQ + LARG - FOLGA, ESQ + LARG + FOLGA + 1, 2), key=lambda d: abs(d - ESQ - LARG)):
-        if any(c[0] < dir < c[2] + 4 for c in faixa): continue                          # cortaria um texto no meio
-        if any(a[4] <= baixo and a[3] > dir - 4 for a in achados): return set(), None   # lista dela cortada do lado direito
-        dentro = {a[0] for a in vistos if a[4] <= baixo}
-        return dentro, (ESQ, CIMA, dir, baixo)
+    for livre, mais in ((SOME, MAIS), (4, FOLGA)):                                      # 1º sem texto na borda que some; se não der, só sem cortar
+        for dir in sorted(range(ESQ + LARG - FOLGA, ESQ + LARG + mais + 1, 2), key=lambda d: abs(d - ESQ - LARG)):
+            if any(c[0] < dir < c[2] + livre for c in faixa): continue                  # cortaria (ou apagaria) um texto no meio
+            if any(a[4] <= baixo and a[3] > dir - livre for a in achados): continue     # lista dela cortada do lado direito
+            return {a[0] for a in vistos if a[4] <= baixo}, (ESQ, CIMA, dir, baixo)
     return set(), None
 
 

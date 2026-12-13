@@ -1,12 +1,10 @@
-Seu código pra entrar
+Seu código pra entrar em Meus planners:
 
-Digita este código na tela de entrada pra abrir os seus planners:
-
-    {{codigo}}
+{{codigo}}
 
 Ele vale por 10 minutos e só funciona uma vez.
 
-Não foi você? Se você não pediu este código, é só ignorar este e-mail. Ninguém entra na sua conta sem ele.
+Não foi você? É só ignorar este e-mail. Ninguém entra na sua conta sem o código.
 
 --
 Plannita · planners que são a sua cara

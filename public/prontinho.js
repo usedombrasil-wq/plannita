@@ -38,6 +38,7 @@
       <div class="icone-ok">${ICONE.ok}</div>
       <h1 class="t1" style="text-align:center">Prontinho${p.nome ? ', ' + esc(p.nome) : ''}!</h1>
       <p class="sub" style="text-align:center">Seu planner está te esperando. Também mandamos pro ${est.email ? esc(est.email) : 'seu e-mail'}.</p>
+      <p class="nota" style="text-align:center">Se não achar o e-mail, olha em Promoções ou no spam. Seu planner também fica salvo em Meus planners.</p>
       <div class="cartao">
         <div class="linha-arquivo"><img src="${url(id, 'previa/0.png', { v: p.v })}" alt="">
           <div class="txt"><div class="nome">${esc(p.titulo || 'Seu planner')} ${p.ano || ''}</div><div class="det">PDF com links clicáveis</div></div></div>
@@ -47,8 +48,7 @@
       </div>
       <h2 class="t2">Como abrir no ${aparelho === 'android' ? 'tablet' : 'iPad'}</h2>
       <ol class="passos">${passos.map((t, i) => `<li><span>${i + 1}</span>${esc(t)}</li>`).join('')}</ol>
-      <div class="rodape-botoes"><a class="pl-btn pl-btn--ghost" href="/meus-planners">Ir para Meus planners</a>
-        <span class="nota">Ele também fica salvo em Meus planners.</span></div></section>`;
+      <div class="rodape-botoes"><a class="pl-btn pl-btn--ghost" href="/meus-planners">Ir para Meus planners</a></div></section>`;
   }
   carregar();
 })();

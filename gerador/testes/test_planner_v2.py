@@ -52,14 +52,14 @@ class Exemplos(unittest.TestCase):
     def test_capa_e_indice_entram_sozinhos_e_mes_garante_as_abas(self):
         pdf, info = gerar_planner(receita(paginas=[{"bloco": "notas"}]))
         self.assertEqual(info["secoes"], ["Mês", "Notas", "Figurinhas"])   # figurinhas: todo planner traz
-        self.assertEqual(info["paginas"], 2 + 1 + 12 + 1 + 6 + 1)  # + divisória do planejamento + 6 sessões livres + figurinhas
+        self.assertEqual(info["paginas"], 2 + 1 + 12 + 1 + 1)  # + divisória do planejamento + figurinhas (com notas, sem sessões extras)
         pdf, info = gerar_planner(receita(paginas=[{"bloco": "notas"}], abas_laterais="nenhuma"))
-        self.assertEqual(info["paginas"], 3 + 6 + 1)
+        self.assertEqual(info["paginas"], 3 + 1)
 
     def test_edital_uma_pagina_por_materia(self):
         mats = [{"nome": f"Matéria {i}"} for i in range(5)]
         _, info = gerar_planner(receita(abas_laterais="nenhuma", paginas=[{"bloco": "edital", "params": {"materias": mats}}]))
-        self.assertEqual(info["paginas"], 2 + 5 + 6 + 1)   # + figurinhas
+        self.assertEqual(info["paginas"], 2 + 10 + 6 + 1)   # cada matéria: tópicos + tópicos em branco; 6 anotações; figurinhas
 
     def test_pauta_das_anotacoes_aparece_em_todo_tema(self):
         from plannita.blocos.paginas import cor_pauta
@@ -190,6 +190,51 @@ class Servico(unittest.TestCase):
 
     def test_relatorio_desligado_sem_token(self):
         self.assertEqual(self.c.get("/relatorio/enfeites").status_code, 503)
+
+
+class FeedbackVestibular(unittest.TestCase):
+    """feedback do estudante (staging, 13/12/2026): semanas de borda, matérias, questões e anotações"""
+    def test_semanas_de_borda_sem_semana_inteira_de_outro_ano(self):
+        import datetime
+        from plannita.planner import montar
+        for ano, mes, sem in ((2027, 1, "segunda"), (2027, 1, "domingo"), (2026, 8, "segunda"), (2026, 8, "domingo")):
+            with self.subTest(ano=ano, mes=mes, sem=sem):
+                rec = checar(receita(ano=ano, mes_inicio=mes, semana_comeca=sem, paginas=[{"bloco": "semana", "repetir": "semanal"}])).receita
+                P = montar(rec); ini, fim = P.periodo
+                for s in P.semanas:   # toda semana tem pelo menos um dia do período
+                    self.assertTrue(any(P.no_periodo(s + datetime.timedelta(days=k)) for k in range(7)))
+                self.assertTrue(P.semanas[0] <= ini < P.semanas[0] + datetime.timedelta(days=7))
+                self.assertTrue(P.semanas[-1] <= fim < P.semanas[-1] + datetime.timedelta(days=7))
+                self.assertIsNone(P.semana_do_periodo(ini - datetime.timedelta(days=8)))   # nada de link pro ano anterior
+                self.assertIsNone(P.semana_do_periodo(fim + datetime.timedelta(days=8)))
+                pdf, _ = gerar_planner(receita(ano=ano, mes_inicio=mes, semana_comeca=sem, paginas=[{"bloco": "semana", "repetir": "semanal"}]))
+                self.assertEqual(links_quebrados(pdf)[1], [])
+
+    def test_um_controle_de_questoes_so(self):
+        mats = ["Matemática", "Redação", "Biologia"]
+        r = receita(paginas=[{"bloco": "edital", "params": {"materias": [{"nome": m} for m in mats]}},
+                             {"bloco": "controle_questoes", "params": {"materias": mats}},
+                             {"bloco": "controle_questoes", "quantidade": 2}])
+        _, info = gerar_planner(r)
+        det = [s for s in info["secoes_detalhe"] if s["rotulo"] == "Questões"]
+        self.assertEqual(len(det), 1)
+        self.assertEqual(det[0]["paginas"], 1 + len(mats))     # resumo geral + uma por matéria
+        # sem matérias no pedido: pega as do planner
+        _, info = gerar_planner(receita(paginas=[{"bloco": "edital", "params": {"materias": [{"nome": m} for m in mats]}},
+                                                 {"bloco": "controle_questoes"}]))
+        self.assertEqual([s["paginas"] for s in info["secoes_detalhe"] if s["rotulo"] == "Questões"], [4])
+
+    def test_sem_sessoes_so_anotacoes_pautadas(self):
+        from plannita.planner import montar
+        for pags in ([{"bloco": "indice"}], [{"bloco": "indice"}, {"bloco": "notas", "params": {"estilo": "pontilhada"}, "quantidade": 3}]):
+            rec = checar(receita(paginas=pags)).receita
+            P = montar(rec)
+            self.assertFalse(any(k.startswith("s_") or "sessao" in k for k, _ in P.paginas))
+            self.assertNotIn("Sessão", [s[0] for s in P.secoes])
+            self.assertTrue(P.sessoes)                          # coluna "Anotações" do índice
+        from plannita.planner import _entradas
+        notas = [it for it in _entradas(checar(receita(paginas=pags)).receita) if it[1].bloco == "notas"]
+        self.assertEqual([it[3].estilo for it in notas], ["pautada"])
 
 
 if __name__ == "__main__":

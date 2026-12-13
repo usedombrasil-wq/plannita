@@ -30,8 +30,10 @@
     }
     const aparelho = (est.respostas && est.respostas.aparelho) || 'ipad';
     const passos = aparelho === 'android'
-      ? ['Toca em Baixar PDF e abre no Samsung Notes, Noteshelf ou Xodo.', 'Importa como documento novo.', 'Usa no modo leitura pra tocar nas abas e nos links.']
-      : ['Toca em Baixar PDF e escolhe "Abrir no GoodNotes".', 'Importa como documento novo.', 'Usa no modo leitura pra tocar nas abas e nos links.'];
+      ? ['Toca em Baixar PDF e abre no Samsung Notes, Noteshelf ou Xodo.', 'Importa como documento novo.', 'Usa no modo leitura pra tocar nas abas e nos links.',
+        'Precisa de mais folhas de tópicos ou anotações? Duplica a página no próprio app e escreve à vontade.']
+      : ['Toca em Baixar PDF e escolhe "Abrir no GoodNotes".', 'Importa como documento novo.', 'Usa no modo leitura pra tocar nas abas e nos links.',
+        'Precisa de mais folhas de tópicos ou anotações? No GoodNotes, toca e segura a miniatura da página e escolhe "Duplicar".'];
     app.innerHTML = `<section class="tela">
       <div class="icone-ok">${ICONE.ok}</div>
       <h1 class="t1" style="text-align:center">Prontinho${p.nome ? ', ' + esc(p.nome) : ''}!</h1>

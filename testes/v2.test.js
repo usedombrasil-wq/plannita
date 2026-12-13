@@ -759,6 +759,28 @@ t2('gostos da tela do visual: vão nas respostas pra IA; o que não é da lista 
   assert.deepEqual(chamadas.find((c) => c.rota === '/receita').corpo.respostas.gostos, ['flores', 'cafe']);
 });
 
+t2('gostos novos (13 a 35+): minimalista, música, esportes... passam; o resto continua ignorado', async () => {
+  const p = await novoPedido('gostos2@exemplo.com');
+  chamadas.length = 0;
+  const g = await req('POST', `/api/pedido/${p.id}/gerar`, { gostos: ['minimalista', 'musica', 'academia', 'lacos', 'unicornio'] }, { chave: p.chave, ip: '10.9.9.8' });
+  assert.ok(g.status < 300, `status ${g.status}`);
+  await ate(p.id, p.chave, (x) => x.status === 'previa');
+  assert.deepEqual(chamadas.find((c) => c.rota === '/receita').corpo.respostas.gostos, ['minimalista', 'musica', 'academia', 'lacos']);
+});
+
+t2('caderno: o tipo de folha escolhido na compra vai pro gerador; folha estranha fica no padrão', async () => {
+  const pedidos = require('../lib/pedidos');
+  assert.equal(pedidos.comFolha({ extras: {} }, 'xadrez').extras.caderno, undefined);
+  assert.equal(pedidos.comFolha({ extras: { caderno: { materias: ['A'] } } }, 'pontilhada').extras.caderno.estilo, 'pontilhada');
+  const p = await comPrevia('caderno@exemplo.com');
+  const c = await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true, caderno: true, caderno_folha: 'quadriculada' }, { chave: p.chave });
+  assert.equal(c.status, 200);
+  chamadas.length = 0;
+  assert.equal((await req('GET', `/api/pedido/${p.id}/baixar/caderno`, undefined, { chave: p.chave })).status, 200);
+  const g = chamadas.filter((x) => x.rota === '/gerar' && x.corpo.produto === 'caderno').pop();
+  assert.equal(g.corpo.receita.extras.caderno.estilo, 'quadriculada');
+});
+
 // ------------------------------------------------------------------ recusa da medição de anúncios (Política, seção 6)
 t2('recusar medição: o pedido nasce com sem_medicao e o cookie é lido pelo servidor', async () => {
   const meta = require('../lib/meta');

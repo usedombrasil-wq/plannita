@@ -68,31 +68,45 @@ class PQuestoes(Params):
     materias: List[Curto] = Field(default_factory=list, max_length=12, description="matérias do resumo (uma linha por matéria, na cor dela)")
 
 
-@bloco("controle_questoes", "Questões", "controle de questões: dia, matéria, assunto, feitas, acertos e %, com resumo por matéria",
-       PQuestoes, titulo="Controle de questões", sub=lambda x: f"página {x.i + 1}" if x.n > 1 else "a meta é o %, não a quantidade",
-       max_qtd=30)
+def _sub_questoes(x):
+    mats = list(x.p.materias)
+    if not mats: return f"página {x.i + 1}" if x.n > 1 else "a meta é o %, não a quantidade"
+    return "resumo geral · some aqui o total de cada matéria" if x.i == 0 else mats[x.i - 1]
+
+
+# uma estrutura só: resumo geral (1ª página) + uma página por matéria; sem matérias, a tabela única
+@bloco("controle_questoes", "Questões", "controle de questões: uma página por matéria (dia, assunto, feitas, acertos e %) e um "
+       "resumo geral que soma tudo (total, acertos e % por matéria). Use UMA vez, com todas as matérias",
+       PQuestoes, titulo="Controle de questões", sub=_sub_questoes, max_qtd=30,
+       paginas=lambda p: 1 + len(p.materias) if p.materias else 0)
 def controle_questoes(x):
     c, t, f, P = x.c, x.t, x.f, x.P; mats = list(x.p.materias)
-    cols = [("Dia", 0.1), ("Matéria", 0.22), ("Assunto", 0.3), ("Feitas", 0.12), ("Acertos", 0.12), ("%", 0.14)]
-    rcols = [("Matéria", 0.46), ("Feitas", 0.18), ("Acertos", 0.18), ("%", 0.18)]
+    rcols = [("Matéria", 0.4), ("Feitas", 0.2), ("Acertos", 0.2), ("%", 0.2)]
     if not mats:
+        cols = [("Dia", 0.1), ("Matéria", 0.22), ("Assunto", 0.3), ("Feitas", 0.12), ("Acertos", 0.12), ("%", 0.14)]
         P.tabela(c, f.x0, x.y, f.largura, cols, 24 if f.em_pe else 15, ybase=f.y0, total="Total")
         return
     cores = {k: P.cor_materia(m) for k, m in enumerate(mats)}
-    if f.em_pe:
-        alt = 30 + (len(mats) + 1) * 26 + 8
-        P.tabela(c, f.x0, x.y, f.largura, cols, max(8, int((x.y - f.y0 - alt - 20 - 30) / 28) - 1), ybase=f.y0 + alt + 14, total="Total")
-        P.tabela(c, f.x0, f.y0 + alt, f.largura, rcols, len(mats), rh=26, valores={k: [m] for k, m in enumerate(mats)},
-                 cores_linhas=cores, total="Geral")
-    else:
-        lado = 290; tw = f.largura - lado - 16
-        P.tabela(c, f.x0, x.y, tw, cols, 15, ybase=f.y0, total="Total")
-        txt(c, f.x0 + tw + 16, x.y - 14, "Por matéria", t.f_negrito, 12, t.tinta)
-        rh = min(30, (x.y - 24 - 30 - f.y0) / (len(mats) + 1))
-        fim = P.tabela(c, f.x0 + tw + 16, x.y - 22, lado, rcols, len(mats), rh=rh, valores={k: [m] for k, m in enumerate(mats)},
+    if x.i == 0:      # resumo geral
+        tw = f.largura if f.em_pe else f.largura * 0.62
+        rh = max(26, min(40, (x.y - f.y0 - 30 - (190 if f.em_pe else 0)) / (len(mats) + 1)))
+        fim = P.tabela(c, f.x0, x.y, tw, rcols, len(mats), rh=rh, valores={k: [m] for k, m in enumerate(mats)},
                        cores_linhas=cores, total="Geral")
-        if fim - 16 - f.y0 > 100:
-            P.bloco(c, f.x0 + tw + 16, f.y0, lado, fim - 16 - f.y0, "Minha meta de acerto: ___%", t.acentos[3], "linhas", 26)
+        if f.em_pe:
+            w2 = (f.largura - 16) / 2; h = fim - 16 - f.y0
+            if h > 90:
+                P.bloco(c, f.x0, f.y0, w2, h, "Minha meta de acerto: ___%", t.acentos[3], "linhas", 26)
+                P.bloco(c, f.x0 + w2 + 16, f.y0, w2, h, "Onde preciso melhorar", t.acentos[4], "checks", 28)
+        else:
+            if fim - 16 - f.y0 > 90:     # poucas matérias: o espaço embaixo vira a lista de assuntos pra revisar
+                P.bloco(c, f.x0, f.y0, tw, fim - 16 - f.y0, "Assuntos pra revisar", t.acentos[2], "checks", 28)
+            sx = f.x0 + tw + 18; sw = f.x1 - sx; h2 = (x.y - f.y0 - 16) / 2
+            P.bloco(c, sx, f.y0 + h2 + 16, sw, h2, "Minha meta de acerto: ___%", t.acentos[3], "linhas", 26)
+            P.bloco(c, sx, f.y0, sw, h2, "Onde preciso melhorar", t.acentos[4], "checks", 28)
+        return
+    m = mats[x.i - 1]; cor = P.cor_materia(m)
+    cols = [("Dia", 0.12), ("Assunto", 0.46), ("Feitas", 0.14), ("Acertos", 0.14), ("%", 0.14)]
+    P.tabela(c, f.x0, x.y, f.largura, cols, 24 if f.em_pe else 15, ybase=f.y0, total="Total", cor_cab=cor)
 
 
 # ===================================================================== plano do dia

@@ -1,6 +1,8 @@
-Seu código pra entrar em Meus planners:
+Seu código pra entrar
 
-{{codigo}}
+Digita este código na tela de entrada pra abrir os seus planners:
+
+    {{codigo}}
 
 Ele vale por 10 minutos e só funciona uma vez.
 

@@ -1,16 +1,21 @@
-Oi, {{nome}}.
+Prontinho, {{nome}}!
 
-Seu pagamento foi confirmado e o {{titulo}} está pronto. O PDF vai anexado neste e-mail.
+Seu pagamento foi confirmado e o {{titulo}} está pronto.
 
-Pra abrir Meus planners e baixar de novo (o caderno e as figurinhas também ficam lá):
+O PDF vai anexado neste e-mail e também fica salvo em Meus planners.
+
+Baixar meu planner:
 {{link}}
 
-Como abrir no iPad:
+Como abrir no GoodNotes
+
 1. Abre este e-mail no iPad.
 2. Toca no PDF anexo e escolhe Abrir no GoodNotes (ou Notability, Noteshelf).
 3. Usa no modo leitura pra tocar nas abas e nos links.
 
-Esse link entra sem pedir código, funciona uma vez e vale por 7 dias. Depois, é só entrar em Meus planners com este e-mail.
+O botão entra em Meus planners sem pedir código, funciona uma vez e vale por 7 dias. Depois, é só entrar com este e-mail.
+
+Se você levou o caderno ou as figurinhas, eles também estão em Meus planners.
 
 Ficou alguma dúvida? Responde este e-mail que a gente te ajuda.
 

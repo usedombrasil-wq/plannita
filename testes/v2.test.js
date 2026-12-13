@@ -595,17 +595,18 @@ test('e-mails: os 4 modelos do Theo preenchem tudo, escapam HTML e recusam vari�
   assert.throws(() => email.montar('falta-pagar', { nome: 'Ana', titulo: 'x', link: 'y' }), /link_sair/);
 });
 
-test('e-mails de serviço (código e entrega) têm cara de recibo: sem imagem, sem botão, assunto direto, reply-to', () => {
+test('e-mails de serviço (código e entrega): visual da marca sem imagem, assunto direto, reply-to', () => {
   const email = require('../lib/email');
   const c = email.montar('codigo', { codigo: '123456' });
   const e = email.montar('entrega', { nome: 'Ana', titulo: 'Rumo à posse', link: 'https://x/acesso/abc', data: '13/12' });
   assert.equal(c.assunto, 'Seu código Plannita: 123456');
   assert.equal(e.assunto, 'Seu planner Plannita chegou (pedido de 13/12)');
   for (const m of [c, e]) {
-    assert.ok(!/<img|@font-face|border-radius:999px|class="botao"/i.test(m.html), 'sem imagem, fonte web nem botão');
+    assert.ok(!/<img/i.test(m.html), 'sem imagem (logo em texto)');
+    assert.ok(m.html.includes('>plannita</span>'), 'logo em texto');
     assert.ok(m.texto.length > 40, 'mantém o texto puro');
   }
-  assert.equal((e.html.match(/<a /g) || []).length, 1, 'entrega tem um link só, em texto');
+  assert.ok(e.html.includes('Baixar meu planner') && !e.html.includes('href="https://plannita.com.br"'), 'só o link do planner');
   assert.ok(e.texto.includes('https://x/acesso/abc'));
   assert.equal(email.responderPara(false), process.env.EMAIL_RESPONDER_PARA || 'contato@plannita.com.br');
   assert.equal(email.responderPara(true), null, 'alerta da equipe sem reply-to');

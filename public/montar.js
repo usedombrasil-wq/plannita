@@ -1,4 +1,4 @@
-// Fluxo "Montar o meu planner": pra que é -> sobre você -> conta do seu jeito -> visual -> e-mail -> montando -> prévia -> finalizar.
+// Fluxo "Montar o meu planner": pra que é -> sobre você -> conta do seu jeito -> visual -> sua cara -> e-mail -> montando -> prévia -> finalizar.
 (function () {
   const { api, url, chaves, ICONE, formatoTxt } = window.V2;
   const $ = (id) => document.getElementById(id);
@@ -17,11 +17,11 @@
   // só a essência de cada estética, desenhada em CSS (sem texto dentro)
   const CORACAO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5.2-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 15.8 12 21 12 21z"/></svg>';
   const ESTETICAS = [
-    { nome: 'Zen', cls: 'q-zen', miolo: '<i class="enso"></i>' },
-    { nome: 'Visão', cls: 'q-visao', miolo: '' },
-    { nome: 'Dark Pastel', cls: 'q-dark', miolo: '<i class="bolinhas"><b></b><b></b><b></b><b></b></i>' },
-    { nome: 'Syllabus', cls: 'q-syllabus', miolo: '' },
-    { nome: 'Plannita 2027', cls: 'q-plannita', miolo: CORACAO },
+    { nome: 'Zen', base: 'zen', cls: 'q-zen', miolo: '<i class="enso"></i>' },
+    { nome: 'Visão', base: 'visao', cls: 'q-visao', miolo: '' },
+    { nome: 'Dark Pastel', base: 'dark_pastel', cls: 'q-dark', miolo: '<i class="bolinhas"><b></b><b></b><b></b><b></b></i>' },
+    { nome: 'Syllabus', base: 'syllabus', cls: 'q-syllabus', miolo: '' },
+    { nome: 'Plannita 2027', base: 'plannita_2027', cls: 'q-plannita', miolo: CORACAO },
   ];
   // "Deixa com a gente": cores e temas tirados do texto dela, sem IA (só palavras conhecidas; o resto a IA decide depois)
   const PALAVRAS = [
@@ -58,6 +58,7 @@
     { id: 'fofa', nome: 'Fofa', amostra: 'Meu planner', cls: 'f-fofa' },
     { id: 'retro', nome: 'Retrô', amostra: 'Meu planner', cls: 'f-retro' },
   ];
+  const FOLHAS = [['pautada', 'Pautado'], ['quadriculada', 'Quadriculado'], ['pontilhada', 'Pontilhado']];
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   const ATALHOS = [
     ['+ minha rotina de trabalho', 'Minha rotina: '], ['+ o que eu estudo', 'Eu estudo: '], ['+ cores que eu gosto', 'Cores que eu amo: '],
@@ -84,7 +85,7 @@
 
   function topo(n, voltar) {
     return `<div class="topo-passo"><button class="voltar" type="button" aria-label="Voltar" data-voltar="${voltar}">${ICONE.voltar}</button>
-      <div class="progresso"><div style="width:${n * 20}%"></div></div><span class="passo-n">${n} de 5</span></div>`;
+      <div class="progresso"><div style="width:${Math.round(n * 100 / 6)}%"></div></div><span class="passo-n">${n} de 6</span></div>`;
   }
   function mostrar(html, tela) {
     clearTimeout(timer);
@@ -116,11 +117,11 @@
   function ir(tela, empurrar = true) {
     if (empurrar && history.state?.tela !== tela) history.pushState({ tela }, '', location.pathname + location.search);
     if (tela === 'sair') { location.href = '/'; return; }
-    ({ pra, sobre, conta, visual, email, montando, previa, finalizar }[tela] || pra)();
+    ({ pra, sobre, conta, visual, cara, email, montando, previa, finalizar }[tela] || pra)();
   }
   window.addEventListener('popstate', (e) => ir((e.state && e.state.tela) || 'pra', false));
 
-  // ------------------------------------------------------------------ 1 de 5: pra que é
+  // ------------------------------------------------------------------ 1 de 6: pra que é
   function pra() {
     mostrar(`${topo(1, 'sair')}
       <h1 class="t1">Pra que é o seu planner?</h1>
@@ -145,7 +146,14 @@
     };
   }
 
-  // ------------------------------------------------------------------ 2 de 5: sobre você
+  // de qual mês a qual mês o planner vai (muda na hora ao tocar no ano ou no mês)
+  function periodoTxt(r) {
+    const m = r.mes_inicio; const fim = (m + 10) % 12; const anoFim = r.ano + (m > 1 ? 1 : 0);
+    return `Seu planner vai de <b>${MESES[m - 1].toLowerCase()} de ${r.ano}</b> até <b>${MESES[fim].toLowerCase()} de ${anoFim}</b>. `
+      + 'Nas semanas da virada, os dias de fora ficam apagadinhos.';
+  }
+
+  // ------------------------------------------------------------------ 2 de 6: sobre você
   function sobre() {
     const r = est.respostas;
     const escolar = r.mes_inicio === 8 && r.ano === ANO - 1;
@@ -154,9 +162,11 @@
       <p class="sub">O nome vai na capa. O resto arruma o calendário.</p>
       <div class="campo"><label for="nome">Como você quer ser chamada?</label>
         <input class="entrada" id="nome" maxlength="40" autocomplete="given-name" value="${esc(r.nome)}" placeholder="Seu nome ou apelido"></div>
-      <div class="campo"><span class="rot">Ano do planner</span><div class="pilulas" data-grupo="ano">
-        <button type="button" class="pilula" data-v="normal" aria-pressed="${!escolar}">${ANO}</button>
-        <button type="button" class="pilula" data-v="escolar" aria-pressed="${escolar}">${ANO - 1}/${String(ANO).slice(2)} (ago–jul)</button></div></div>
+      <div class="campo"><span class="rot">Qual ano o planner cobre?</span><div class="anos" data-grupo="ano">
+        <button type="button" class="opcao-ano" data-v="normal" aria-pressed="${!escolar}"><b>Ano normal</b><span>janeiro a dezembro de ${ANO}</span></button>
+        <button type="button" class="opcao-ano" data-v="escolar" aria-pressed="${escolar}"><b>Ano letivo</b><span>agosto de ${ANO - 1} a julho de ${ANO}</span>
+          <small>pra quem segue o calendário da escola ou da faculdade</small></button></div>
+        <p class="ajuda-ano" id="periodo">${periodoTxt(r)}</p></div>
       <div class="campo"><label for="mes">Começa em qual mês?</label>
         <select class="entrada" id="mes">${MESES.map((m, i) => `<option value="${i + 1}"${r.mes_inicio === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select></div>
       <div class="campo"><span class="rot">Sua semana começa…</span><div class="pilulas" data-grupo="semana">
@@ -168,21 +178,21 @@
         <button type="button" class="pilula" data-v="nao_sei" aria-pressed="${r.aparelho === 'nao_sei'}">Ainda não sei</button></div></div>
       <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button></div>`, 'sobre');
     app.querySelectorAll('[data-grupo]').forEach((g) => g.addEventListener('click', (e) => {
-      const b = e.target.closest('.pilula'); if (!b) return;
-      g.querySelectorAll('.pilula').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      const b = e.target.closest('.pilula, .opcao-ano'); if (!b) return;
+      g.querySelectorAll('.pilula, .opcao-ano').forEach((x) => x.setAttribute('aria-pressed', x === b));
       const v = b.dataset.v;
       if (g.dataset.grupo === 'ano') {
         if (v === 'escolar') { r.ano = ANO - 1; r.mes_inicio = 8; } else { r.ano = ANO; if (r.mes_inicio === 8) r.mes_inicio = 1; }
-        $('mes').value = r.mes_inicio;
+        $('mes').value = r.mes_inicio; $('periodo').innerHTML = periodoTxt(r);
       } else if (g.dataset.grupo === 'semana') r.semana_comeca = v; else r.aparelho = v;
       salvar();
     }));
-    $('mes').onchange = (e) => { r.mes_inicio = Number(e.target.value); salvar(); };
+    $('mes').onchange = (e) => { r.mes_inicio = Number(e.target.value); salvar(); $('periodo').innerHTML = periodoTxt(r); };
     $('nome').oninput = (e) => { r.nome = e.target.value; salvar(); };
     $('seguir').onclick = () => { r.nome = $('nome').value.trim(); salvar(); ir('conta'); };
   }
 
-  // ------------------------------------------------------------------ 3 de 5: conta do seu jeito (com voz)
+  // ------------------------------------------------------------------ 3 de 6: conta do seu jeito (com voz)
   const NAVEGADOR_APP = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|BytedanceWebview|trill/i.test(navigator.userAgent || '');
   const podeGravar = () => config.voz && !NAVEGADOR_APP && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
 
@@ -249,20 +259,30 @@
     bt.dataset.gravando = 'true';
   }
 
-  // ------------------------------------------------------------------ 4 de 5: visual (estética, formato e letra dos títulos)
+  // ------------------------------------------------------------------ 4 de 6: visual (estética com prévia ao vivo, formato e letra)
   function blocoFontes(atual) {
     return `<div class="fontes" id="fontes">${FONTES.map((f) => `<button type="button" class="fonte ${f.cls}" data-f="${f.id}" aria-pressed="${(atual || '') === f.id}">
       <span class="amostra">${f.amostra}</span><span class="nome">${f.nome}</span></button>`).join('')}</div>`;
   }
-  const GOSTOS = [['flores', 'Flores'], ['cafe', 'Café'], ['lacos', 'Laços'], ['bichinhos', 'Bichinhos'], ['estrelas_lua', 'Estrelas e lua'],
-    ['frutas', 'Frutas'], ['livros', 'Livros'], ['plantas', 'Plantas'], ['praia', 'Praia'], ['doces', 'Doces']];
+  // "Deixa com a gente": capa e semana em miniatura, desenhadas em CSS com as cores tiradas do texto dela
+  function miniDeixa(cores, fmt) {
+    const [a, b, c, d] = cores;
+    const linhas = Array.from({ length: 7 }, () => '<i></i>').join('');
+    return `<div class="mini-deixa ${fmt}" aria-label="Capa e semana com as cores do que você contou" role="img">
+      <div class="mini-capa" style="background:${a}"><span style="background:${b}"></span><span style="background:${c}"></span><span style="background:${d}"></span></div>
+      <div class="mini-semana"><div class="faixa" style="background:${b}"></div><div class="dias">${linhas}</div>
+        <div class="lado"><b style="background:${c}"></b><b style="background:${d}"></b><b style="background:${a}"></b></div></div></div>`;
+  }
   function visual() {
     const dt = doTexto(est.respostas.texto);
+    const coresDeixa = dt.achou ? dt.cores : ['#F4A6B8', '#9ED9C7', '#F9D77E', '#B9A6E8'];
+    const fmt = () => (est.formato === 'em_pe' ? 'em_pe' : 'deitado');
     mostrar(`${topo(4, 'conta')}
       <h1 class="t1">E o visual?</h1>
-      <p class="sub">Escolhe um ponto de partida. A gente ajusta pelo que você contou.</p>
+      <p class="sub">Toca numa estética e vê na hora como fica a capa e a semana.</p>
+      <figure class="previa-est" id="previa-est"></figure>
       <button type="button" class="deixa" data-e="Deixa com a gente" aria-pressed="${est.estetica === 'Deixa com a gente'}">
-        <span class="cores">${(dt.achou ? dt.cores : ['var(--heart)', 'var(--mint)', 'var(--butter)', 'var(--lilac)']).map((c) => `<span style="background:${c}"></span>`).join('')}</span>
+        <span class="cores">${coresDeixa.map((c) => `<span style="background:${c}"></span>`).join('')}</span>
         <span><b>Deixa com a gente</b><small>${esc(dt.frase)}</small></span>
         <span class="pl-choice__check" style="display:${est.estetica === 'Deixa com a gente' ? 'flex' : 'none'}">${ICONE.check}</span></button>
       <span class="ou">ou começa de uma destas</span>
@@ -272,37 +292,69 @@
         <button type="button" class="pilula" data-v="deitado" aria-pressed="${est.formato === 'deitado'}">Deitado</button>
         <button type="button" class="pilula" data-v="em_pe" aria-pressed="${est.formato === 'em_pe'}">Em pé</button></div></div>
       <div class="campo"><span class="rot">Letra dos títulos</span>${blocoFontes(est.fonte)}</div>
-      <div class="campo"><span class="rot">Do que você gosta? <small>(opcional)</small></span>
-        <div class="chips-gosto" id="gostos">${GOSTOS.map(([v, n]) => `<button type="button" class="chip-gosto" data-g="${v}" aria-pressed="${(est.gostos || []).includes(v)}">${n}</button>`).join('')}</div>
-        <p class="nota" style="text-align:left;margin:6px 0 0">Vira figurinha no seu planner. Pode marcar quantos quiser.</p></div>
-      <div class="rodape-botoes"><button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button></div>`, 'visual');
-    $('gostos').addEventListener('click', (e) => {
-      const b = e.target.closest('.chip-gosto'); if (!b) return;
-      const g = b.dataset.g; const l = new Set(est.gostos || []);
-      if (l.has(g)) l.delete(g); else l.add(g);
-      est.gostos = [...l]; salvar(); b.setAttribute('aria-pressed', l.has(g));
-    });
+      <div class="rodape-botoes"><p class="erro" id="erro" role="alert"></p><button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button></div>`, 'visual');
+    // imagens prontas (feitas pelo gerador, sem IA): carrega todas do formato pra troca ser instantânea
+    const carregar = () => ESTETICAS.forEach((e) => { const im = new Image(); im.src = `/esteticas/${e.base}-${fmt()}.png`; });
+    function desenhar() {
+      const e = ESTETICAS.find((x) => x.nome === est.estetica);
+      $('previa-est').innerHTML = e
+        ? `<img class="${fmt()}" src="/esteticas/${e.base}-${fmt()}.png" alt="Capa e semana na estética ${esc(e.nome)}"><figcaption>${esc(e.nome)} · capa e semana</figcaption>`
+        : `${miniDeixa(coresDeixa, fmt())}<figcaption>Deixa com a gente · ${dt.achou ? 'cores do que você contou' : 'cores e enfeites saem do que você contar'}</figcaption>`;
+    }
+    carregar(); desenhar();
     app.querySelectorAll('[data-e]').forEach((b) => b.addEventListener('click', () => {
       est.estetica = b.dataset.e; salvar();
       app.querySelectorAll('[data-e]').forEach((x) => x.setAttribute('aria-pressed', x === b));
       app.querySelector('.deixa .pl-choice__check').style.display = est.estetica === 'Deixa com a gente' ? 'flex' : 'none';
+      desenhar();
     }));
     $('formato').addEventListener('click', (e) => {
       const b = e.target.closest('.pilula'); if (!b) return;
       est.formato = b.dataset.v; salvar();
       $('formato').querySelectorAll('.pilula').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      carregar(); desenhar();
     });
     $('fontes').addEventListener('click', (e) => {
       const b = e.target.closest('.fonte'); if (!b) return;
       est.fonte = b.dataset.f; salvar();
       $('fontes').querySelectorAll('.fonte').forEach((x) => x.setAttribute('aria-pressed', x === b));
     });
-    $('seguir').onclick = () => (est.logada ? criarPedido() : ir('email'));
+    $('seguir').onclick = () => ir('cara');
   }
 
-  // ------------------------------------------------------------------ 5 de 5: e-mail (antes da prévia)
-  function email() {
+  // ------------------------------------------------------------------ 5 de 6: sua cara (gostos, opcional)
+  // servem de 13 a 35+; os mais fofos ficam embaixo
+  const GOSTOS = [['minimalista', 'Minimalista'], ['plantas', 'Natureza e plantas'], ['cafe', 'Café'], ['flores', 'Flores'], ['viagem', 'Viagem'],
+    ['livros', 'Livros'], ['musica', 'Música'], ['academia', 'Esportes e academia'], ['moda', 'Moda'], ['estrelas_lua', 'Céu e estrelas'],
+    ['praia', 'Praia'], ['cozinha', 'Cozinha'], ['arte', 'Arte']];
+  const GOSTOS_MAIS = [['bichinhos', 'Bichinhos'], ['lacos', 'Laços'], ['doces', 'Doces'], ['frutas', 'Frutas']];
+  function cara() {
+    const chips = (l) => l.map(([v, n]) => `<button type="button" class="chip-gosto" data-g="${v}" aria-pressed="${(est.gostos || []).includes(v)}">${n}</button>`).join('');
     mostrar(`${topo(5, 'visual')}
+      <h1 class="t1">Deixa com a sua cara <span class="opcional">(opcional)</span></h1>
+      <p class="sub">A gente usa isso pra escolher as cores e as figurinhas do seu planner. Não muda a organização.</p>
+      <div class="campo"><span class="rot">Do que você gosta?</span>
+        <div class="chips-gosto" id="gostos">${chips(GOSTOS)}</div>
+        <span class="ou">mais opções</span>
+        <div class="chips-gosto" id="gostos-mais">${chips(GOSTOS_MAIS)}</div>
+        <p class="nota" style="text-align:left;margin:10px 0 0">Pode marcar quantos quiser, ou nenhum.</p></div>
+      <div class="rodape-botoes"><p class="erro" id="erro" role="alert"></p>
+        <button class="pl-btn pl-btn--primary" id="seguir" type="button">Continuar</button>
+        <button class="pl-btn pl-btn--ghost" id="pular" type="button">Pular</button></div>`, 'cara');
+    app.querySelectorAll('.chips-gosto').forEach((caixa) => caixa.addEventListener('click', (e) => {
+      const b = e.target.closest('.chip-gosto'); if (!b) return;
+      const g = b.dataset.g; const l = new Set(est.gostos || []);
+      if (l.has(g)) l.delete(g); else l.add(g);
+      est.gostos = [...l]; salvar(); b.setAttribute('aria-pressed', l.has(g));
+    }));
+    const seguir = () => (est.logada ? criarPedido() : ir('email'));
+    $('seguir').onclick = seguir;
+    $('pular').onclick = () => { est.gostos = []; salvar(); seguir(); };
+  }
+
+  // ------------------------------------------------------------------ 6 de 6: e-mail (antes da prévia)
+  function email() {
+    mostrar(`${topo(6, 'cara')}
       <h1 class="t1">Pra onde a gente manda?</h1>
       <p class="sub">Sua prévia fica salva nesse e-mail. Depois é só entrar com ele, sem senha.</p>
       <div class="campo"><label for="email">Seu e-mail</label>
@@ -519,6 +571,8 @@
         <b>${preco('planner')}</b></div>
       <div style="display:flex;flex-direction:column;gap:10px"><span style="font-family:var(--font-display);font-weight:600;font-size:18px">Combina com o seu planner</span>
         ${bump('caderno', 'Caderno digital combinando', 'Mesmas cores e abas, pra anotar aulas, ideias e o que mais precisar.')}
+        <div class="campo" id="folha" style="margin:0" hidden><span class="rot">Folha do caderno</span><div class="pilulas">
+          ${FOLHAS.map(([v, n]) => `<button type="button" class="pilula" data-folha="${v}" aria-pressed="${(est.caderno_folha || 'pautada') === v}">${n}</button>`).join('')}</div></div>
         ${bump('figurinhas', 'Figurinhas digitais', 'Pacote de figurinhas pra colar no app, no estilo do seu planner.')}</div>
       ${est.email ? `<div class="campo" style="margin:0"><span class="rot">O PDF chega no e-mail</span><span style="font-weight:600">${esc(est.email)}</span></div>` : ''}
       <div class="totais" id="totais"></div>
@@ -537,16 +591,22 @@
     app.querySelectorAll('input[data-k]').forEach((c) => c.addEventListener('change', () => {
       const k = c.dataset.k; marcados[k] = c.checked;
       c.closest('.pl-bump').dataset.checked = c.checked;
+      if (k === 'caderno') $('folha').hidden = !c.checked;
       if (k === 'figurinhas') PL.evento('planner_figurinhas_marcado', { tipo: c.checked ? 'sim' : 'nao' }, p.nicho);
       else PL.evento('planner_caderno_opcao', { marcado: c.checked ? 'sim' : 'nao' }, p.nicho);
       totais();
     }));
+    $('folha').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-folha]'); if (!b) return;
+      est.caderno_folha = b.dataset.folha; salvar();
+      $('folha').querySelectorAll('[data-folha]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    });
     $('pagar').onclick = async () => {
       if (!$('aceite').checked) { avisarErro('Marca a caixa dos Termos e da Política para continuar.', $('aceite').closest('label')); PL.evento('planner_pagamento_erro', { motivo: 'sem_aceite' }, p.nicho); return; }
       $('pagar').disabled = true; $('erro').textContent = '';
       try {
         const eventId = await PL.meta('InitiateCheckout');
-        const r = await api(`/api/pedido/${est.pedido}/comprar`, { aceite: true, caderno: marcados.caderno, figurinhas: marcados.figurinhas,
+        const r = await api(`/api/pedido/${est.pedido}/comprar`, { aceite: true, caderno: marcados.caderno, caderno_folha: est.caderno_folha || 'pautada', figurinhas: marcados.figurinhas,
           visitor_id: PL.vid, attr: PL.attr, navegador: PL.navegador, eventId, ...PL.metaIds() }, { chave: chave() });
         location.href = r.url;
       } catch (e) {

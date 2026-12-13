@@ -249,7 +249,7 @@ def home(x):
 
 
 class PNotas(Params):
-    estilo: Literal["pontilhada", "pautada", "quadriculada", "lisa"] = "pontilhada"
+    estilo: Literal["pontilhada", "pautada", "quadriculada", "lisa"] = "pautada"
 
 
 @bloco("notas", "Notas", "páginas livres para anotar (pontilhada, pautada, quadriculada ou lisa)", PNotas,
@@ -662,17 +662,24 @@ class PEdital(Params):
 
 def _sub_edital(x):
     """o nome da matéria sempre aparece: no título ({materia}) ou, se o título for outro, no subtítulo"""
-    m = x.p.materias[x.i]
+    m = x.p.materias[x.i // 2]
     nome = "" if m.nome in (getattr(x, "titulo", "") or "") else f"{m.nome} · "
-    return f"{nome}{'' if nome else 'matéria '}{x.i + 1} de {x.n}" + (" · tópicos sugeridos" if m.sugeridos and m.topicos else "")
+    if x.i % 2: return f"{nome}mais tópicos"
+    return f"{nome}{'' if nome else 'matéria '}{x.i // 2 + 1} de {x.n // 2}" + (" · tópicos sugeridos" if m.sugeridos and m.topicos else "")
 
 
-@bloco("edital", "Edital", "edital verticalizado: uma página por matéria, com os tópicos para marcar teoria, questões e revisão",
-       PEdital, titulo="{materia}", paginas=lambda p: len(p.materias),
+# cada matéria: a página dos tópicos e, logo depois, uma página de tópicos em branco (no GoodNotes dá pra duplicar)
+@bloco("edital", "Edital", "edital verticalizado: uma página por matéria, com os tópicos para marcar teoria, questões e revisão "
+       "(cada matéria ganha também uma página de tópicos em branco)",
+       PEdital, titulo="{materia}", paginas=lambda p: 2 * len(p.materias),
        sub=lambda x: _sub_edital(x))
 def edital(x):
-    mat = x.p.materias[x.i]; f = x.f; t = x.t
+    mat = x.p.materias[x.i // 2]; f = x.f; t = x.t
     cols = [("Tópico", 0.44), ("Teoria", 0.14), ("Questões", 0.14), ("Revisão 1", 0.14), ("Revisão 2", 0.14)]
+    if x.i % 2:   # página extra: a mesma tabela, só com linhas
+        x.P.tabela(x.c, f.x0, x.y, f.largura, cols, 14 if not f.em_pe else 22, checks=[1, 2, 3, 4], ybase=f.y0,
+                   cor_cab=x.P.cor_materia(mat.nome))
+        return
     sug = mat.sugeridos and mat.topicos
     n = max(len(mat.topicos) + (4 if sug else 0), 14 if not f.em_pe else 22)
     x.P.tabela(x.c, f.x0, x.y, f.largura, cols, n, checks=[1, 2, 3, 4], valores={k: [v] for k, v in enumerate(mat.topicos)},

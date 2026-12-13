@@ -11,9 +11,14 @@ PASTA = os.path.join(os.path.dirname(__file__), "biblioteca")
 ESTETICA_KIT = {"livre": "universal", "plannita": "plannita", "plannita_2027": "plannita", "cachorrinhos": "pet", "zen": "zen",
                 "visao": "visao", "dark_pastel": "dark_pastel", "syllabus": "syllabus"}
 CONTEXTO = ["saude", "moda", "concurso", "faculdade", "casa", "pet", "bebe", "financas", "leitura", "academia", "viagem", "cozinha"]
-GOSTOS = ["flores", "cafe", "lacos", "bichinhos", "estrelas_lua", "frutas", "livros", "plantas", "praia", "doces"]
-ROTULO_GOSTO = {"flores": "Flores", "cafe": "Café", "lacos": "Laços", "bichinhos": "Bichinhos", "estrelas_lua": "Estrelas e lua",
-                "frutas": "Frutas", "livros": "Livros", "plantas": "Plantas", "praia": "Praia", "doces": "Doces"}
+GOSTOS = ["minimalista", "plantas", "cafe", "flores", "viagem", "livros", "musica", "academia", "moda", "estrelas_lua", "praia", "cozinha",
+          "arte", "bichinhos", "lacos", "doces", "frutas"]
+ROTULO_GOSTO = {"minimalista": "Minimalista", "plantas": "Natureza e plantas", "cafe": "Café", "flores": "Flores", "viagem": "Viagem",
+                "livros": "Livros", "musica": "Música", "academia": "Esportes e academia", "moda": "Moda", "estrelas_lua": "Céu e estrelas",
+                "praia": "Praia", "cozinha": "Cozinha", "arte": "Arte", "bichinhos": "Bichinhos", "lacos": "Laços", "doces": "Doces",
+                "frutas": "Frutas"}
+# gostos sem kit próprio na biblioteca: não viram figurinha (só cores e enfeites pela IA); minimalista pede menos enfeite
+SEM_KIT = {"minimalista", "musica", "arte"}
 
 # dedução pelo que já está na receita (vale também no plano B, sem IA)
 _SAUDE = r"anatom|bioqu|biomed|farmac|patolog|parasit|microbio|histolog|fisiolog|morfolog|imunolog|biotec|genet|enferm|medic|nutri|fisio|odonto|reprodu|embriolog|citolog"

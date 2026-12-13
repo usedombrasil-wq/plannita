@@ -47,6 +47,20 @@ def _entradas(rec):
     divisória antes; as sessões livres do índice vêm no fim."""
     from .blocos.qualidade import NEGOCIO_PAGINAS, paginas_negocio
     corpo = [(k, e) for k, e in enumerate(rec.paginas) if e.bloco not in AUTOMATICOS]
+    # controle de questões: uma estrutura só (resumo geral + uma página por matéria), com as matérias do planner
+    qs = [j for j, (_, e) in enumerate(corpo) if e.bloco == "controle_questoes"]
+    if qs:
+        mats = []
+        for j in qs:
+            for m in (corpo[j][1].params or {}).get("materias") or []:
+                if isinstance(m, str) and m.strip().lower() not in {x.strip().lower() for x in mats}: mats.append(m)
+        mats = (mats or materias_da_receita(rec))[:12]
+        k0, e0 = corpo[qs[0]]
+        corpo[qs[0]] = (k0, e0.model_copy(update={"params": {**(e0.params or {}), "materias": mats}, "quantidade": 1, "repetir": None}))
+        for j in reversed(qs[1:]): del corpo[j]
+    # anotações: sempre pautadas (linhas retas); as "sessões livres" do índice viram as páginas de Anotações
+    corpo = [(k, e.model_copy(update={"params": {**(e.params or {}), "estilo": "pautada"}}))
+             if e.bloco == "notas" and (e.params or {}).get("estilo", "pontilhada") == "pontilhada" else (k, e) for k, e in corpo]
     precisa_mes = rec.abas_laterais == "meses" or any(e.bloco in ("calendario_ano", "semana") for _, e in corpo)
     if precisa_mes and not any(e.bloco == "mes" for _, e in corpo):
         pos = next((j + 1 for j, (_, e) in enumerate(corpo) if e.bloco == "calendario_ano"), 0)
@@ -72,9 +86,9 @@ def _entradas(rec):
             exp.append((str(k), e, b, params, None))
     ind = next((e for e in rec.paginas if e.bloco == "indice"), None)
     n_sess = BLOCOS["indice"].Params.model_validate((ind.params if ind else None) or {}).sessoes_livres
-    if n_sess:
-        bs = BLOCOS["sessao_livre"]; exp.append(("s", Pagina(bloco="sessao_livre", quantidade=n_sess, grupo="__sessoes"), bs,
-                                                 bs.Params.model_validate({}), None))
+    if n_sess and not any(it[1].bloco == "notas" for it in exp):
+        bn = BLOCOS["notas"]; pn = Pagina(bloco="notas", quantidade=n_sess, params={"estilo": "pautada"})
+        exp.append(("s", pn, bn, bn.Params.model_validate(pn.params), None))
     # figurinhas: nunca sai um planner sem (kit da estética + contexto + gostos), no fim, em "Para mim"
     from .biblioteca import kits_do_planner
     kits = kits_do_planner(rec)
@@ -169,15 +183,15 @@ def montar(rec):
                 nxt = next(it for it in entradas if it[4] == "negocio" and grupo_de(it[1]) == g)
                 params = params.model_copy(update={"cor": "#%02X%02X%02X" % tuple(int(v * 255) for v in
                                                    P.cor_materia(nxt[3].negocio).rgb())})
-        elif e.bloco == "sessao_livre": P.sessoes = list(chaves)
         else: P.secao(rot, chaves[0], desc, n, grupo=g, cor=cor)
+        if e.bloco == "notas" and not P.sessoes: P.sessoes = list(chaves)[:12]   # coluna "Anotações" do índice
         if e.bloco in ("todo_blocos", "checklist") and "todo" not in P.nav_chaves: P.nav_chaves["todo"] = chaves[0]
         if e.bloco in ("sessao_livre", "notas") and "notas" not in P.nav_chaves: P.nav_chaves["notas"] = chaves[0]
         for j in range(n):
             mes = j if rep == "mensal" else (_mes_da_semana(P, j) if rep == "semanal" else None)
             ano, m = P.meses[mes if mes is not None else 0]
             vars_ = {"mes": MESES[m - 1], "ano": ano if rep else rec.ano, "n": j + 1, "n2": f"{j + 1:02d}", "nome": nome1,
-                     "materia": (params.materias[j].nome if e.bloco == "edital" else
+                     "materia": (params.materias[j // 2].nome if e.bloco == "edital" else
                                  params.materias[j // params.folhas_por_materia] if e.bloco == "cornell" and params.materias else
                                  params.materia if e.bloco == "materia_pag" else "")}
             ctx = Ctx(P=P, t=t, f=f, receita=rec, p=params, i=j, n=n, mes=mes, secao=chaves[0], chave=chaves[j], rep=rep,

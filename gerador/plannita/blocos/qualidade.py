@@ -80,8 +80,8 @@ def minical(x, cx, ytopo, w, ano, m, marcar_semana=None, links=True, titulo=True
         if marcar_semana is not None and sem[0] == marcar_semana:
             caixa(c, cx, y - 4, w, rh - 1, (rh - 1) / 2, fill=t.destaque_claro)
         for k, dt in enumerate(sem):
-            if dt.month == m: txt(c, cx + k * cw + cw / 2, y, str(dt.day), t.f_texto, 9, t.tinta, "center")
-        if links and P.tem_semanas: link(c, P.chave_semana(sem[0]), cx, y - 4, w, rh)
+            if dt.month == m: txt(c, cx + k * cw + cw / 2, y, str(dt.day), t.f_texto, 9, t.tinta if P.no_periodo(dt) else t.linha, "center")
+        if links and P.tem_semanas and P.semana_do_periodo(sem[0]) is not None: link(c, P.chave_semana(sem[0]), cx, y - 4, w, rh)
     return y - 6
 
 
@@ -172,10 +172,15 @@ def desenhar_semana(x):
     c.setStrokeColor(t.linha_forte); c.setLineWidth(0.9); c.line(f.x0, top, f.x0 + wl, top)
     for k in range(7):
         dt = ini + datetime.timedelta(days=k); yy = top - (k + 1) * rh
-        _esp(c, f.x0, yy + rh - 15, nomes[k].upper(), t.f_negrito, 9, t.tinta, 1.4)
-        txt(c, f.x0, yy + rh - 40, f"{dt.day:02d}", t.f_titulo, 21, t.tinta)
-        txt(c, f.x0 + c.stringWidth(f"{dt.day:02d}", t.f_titulo, 21) + 4, yy + rh - 40, MES_AB[dt.month - 1].lower(), t.f_texto, 9, t.suave)
-        _linhas(x, f.x0 + lab, yy + 2, yy + rh - 2, wl - lab, 22)
+        dentro = P.no_periodo(dt)          # bordas do ano: dia de outro ano fica apagado, sem linhas de escrever
+        if not dentro:
+            caixa(c, f.x0, yy + 1, wl, rh - 2, 6, fill=misturar(t.papel, t.linha, 0.16 if not t.escuro else 0.1))
+        cor_d = t.tinta if dentro else t.linha
+        _esp(c, f.x0, yy + rh - 15, nomes[k].upper(), t.f_negrito, 9, cor_d, 1.4)
+        txt(c, f.x0, yy + rh - 40, f"{dt.day:02d}", t.f_titulo, 21, cor_d)
+        txt(c, f.x0 + c.stringWidth(f"{dt.day:02d}", t.f_titulo, 21) + 4, yy + rh - 40, MES_AB[dt.month - 1].lower(), t.f_texto, 9,
+            t.suave if dentro else t.linha)
+        if dentro: _linhas(x, f.x0 + lab, yy + 2, yy + rh - 2, wl - lab, 22)
         c.setStrokeColor(t.linha_forte if k == 6 else t.linha); c.setLineWidth(0.8 if k == 6 else 0.5); c.line(f.x0, yy, f.x0 + wl, yy)
     y = etiquetas(x, xr, top + 4, f.x1, "minhas etiquetas") if P.etiquetas else top
     y = rotulo(x, xr, y, wr, "Prioridades da semana"); y = prioridades(x, xr, y, wr, 3, 26) - 14
@@ -184,7 +189,8 @@ def desenhar_semana(x):
     y_hab = base + alt_cal + alt_hab
     y = rotulo(x, xr, y, wr, "Tarefas", check_=True); tarefas(x, xr, y, wr, y_hab + 10, 23)
     yh = rotulo(x, xr, y_hab, wr, "Hábitos"); habitos(x, xr, yh, wr, base + alt_cal, (), 7, 22)
-    minical(x, xr + wr * 0.12, base + alt_cal - 6, wr * 0.76, ini.year, ini.month, marcar_semana=ini)
+    ref = max(ini, P.periodo[0])           # 1ª semana do ano: o minicalendário é de janeiro, não de dezembro do ano anterior
+    minical(x, xr + wr * 0.12, base + alt_cal - 6, wr * 0.76, ref.year, ref.month, marcar_semana=ini)
 
 
 # ===================================================================== mês (br-17)
@@ -772,11 +778,11 @@ def rotina(x):
 # ===================================================================== índice (br-13)
 class PIndice(Params):
     saudacao: Optional[Medio] = None
-    sessoes_livres: int = Field(6, ge=0, le=12, description="páginas livres numeradas na coluna 'Sessões livres'")
+    sessoes_livres: int = Field(6, ge=0, le=12, description="páginas de Anotações (pautadas) se o planner não tiver notas; aparecem numa coluna do índice")
 
 
 @bloco("indice", "Início", "índice por categoria (as dela: Faculdade com uma linha por matéria, a loja com as páginas dela...) "
-       "e a coluna de sessões livres (sempre vem logo depois da capa)", PIndice, titulo="Índice", cru=True, max_qtd=1)
+       "e a coluna de Anotações (sempre vem logo depois da capa)", PIndice, titulo="Índice", cru=True, max_qtd=1)
 def indice(x):
     from .. import fontes
     P, c, t, f = x.P, x.c, x.t, x.f
@@ -856,7 +862,7 @@ def indice(x):
         else:
             sx, sy, sw = f.x1 - wsess, top, wsess
             c.setStrokeColor(t.linha); c.setLineWidth(0.5); c.line(sx - 16, top, sx - 16, f.y0)
-        _esp(c, sx, sy - 14, "SESSÕES LIVRES", t.f_negrito, 10, t.tinta, 1.8)
+        _esp(c, sx, sy - 14, "ANOTAÇÕES", t.f_negrito, 10, t.tinta, 1.8)
         c.setStrokeColor(t.destaque); c.setLineWidth(2.2); c.line(sx, sy - 20, sx + 30, sy - 20)
         cols_s = 2 if f.em_pe else 1; ws = (sw - 24 * (cols_s - 1)) / cols_s
         for j, chave in enumerate(P.sessoes):

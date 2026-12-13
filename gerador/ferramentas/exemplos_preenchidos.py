@@ -40,8 +40,11 @@ NICHOS = {
                    "Revisar caderno", "Descansar :)", "Entregar relatório"],
         "lista": ["Resumo cap. 4", "Lista de exercícios", "Imprimir apostila", "Mandar e-mail pro prof.", "Revisar flashcards",
                   "Comprar jaleco", "Ler artigo", "Separar marca-textos", "Agendar monitoria"],
-        "nicho": ["Ossos do crânio", "frontal, parietal, temporal", "occipital, esfenoide", "etmoide", "Suturas: coronal,",
-                  "sagital, lambdoide", "Fontanelas no bebê", "Revisar no atlas p. 32", "Pergunta pra monitoria"],
+        # quadros: a frase certa em cada quadro da página do nicho (palavras-chave, resumo, anotações), sem sorteio
+        "quadros": [["Ossos do neurocrânio", "Suturas do crânio", "O que são fontanelas?"],
+                    ["Fontanelas: espaços entre os ossos do crânio do bebê", "O neurocrânio protege o encéfalo"],
+                    ["O neurocrânio tem 8 ossos", "Pares: parietal e temporal", "Ímpares: frontal, occipital, esfenoide e etmoide",
+                     "Suturas: coronal, sagital e lambdoide", ("PROVA", "Revisar no atlas p. 32")]],
         "pilulas": ["PROVA", "ENTREGA", "AULA"], "frase": "um dia de cada vez",
     },
     "concurso": {
@@ -98,8 +101,10 @@ NICHOS = {
                    "Feira e flores", "Dia do sofá", "Planejar a semana"],
         "lista": ["Beber 2L de água", "Dormir antes da meia-noite", "Ligar pra mãe", "Organizar o quarto", "Meditar 10 min",
                   "Ler 20 páginas", "Caminhar no parque"],
-        "nicho": ["Voltei a caminhar", "e dormi melhor", "Me cobrei demais", "no trabalho", "Lição: pedir ajuda",
-                  "e respeitar meu tempo", "leve", "Mais pausas"],
+        # quadros: deu certo, não deu, lições, meu mês em uma palavra, próximo mês
+        "quadros": [["Voltei a caminhar", "Dormi melhor"], ["Me cobrei demais"], ["Pedir ajuda", ("PAUSA", "Respeitar meu tempo")],
+                    ["Leveza"], ["Fazer mais pausas"]],
+        "foto_nicho": (140, 113, 78),           # x, topo e largura: no vazio embaixo de "Áreas da vida", sem cobrir texto
         "pilulas": ["EU", "PAUSA", "TERAPIA"], "frase": "devagar também é caminho",
     },
     "leitura": {
@@ -198,7 +203,27 @@ def _linhas_tabela(mapa, f):
     return hs, [xa] + vs + [xb]
 
 
-def preencher(png, mapa, f, nome, textos, rnd, figurinhas=(), fotos=(), pilulas=(), cores_pilula=((240, 200, 210),), tabela=None):
+def _encurtar(s, fonte, larg):
+    while fonte.getlength(s) > larg and len(s) > 3: s = s[:-1]
+    return s
+
+
+CURTAS = ["Água", "Ler", "Sono"]               # hábitos: ao lado da foto só cabe uma palavra
+
+
+def _frase_inteira(s, pagina, vizinhas, textos, larg, k):
+    """(frase, fonte) para uma linha em que o texto não coube: nunca corta palavra. Tenta a própria frase, depois uma que ainda não
+    está na página, depois uma que não está no mesmo quadro; por último, uma palavra curta. A letra pode diminuir até 15%"""
+    outras = sorted(dict.fromkeys(textos), key=len, reverse=True)
+    for opcoes in ([s], [x for x in outras if x not in pagina], outras, CURTAS):
+        for tam in (18.5, 17, 15.8):
+            fonte = _fonte(tam * k, True)
+            for x in opcoes:
+                if x not in vizinhas and fonte.getlength(x) <= larg: return x, fonte
+    raise ValueError(f"nenhuma frase cabe inteira no lugar de {s!r}")
+
+
+def preencher(png, mapa, f, nome, textos, rnd, figurinhas=(), fotos=(), pilulas=(), cores_pilula=((240, 200, 210),), tabela=None, quadros=None):
     im = Image.open(io.BytesIO(png)).convert("RGBA"); k = im.width / f.w
     camada = Image.new("RGBA", im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(camada)
     px = lambda x, y: (x * k, (f.h - y) * k)
@@ -221,27 +246,47 @@ def preencher(png, mapa, f, nome, textos, rnd, figurinhas=(), fotos=(), pilulas=
         r = (b["x2"] - tam - 2, cy - tam / 2, b["x2"] - 2, cy + tam / 2)
         if r[3] > f.h - 100 or r[1] < 20 or any(_sobrepoe(r, o, 20) for o in ocupado): continue
         reserva[id(b)] = r; ocupado.append(r)
-    fila = list(textos); rnd.shuffle(fila); escritos = []
+    fila = list(textos); rnd.shuffle(fila); escritos = []; linhas = []
     fonte = _fonte(18.5 * k, True); fp = _fonte(12 * k, True)
-    for b in blocos:
+    if quadros and len(quadros) != len(blocos): raise ValueError(f"{nome}: {len(blocos)} quadros na página, {len(quadros)} com frases")
+    for b, frases in zip(blocos, quadros or ()):                             # frases escolhidas: cada uma no seu quadro
+        for y, s in zip(b["ys"], frases):
+            p, s = s if isinstance(s, tuple) else (None, s)
+            x0, yb = px(b["x1"] + 5 + rnd.uniform(0, 3), y + 2.5); pilula = None
+            if p: pilula = (x0, fp.getlength(p) + 14 * k, p); x0 += pilula[1] + 6 * k
+            ate = min([b["x2"] - 6] + [o[0] - 8 for o in ocupado if b["x1"] < o[0] < b["x2"] and o[1] - 10 < y + 20 and y - 4 < o[3] + 10])
+            if fonte.getlength(s) > ate * k - x0: raise ValueError(f"não cabe na linha: {s!r}")
+            linhas.append({"s": s, "curta": s, "x0": x0, "yb": yb, "x1": b["x1"], "y": y, "bloco": id(b), "pilula": pilula,
+                           "tinta": TINTA[0] if rnd.random() < 0.8 else TINTA[1]})
+    for b in () if quadros else blocos:
         n = quantos(nome, b, rnd)
         limite = (reserva[id(b)][0] - 8) if id(b) in reserva else b["x2"] - 6
         for o in ocupado[:len(fotos)]:                                   # não escreve por baixo da foto
             if o[0] > b["x1"] and _sobrepoe(o, (b["x1"], b["base"], b["x2"], b["topo"])): limite = min(limite, o[0] - 6)
         for y in b["ys"][:n]:
             if not fila: fila = list(textos); rnd.shuffle(fila)
-            usados = {e[5] for e in escritos}
+            usados = {e["curta"] for e in linhas}
             s = next((t for t in fila if t not in usados), fila[0]); fila.remove(s)
-            x0, yb = px(b["x1"] + 5 + rnd.uniform(0, 3), y + 2.5)
+            x0, yb = px(b["x1"] + 5 + rnd.uniform(0, 3), y + 2.5); pilula = None
             if pilulas and rnd.random() < (0.32 if nome in ("semana", "todo", "rotina") else 0.15) and limite - b["x1"] > 150:
                 p = rnd.choice(pilulas); wp = fp.getlength(p) + 14 * k
-                d.rounded_rectangle((x0, yb - 15.5 * k, x0 + wp, yb - 1 * k), radius=7.5 * k, fill=cores_pilula[pilulas.index(p) % len(cores_pilula)] + (255,))
-                d.text((x0 + 7 * k, yb - 15.8 * k), p, font=fp, fill=(55, 38, 48, 255)); x0 += wp + 6 * k
-            larg = limite * k - x0
-            while fonte.getlength(s) > larg and len(s) > 3: s = s[:-1]
-            tinta = TINTA[0] if rnd.random() < 0.8 else TINTA[1]
-            d.text((x0, yb - 22 * k), s, font=fonte, fill=tinta + (255,))
-            escritos.append((x0, yb, fonte.getlength(s), b["x1"], y, s))
+                pilula = (x0, wp, p); x0 += wp + 6 * k
+            # só a figurinha ou a foto na altura DESTA linha tira espaço dela ("curta" só decide o sorteio das próximas frases)
+            ate = min([b["x2"] - 6] + [o[0] - 8 for o in ocupado if b["x1"] < o[0] < b["x2"] and o[1] - 10 < y + 20 and y - 4 < o[3] + 10])
+            linhas.append({"s": s, "curta": _encurtar(s, fonte, limite * k - x0), "x0": x0, "yb": yb, "larg": ate * k - x0, "x1": b["x1"], "y": y, "bloco": id(b),
+                           "pilula": pilula, "tinta": TINTA[0] if rnd.random() < 0.8 else TINTA[1]})
+    prontas = [e for e in linhas if e["curta"] == e["s"]]                    # as que já estavam inteiras ficam como estão
+    for e in linhas:
+        s, letra, x0, yb = e["s"], fonte, e["x0"], e["yb"]
+        if e["curta"] != s:
+            vizinhas = {o["s"] for o in prontas if o["bloco"] == e["bloco"]}
+            s, letra = _frase_inteira(s, {o["s"] for o in prontas}, vizinhas, textos, e["larg"], k); prontas.append({**e, "s": s})
+        if e["pilula"]:
+            xp, wp, p = e["pilula"]
+            d.rounded_rectangle((xp, yb - 15.5 * k, xp + wp, yb - 1 * k), radius=7.5 * k, fill=cores_pilula[pilulas.index(p) % len(cores_pilula)] + (255,))
+            d.text((xp + 7 * k, yb - 15.8 * k), p, font=fp, fill=(55, 38, 48, 255))
+        d.text((x0, yb - 22 * k + fonte.getmetrics()[0] - letra.getmetrics()[0]), s, font=letra, fill=e["tinta"] + (255,))
+        escritos.append((x0, yb, letra.getlength(s), e["x1"], e["y"], s))
     if grade:   # tabela: célula por célula nas primeiras linhas; "ok" vira check na caixinha
         hs, bordas = grade
         pares = list(zip(hs, hs[1:])); alt = sorted(a_ - b_ for a_, b_ in pares)[len(pares) // 2]
@@ -256,7 +301,7 @@ def preencher(png, mapa, f, nome, textos, rnd, figurinhas=(), fotos=(), pilulas=
                     d.line([(cx - 5 * k, cyy), (cx - 1 * k, cyy + 5 * k), (cx + 8 * k, cyy - 8 * k)], fill=TINTA[0] + (255,), width=int(2.4 * k))
                     continue
                 x0, yb = px(c0 + 6, cy - 7)
-                while fonte.getlength(val) > (c1 - c0 - 10) * k and len(val) > 3: val = val[:-1]
+                if fonte.getlength(val) > (c1 - c0 - 10) * k: raise ValueError(f"não cabe na tabela: {val!r}")
                 d.text((x0, yb - 22 * k), val, font=fonte, fill=TINTA[0] + (255,))
                 escritos.append((x0, yb, fonte.getlength(val), c0, cy, val))
     # marca-texto em 2 ou 3 itens
@@ -265,7 +310,7 @@ def preencher(png, mapa, f, nome, textos, rnd, figurinhas=(), fotos=(), pilulas=
         dm.rounded_rectangle((x0 - 3 * k, yb - 14 * k, x0 + w + 3 * k, yb - 1 * k), radius=3 * k, fill=MARCA_TEXTO)
     im = Image.alpha_composite(im, marca)
     # checks nas bolinhas de tarefa ao lado de linhas escritas
-    feitos = [(e[3], e[4]) for e in escritos]
+    feitos = [] if quadros else [(e[3], e[4]) for e in escritos]             # planos para o mês que vem ainda não estão feitos
     for x, y, r in mapa.get("bolas", []):
         if any(abs(x + 10 - fx) < 8 and abs(y - 5 - fy) < 4 for fx, fy in feitos) and rnd.random() < 0.55:
             cx, cy = px(x, y)
@@ -274,9 +319,10 @@ def preencher(png, mapa, f, nome, textos, rnd, figurinhas=(), fotos=(), pilulas=
     # fotos coladas (polaroide com fita)
     for (foto, (fx, fy, fw, ang)) in fotos:
         ft = Image.open(foto).convert("RGB"); ft.thumbnail((int(fw * k), int(fw * k)))
-        pol = Image.new("RGBA", (ft.width + int(16 * k), ft.height + int(40 * k)), (255, 255, 255, 255))
-        pol.paste(ft, (int(8 * k), int(8 * k)))
-        fita = Image.new("RGBA", (int(60 * k), int(18 * k)), (240, 225, 190, 190))
+        m = k * fw / 170                                                     # moldura e fita na proporção da foto
+        pol = Image.new("RGBA", (ft.width + int(16 * m), ft.height + int(40 * m)), (255, 255, 255, 255))
+        pol.paste(ft, (int(8 * m), int(8 * m)))
+        fita = Image.new("RGBA", (int(60 * m), int(18 * m)), (240, 225, 190, 190))
         pol.alpha_composite(fita, ((pol.width - fita.width) // 2, 0))
         pol = pol.rotate(ang, expand=True, resample=Image.BICUBIC)
         sombra = Image.new("RGBA", pol.size, (0, 0, 0, 60)); sombra.putalpha(pol.getchannel("A").point(lambda v: 50 if v else 0))
@@ -288,14 +334,19 @@ def preencher(png, mapa, f, nome, textos, rnd, figurinhas=(), fotos=(), pilulas=
         cx, cy = px((r[0] + r[2]) / 2, (r[1] + r[3]) / 2); x0, y0 = int(cx - g.width / 2), int(cy - g.height / 2)
         sombra = Image.new("RGBA", g.size, (0, 0, 0, 0)); sombra.putalpha(g.getchannel("A").point(lambda v: 40 if v > 40 else 0))
         im.alpha_composite(sombra, (x0 + 3, y0 + 5)); im.alpha_composite(g, (x0, y0))
-    b = io.BytesIO(); im.convert("RGB").save(b, "PNG", optimize=True); return b.getvalue()
+    b = io.BytesIO(); im.convert("RGB").save(b, "PNG", optimize=True)
+    return b.getvalue(), [(yb - 22 * k, yb + 5 * k) for _, yb, *_ in escritos]
 
 
-def zoom(png, f, nome):
-    """recorte de meia página (a parte de cima, onde está o mais bonito) pra prévia no celular"""
+def zoom(png, f, nome, escritas=()):
+    """recorte de meia página (a parte de cima, onde está o mais bonito) pra prévia no celular; termina antes de uma linha
+    escrita à mão que ficaria pela metade (escritas = [(topo, base)] em pixels da página)"""
     im = Image.open(io.BytesIO(png)).convert("RGB"); k = im.width / f.w
     topo = 20 * k; alt = im.height * 0.52
-    c = im.crop((0, int(topo), im.width, int(topo + alt)))
+    fim = topo + alt
+    for a, b in sorted(escritas, reverse=True):
+        if a < fim < b: fim = a
+    c = im.crop((0, int(topo), im.width, int(fim)))
     c.thumbnail((1100, 1100), Image.LANCZOS)
     m = Image.new("L", c.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, c.width - 1, c.height - 1), radius=28, fill=255)
     o = Image.new("RGBA", c.size, (0, 0, 0, 0)); o.paste(c, (0, 0), m)
@@ -334,7 +385,7 @@ def fazer(nicho, saida=SAIDA, semente=7):
     pngs_fig = figurinhas_do_nicho(nicho, rec_ok)
     fotos = sorted(glob.glob(os.path.join(FOTOS, f"{nicho}-*.jpg")))
     os.makedirs(os.path.join(saida, nicho), exist_ok=True)
-    textos = {"semana": n["semana"] + n["lista"], "todo": n["lista"] + n["semana"], "rotina": n["semana"], "nicho": n["nicho"] or n["lista"]}
+    textos = {"semana": n["semana"] + n["lista"], "todo": n["lista"] + n["semana"], "rotina": n["semana"], "nicho": n.get("nicho") or n["lista"]}
     acento = tuple(int(n["tema"]["acentos"][0][i:i + 2], 16) for i in (1, 3, 5))
     cores = [acento, (255, 214, 165), (186, 222, 205)]                  # acento do tema + pêssego + menta
     for j, (nome, pag) in enumerate(alvo.items()):
@@ -344,11 +395,13 @@ def fazer(nicho, saida=SAIDA, semente=7):
         figs_pag = [pngs_fig[(j * 3 + q) % len(pngs_fig)] for q in range(qtd)] if pngs_fig else []
         fts = []
         if fotos and nome in ("semana", "nicho"):
-            fts = [(fotos[0], (f.w - 300, 330 if nome == "semana" else 420, 170, -5))]
-        cheio = preencher(png, mapa.get(pag, {}), f, nome, textos[nome], rnd, figs_pag, fts, n["pilulas"], cores,
-                          tabela=n.get("tabela") if nome == "nicho" else None)
+            fx, fy, fw = n.get("foto_nicho", (f.w - 300, 420, 170)) if nome == "nicho" else (f.w - 300, 330, 170)
+            fts = [(fotos[0], (fx, fy, fw, -5))]
+        cheio, escritas = preencher(png, mapa.get(pag, {}), f, nome, textos[nome], rnd, figs_pag, fts, n["pilulas"], cores,
+                                    tabela=n.get("tabela") if nome == "nicho" else None,
+                                    quadros=n.get("quadros") if nome == "nicho" else None)
         with open(os.path.join(saida, nicho, f"{nome}.png"), "wb") as arq: arq.write(ipad(cheio, largura=1100))
-        with open(os.path.join(saida, nicho, f"{nome}-zoom.png"), "wb") as arq: arq.write(zoom(cheio, f, nome))
+        with open(os.path.join(saida, nicho, f"{nome}-zoom.png"), "wb") as arq: arq.write(zoom(cheio, f, nome, escritas))
     return [os.path.join(saida, nicho, f"{x}.png") for x in alvo]
 
 

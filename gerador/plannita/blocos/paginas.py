@@ -710,7 +710,7 @@ def ciclo_estudos(x):
              valores={k: [m.nome, f"{m.horas:g} h"] for k, m in enumerate(mats)},
              cores_linhas={k: P.cor_materia(m.nome) for k, m in enumerate(mats)})
     for k, m in enumerate(mats):
-        yy = x.y - 30 - (k + 1) * rh + rh / 2; nb = min(16, math.ceil(m.horas * 2) if m.horas < 3 else math.ceil(m.horas))
+        yy = x.y - 30 - (k + 1) * rh + rh / 2; nb = math.ceil(m.horas)   # uma por hora; meia hora arredonda para cima
         r = min(8, rh * 0.2); _bolinhas(x, f.x0 + tw * 0.46 + 16, yy, nb, r, min(r * 3.2, tw * 0.5 / max(nb, 1)), P.cor_materia(m.nome))
     if fim > base:   # sobrou espaço: dois cartões que completam o ciclo
         w2 = (tw - 14) / 2; h2 = fim - 16 - base

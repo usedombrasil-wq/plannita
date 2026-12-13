@@ -230,8 +230,11 @@ def gerar_planner(receita, paginas_dela=False):
     buf = io.BytesIO(); paginas = P.montar(buf, f"{rec.capa.titulo} · Plannita")
     extra = {}
     if paginas_dela:
-        from .paginas_dela import candidatas
-        extra["candidatas"] = candidatas(P, rec)
+        try:
+            from .paginas_dela import candidatas
+            extra["candidatas"] = candidatas(P, rec)
+        except Exception as e:   # o planner dela sai do mesmo jeito; a prévia fica como é hoje
+            print("paginas_dela:", type(e).__name__)
     return buf.getvalue(), {
         **extra, "paginas": paginas, "arquivo": nome_arquivo(rec), "segundos": round(time.time() - inicio, 2),
         "formato": rec.formato, "tema": P.t.resumo(), "ajustes": P.t.ajustes, "pedido_id": rec.pedido_id or "",

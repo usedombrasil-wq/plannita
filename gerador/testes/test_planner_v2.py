@@ -188,6 +188,14 @@ class Servico(unittest.TestCase):
         self.assertEqual(pedir([edital, {"bloco": "notas"}], paginas_dela=True)["paginas_dela"], [])   # tópico do edital é sugestão nossa
         self.assertEqual(pedir([{"bloco": "notas"}, {"bloco": "rotina"}, {"bloco": "orcamento_mes"}], paginas_dela=True)["paginas_dela"], [])   # nada dela
 
+    def test_paginas_dela_com_erro_nao_derruba_a_previa(self):
+        from unittest import mock
+        hab = {"bloco": "rotina", "params": {"habitos": ["Regar as plantas", "Ligar para a vó", "Tocar violão"]}}
+        for alvo in ("plannita.paginas_dela.candidatas", "servico.escolher", "servico.imagens"):
+            with mock.patch(alvo, side_effect=RuntimeError("falhou")):
+                r = self.c.post("/gerar", json={"receita": receita(paginas=[{"bloco": "notas"}, hab]), "previa": True, "paginas_dela": True})
+            self.assertEqual(r.status_code, 200, alvo); self.assertEqual(len(r.json()["previa_png_base64"]), 2); self.assertFalse(r.json().get("paginas_dela"))
+
     def test_receita_reprovada_volta_422_com_problemas(self):
         r = self.c.post("/gerar", json={"receita": receita(paginas=[{"bloco": "horoscopo"}])})
         self.assertEqual(r.status_code, 422); self.assertIn("não existe", r.json()["problemas"][0])

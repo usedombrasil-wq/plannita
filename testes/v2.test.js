@@ -29,7 +29,7 @@ const RECEITA = { versao: 1, nome: 'Ana', ano: 2027, formato: 'deitado', tema: {
 
 // ------------------------------------------------------------------ gerador falso
 const chamadas = [];
-let receitaAjuste = null;
+let receitaAjuste = null; let falhaDela = false;
 const gerador = http.createServer((req, res) => {
   let corpo = '';
   req.on('data', (c) => { corpo += c; });
@@ -43,6 +43,7 @@ const gerador = http.createServer((req, res) => {
     }
     if (req.url === '/padrao') return json({ receita: { ...RECEITA, capa: { titulo: 'Planner padrão' } } });
     if (req.url === '/gerar') {
+      if (falhaDela && b.paginas_dela) { if (falhaDela === 'cai') return req.socket.destroy(); res.statusCode = 500; return json({ problemas: ['x'] }); }
       return json({ arquivo: `plannita-${b.produto}.${b.produto === 'figurinhas' ? 'zip' : 'pdf'}`, paginas: 12, arquivo_base64: Buffer.from(`%PDF ${b.produto}`).toString('base64'),
         previa_png_base64: b.previa ? [PNG.toString('base64'), PNG.toString('base64')] : [], info: { secoes_detalhe: [{ rotulo: 'Ano', descricao: '', paginas: 1 }] }, versao: 'teste',
         ...(b.paginas_dela ? { paginas_dela: [{ secao: 0, png_base64: PNG.toString('base64'), perto_base64: PNG.toString('base64') }] } : {}) });
@@ -794,6 +795,12 @@ t2('páginas dela na prévia: desligadas nada muda; ligadas vêm com a imagem; n
     await req('POST', `/api/pedido/${b.id}/fonte`, { fonte: 'casinha' }, { chave: b.chave });
     await ate(b.id, b.chave, (x) => x.status === 'previa');
     assert.ok(!('paginas_dela' in pedidos()[2].corpo)); assert.deepEqual(await ordens(b.id), [0, 1]);
+    for (falhaDela of ['erro', 'cai']) {                                                            // as páginas falharam: o MESMO planner, com a prévia de hoje
+      const f = await comPrevia(`falha-${falhaDela}@exemplo.com`); const x = (await req('GET', `/api/pedido/${f.id}`, undefined, { chave: f.chave })).json;
+      assert.equal(x.status, 'previa'); assert.equal(x.titulo, 'Rumo à posse'); assert.equal(x.erro, null); assert.deepEqual(x.secoes, [{ rotulo: 'Ano', paginas: 1 }]);
+      assert.deepEqual(await ordens(f.id), [0, 1]); assert.equal((await db.um('select origem from pedidos where id = $1', [f.id])).origem, 'ia');
+    }
+    falhaDela = false;
     const exs = async () => (await req('GET', `/api/pedido/${b.id}`, undefined, { chave: b.chave })).json.exemplos;      // dois temas: o principal primeiro
     await db.q(`update pedidos set receita = jsonb_set(receita::jsonb, '{nichos_exemplo}', '["empreendedora","estudante"]'), respostas = jsonb_set(respostas::jsonb, '{nichos}', '["faculdade"]') where id = $1`, [b.id]);
     assert.deepEqual(await exs(), ['estudante', 'empreendedora']);
@@ -802,5 +809,5 @@ t2('páginas dela na prévia: desligadas nada muda; ligadas vêm com a imagem; n
     process.env.PREVIA_PAGINAS_DELA = 'false';                                  // desligou depois: some na hora, sem refazer a prévia
     assert.ok(!('paginas_dela' in (await req('GET', `/api/pedido/${c.id}`, undefined, { chave: c.chave })).json));
     assert.deepEqual((await req('GET', `/api/pedido/${c.id}`, undefined, { chave: c.chave })).json.secoes, [{ rotulo: 'Ano', paginas: 1 }]);
-  } finally { if (antes === undefined) delete process.env.PREVIA_PAGINAS_DELA; else process.env.PREVIA_PAGINAS_DELA = antes; }
+  } finally { falhaDela = false; if (antes === undefined) delete process.env.PREVIA_PAGINAS_DELA; else process.env.PREVIA_PAGINAS_DELA = antes; }
 });

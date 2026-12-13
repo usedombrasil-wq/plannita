@@ -1,7 +1,8 @@
 """Protótipo: 1 ou 2 páginas de dentro, tiradas do PDF da própria pessoa, para a prévia (depois da capa e do índice).
 
 Só entra página em que o que ela contou aparece ESCRITO de verdade: as palavras dela (matérias, contas, hábitos...) são
-procuradas no texto do PDF pronto. Página só com título e linhas em branco não passa. Sem IA: usa o PDF já gerado.
+procuradas no texto do PDF pronto. Página só com título e linhas em branco não passa. O recorte do celular sempre
+começa no título da página e não corta texto no meio; página que não fica legível assim não entra. Sem IA: usa o PDF já gerado.
 
 candidatas(P, rec)        -> {"palavras": [...], "paginas": [{secao, rotulo, pagina}]}
 escolher(pdf, cand, n=2)  -> [{secao, rotulo, pagina, palavras, corte}]   (pode voltar vazio)
@@ -12,12 +13,16 @@ from .mockup import ipad
 from .verificar import TRAVA_PDFIUM
 
 FORA = {"calendario_ano", "notas", "divisoria", "sessao_livre", "figurinhas_kit",
+        "todo_blocos",          # só o nome dos blocos, e o resto é linha em branco: quase nada dela à vista
         "edital"}               # os tópicos do edital são sugestão da Plannita: não foi ela que contou
 NEUTROS = {"dias", "periodos", "intervalos", "formas", "colunas", "campos"}             # parâmetros que não dizem nada sobre ela
 COMUNS = {"notas", "outros", "outras entradas", "metas do mês", "prioridades"}
-LARG, ALT = 460, 300            # recorte do celular, em pontos do PDF: a letra fica perto de 8 px na tela
-TOPO, LADO = 62, 48             # o título e as abas laterais não contam como conteúdo dela
-MINIMO, NOVAS = 3, 2            # palavras dela à vista no recorte, e quantas a outra página ainda não mostrou
+ESQ, CIMA = 18, 12              # o recorte do celular sempre começa no canto do título da página
+LARG, FOLGA = 460, 30           # largura do recorte, em pontos do PDF (letra de 7 a 8 px na tela do celular), e quanto ela pode variar
+ALT, ALT_MIN = 530, 290         # altura: até um pouco depois da última palavra dela
+TITULO, TOPO = 62, 82           # até onde vai o título; as palavras dela só contam abaixo dos atalhos (Mês, Gastos...)
+LADO = 48                       # as abas laterais não contam
+MINIMO, NOVAS = 3, 2            # coisas dela à vista no recorte, e quantas a outra página ainda não mostrou
 
 
 def _palavras(v):
@@ -49,34 +54,41 @@ def candidatas(P, rec):
 
 
 def _achar(pagina, palavras):
-    """onde cada palavra dela está escrita no miolo da página: [(palavra, x0, y0, x1, y1)], com y contado de cima"""
+    """onde cada palavra dela está escrita no miolo da página: [(palavra, x0, y0, x1, y1)], com y contado de cima,
+    e as caixas de todo texto da página (para o recorte não cortar nenhum no meio)"""
     larg, alt = pagina.get_size(); texto = pagina.get_textpage(); achados = []
+    de_cima = lambda c: (c[0], alt - c[3], c[2], alt - c[1])
+    caixas = [de_cima(texto.get_rect(i)) for i in range(texto.count_rects())]
     tudo = texto.get_text_bounded().lower()
-    for w in palavras:
-        if w.lower() not in tudo: continue
+    for w in dict.fromkeys(p.lower() for p in palavras):
+        if w not in tudo: continue
         busca = texto.search(w, match_whole_word=True)
         while (o := busca.get_next()):
-            caixas = [texto.get_rect(i) for i in range(texto.count_rects(*o))]
-            if not caixas: continue
-            x0, x1 = min(c[0] for c in caixas), max(c[2] for c in caixas)
-            y0, y1 = alt - max(c[3] for c in caixas), alt - min(c[1] for c in caixas)
-            if y0 >= TOPO and x1 <= larg - LADO: achados.append((w, x0, y0, x1, y1))
+            cs = [de_cima(texto.get_rect(i)) for i in range(texto.count_rects(*o))]
+            if not cs: continue
+            a = (w, min(c[0] for c in cs), min(c[1] for c in cs), max(c[2] for c in cs), max(c[3] for c in cs))
+            if a[2] >= TOPO and a[3] <= larg - LADO: achados.append(a)
     texto.close()
-    return achados, larg, alt
+    # "Viagem" dentro de "Viagem de dezembro" é a mesma coisa dela, não duas
+    dentro = lambda a, b: len(a[0]) < len(b[0]) and a[1] >= b[1] - 1 and a[3] <= b[3] + 1 and a[2] >= b[2] - 3 and a[4] <= b[4] + 3
+    return [a for a in achados if not any(dentro(a, b) for b in achados)], caixas, larg, alt
 
 
-def _melhor_corte(achados, larg, alt, vistas):
-    """janela de LARG x ALT que mostra mais palavras dela ainda não vistas: (nota, palavras na janela, recorte)"""
-    novos = [a for a in achados if a[0] not in vistas]
-    melhor = None
-    for x in {a[1] for a in novos}:
-        for y in {a[2] for a in novos}:
-            cx, cy = max(0, min(x - 34, larg - LARG)), max(0, min(y - 48, alt - ALT))
-            dentro = {a[0] for a in achados if a[1] >= cx and a[3] <= cx + LARG - 10 and a[2] >= cy + 20 and a[4] <= cy + ALT - 8}
-            chave = (len(dentro - vistas) - cy / 100, -cx)           # perto do topo a página se explica: descer 100 pt só por 1 palavra a mais
-            if melhor is None or chave > melhor[0]: melhor = (chave, dentro, (cx, cy, cx + LARG, cy + ALT))
-    if not melhor: return 0, set(), None
-    return len(melhor[1] - vistas) + .25 * len(melhor[1] & vistas), melhor[1], melhor[2]
+def _corte(achados, caixas, larg, alt):
+    """recorte que começa no título e desce até as coisas dela: (palavras à vista, recorte) ou (vazio, None) se não ficar legível"""
+    vistos = [a for a in achados if a[3] <= ESQ + LARG + FOLGA - 8 and a[4] <= CIMA + ALT - 20]
+    if not vistos: return set(), None
+    baixo = min(max(CIMA + ALT_MIN, max(a[4] for a in vistos) + 30), CIMA + ALT, alt)
+    for c in sorted(caixas, key=lambda c: -c[1]):                                       # nem a última linha fica pela metade
+        if c[1] < baixo < c[3] + 3: baixo = c[1] - 4
+    faixa = [c for c in caixas if c[1] < baixo and c[0] >= ESQ]
+    if not any(c[3] <= TITULO and c[0] < larg / 3 for c in faixa): return set(), None   # sem título à vista, não serve
+    for dir in sorted(range(ESQ + LARG - FOLGA, ESQ + LARG + FOLGA + 1, 2), key=lambda d: abs(d - ESQ - LARG)):
+        if any(c[0] < dir < c[2] + 4 for c in faixa): continue                          # cortaria um texto no meio
+        if any(a[4] <= baixo and a[3] > dir - 4 for a in achados): return set(), None   # lista dela cortada do lado direito
+        dentro = {a[0] for a in vistos if a[4] <= baixo}
+        return dentro, (ESQ, CIMA, dir, baixo)
+    return set(), None
 
 
 def escolher(pdf, cand, n=2):
@@ -84,14 +96,13 @@ def escolher(pdf, cand, n=2):
     if not cand["palavras"]: return []
     with TRAVA_PDFIUM:
         doc = pdfium.PdfDocument(pdf)
-        lidas = [(c, *_achar(doc[c["pagina"]], cand["palavras"])) for c in cand["paginas"]]
+        lidas = [(c, *_corte(*_achar(doc[c["pagina"]], cand["palavras"]))) for c in cand["paginas"]]
         doc.close()
     saida, vistas = [], set()
     while len(saida) < n:
-        notas = [(*_melhor_corte(a, w, h, vistas), c) for c, a, w, h in lidas if c["pagina"] not in {s["pagina"] for s in saida}]
-        notas = [x for x in notas if len(x[1]) >= MINIMO and len(x[1] - vistas) >= NOVAS]
-        if not notas: break
-        _, dentro, corte, c = max(notas, key=lambda x: x[0])
+        boas = [x for x in lidas if len(x[1]) >= MINIMO and len(x[1] - vistas) >= NOVAS and x[0]["pagina"] not in {s["pagina"] for s in saida}]
+        if not boas: break
+        c, dentro, corte = max(boas, key=lambda x: len(x[1] - vistas) + .25 * len(x[1] & vistas))
         vistas |= dentro
         saida.append({**c, "palavras": sorted(dentro), "corte": corte})
     return saida

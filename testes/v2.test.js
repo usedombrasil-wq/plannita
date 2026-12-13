@@ -350,16 +350,30 @@ t2('funil da prévia: por pessoa, dia da primeira prévia, página de venda sepa
   await evt('planner_pagamento_erro', vidN(4), '2026-12-12T18:03:00-03:00', { path: '/montar', props: { motivo: 'stripe' } });
   await evt('planner_pagamento_erro', vidN(5), '2026-12-12T18:03:00-03:00', { path: '/montar', props: { motivo: 'sem_aceite' } });
   await evt('planner_preco_visto', vidN(6), '2026-12-12T18:02:00-03:00', { path: '/montar', props: { onde: 'previa_fixa' } });
+  // 5 clicou nos dois botões; 6 também viu o de cima (segue contando como "só na barra dos cookies")
+  await evt('planner_quero_clique', vidN(5), '2026-12-12T18:02:00-03:00', { path: '/montar', props: { onde: 'previa_topo' } });
+  await evt('planner_preco_visto', vidN(6), '2026-12-12T18:02:00-03:00', { path: '/montar', props: { onde: 'previa_topo' } });
   for (const n of [5, 6]) await evt('planner_previa_saiu', vidN(n), '2026-12-12T18:04:00-03:00', { path: '/montar', props: { tipo: 'viu_preco' } });   // 5 voltou e clicou: não conta
   for (const n of [5, 6]) await evt('planner_exemplos_vistos', vidN(n), '2026-12-12T18:03:00-03:00', { path: '/montar' });
   m = await resumo('tudo');
   const t = m.previa.total;
   assert.deepEqual([t.exemplos, t.exemplos_quero], [2, 1]);
   assert.deepEqual([t.saiu, t.saiu_viu_preco, t.preco_fixo], [1, 1, 1]);
+  assert.deepEqual([t.quero_topo, t.quero_fim, t.preco_so_topo], [1, 3, 0]);
+  assert.match(pagina(m), /Clicaram no de cima: 1\. Clicaram no do fim: 3\./);
   assert.deepEqual([t.previa, t.quero, t.medidos, t.quero_medido, t.finalizar, t.pagamento, t.pagou], [6, 3, 3, 2, 2, 2, 1]);
   assert.deepEqual([t.erro, t.erro_sem_pagar, t.sem_aceite, t.sem_aceite_parou], [1, 1, 1, 1]);
   assert.ok(t.previa >= t.preco && t.preco >= t.quero && t.quero >= t.pagamento && t.pagamento >= t.pagou);
   assert.match(pagina(m), /só desde 12\/12, 18:00[\s\S]{0,120}2 de 2/);
+  // 7 só viu o botão de cima, 8 clicou só nele: contam como viu o preço e como Quero
+  for (const n of [7, 8]) { await evt('planner_previa_vista', vidN(n), '2026-12-12T18:05:00-03:00', NA); await evt('planner_preco_visto', vidN(n), '2026-12-12T18:05:00-03:00', { path: '/montar', props: { onde: 'previa_topo' } }); }
+  await evt('planner_quero_clique', vidN(8), '2026-12-12T18:06:00-03:00', { path: '/montar', props: { onde: 'previa_topo' } });
+  const d = (await resumo('tudo')).previa.total;
+  assert.deepEqual([d.previa - t.previa, d.preco - t.preco, d.quero - t.quero, d.quero_topo, d.quero_fim, d.preco_so_topo], [2, 2, 1, 2, 3, 2]);
+  // 9 tocou no botão preso no rodapé (aviso de cookies aberto): é Quero, mas não é clique no do fim
+  await evt('planner_previa_vista', vidN(9), '2026-12-12T18:05:00-03:00', NA); await evt('planner_quero_clique', vidN(9), '2026-12-12T18:06:00-03:00', { path: '/montar', props: { onde: 'previa_fixa' } });
+  const b = (await resumo('tudo')).previa.total;
+  assert.deepEqual([b.quero - d.quero, b.quero_barra, b.quero_fim, b.quero_topo], [1, 1, 3, 2]);
 });
 
 t2('funil da prévia: testes do time saem da conta (botão do painel e METRICAS_TIME_EMAILS) e nenhum e-mail aparece', async () => {

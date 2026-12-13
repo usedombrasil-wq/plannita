@@ -435,6 +435,15 @@
       + (ss.length ? '<p class="etiqueta-exemplo">O que já está escrito vem pronto no seu planner. As linhas em branco são pra você preencher.</p>' : '');
   }
 
+  const textoQuero = (p) => (p.pago ? 'Ver meus arquivos' : `Quero o meu planner · ${preco('planner')}`);
+  // logo depois do título: o que foi montado para ela e, se faltou contar alguma coisa, a frase e o caminho até o campo de ajuste
+  function blocoExplicacao(p, podeAjustar) {
+    const e = p.explicacao || (p.observacao ? { feito: p.observacao, falta: '' } : null);
+    if (!e) return '';
+    return `<div class="observacao">${e.feito ? `<p>${esc(e.feito)}</p>` : ''}${e.falta ? `<p>${esc(e.falta)}</p>` : ''}
+      ${e.falta && podeAjustar ? '<button type="button" class="pl-btn pl-btn--secondary" id="contar">Contar agora</button>' : ''}</div>`;
+  }
+
   let previaVista = false;
   // saída da prévia sem clicar em "Quero" (fechou, trocou de app ou voltou): uma vez por visita, só no nosso banco.
   // sendBeacon no visibilitychange é o que o iPhone ainda entrega quando a pessoa fecha o app.
@@ -498,11 +507,11 @@
     mostrar(`<div class="topo-passo" style="justify-content:space-between"><button class="voltar" type="button" aria-label="Voltar" data-voltar="sair">${ICONE.voltar}</button>
         <span class="selo">Feito só pra você</span></div>
       <h1 class="t1 menor">Olha o seu planner${nome ? ', ' + esc(nome) : ''}</h1>
+      ${blocoExplicacao(p, restam > 0 && !p.pago)}
       <div class="previa-dela">${Array.from({ length: Math.min(n, 2) }, (_, i) => `<figure class="pag-previa">
         <figcaption>${['A sua capa', 'O seu índice'][i] || 'Página ' + (i + 1)}</figcaption>
-        <a href="${img(i, p.v)}" target="_blank" rel="noopener"><img src="${img(i, p.v)}" alt="${['Capa', 'Índice'][i] || 'Página'} do seu planner" ${i ? 'loading="lazy"' : ''}></a></figure>`).join('')}${paginasDela(p)}</div>
+        <a href="${img(i, p.v)}" target="_blank" rel="noopener"><img src="${img(i, p.v)}" alt="${['Capa', 'Índice'][i] || 'Página'} do seu planner" ${i ? 'loading="lazy"' : ''}></a></figure>${i ? '' : `<button class="pl-btn pl-btn--primary" id="quero-topo" type="button">${textoQuero(p)}</button>`}`).join('')}${paginasDela(p)}</div>
       ${blocoExemplos(p)}
-      ${p.observacao ? `<p class="observacao">${esc(p.observacao)}</p>` : ''}
       <h2 class="t2">O que vem dentro</h2>
       <ul class="lista-secoes">${(p.secoes || []).map((s, i) => `<li><span><span class="bolinha" style="background:${COR_SECAO[i % COR_SECAO.length]}"></span>${esc(s.rotulo)}</span>
         <span class="pg">${s.paginas} ${s.paginas === 1 ? 'página' : 'páginas'}</span></li>`).join('')}
@@ -510,14 +519,14 @@
       <h2 class="t2">Letra dos títulos</h2>
       ${blocoFontes(p.fonte)}
       <p class="nota" style="text-align:left;margin:6px 0 0">Trocar a letra é na hora e não gasta ajuste.</p>
-      <h2 class="t2" style="margin-bottom:6px">Quer mudar alguma coisa?</h2>
+      <h2 class="t2" id="titulo-ajuste" style="margin-bottom:6px;scroll-margin-top:16px">Quer mudar alguma coisa?</h2>
       <p class="sub" style="font-size:14px;line-height:20px;margin-bottom:10px">${restam > 0 ? `Escreve aqui e a gente refaz a prévia. Você ainda tem ${restam} ${restam === 1 ? 'ajuste' : 'ajustes'}.` : 'Você já usou os 3 ajustes deste planner.'}</p>
       ${restam > 0 ? `<div class="ajuste"><label for="ajuste" style="position:absolute;width:1px;height:1px;overflow:hidden">Seu ajuste</label>
         <input class="entrada" id="ajuste" maxlength="400" placeholder="Ex.: tira a água e põe treino">
         <button type="button" class="pl-btn pl-btn--secondary" id="ajustar">Ajustar</button></div>` : ''}
       <p class="erro" id="erro" role="alert">${p.erro ? esc(p.erro) : ''}</p>
       <div class="rodape-botoes">
-        <button class="pl-btn pl-btn--primary" id="quero" type="button">${p.pago ? 'Ver meus arquivos' : `Quero o meu planner · ${preco('planner')}`}</button>
+        <button class="pl-btn pl-btn--primary" id="quero" type="button">${textoQuero(p)}</button>
         <span class="nota">O PDF final é igualzinho a esta prévia.</span></div>${perguntar(p) ? blocoFaltou() : ''}`, 'previa');
     if ($('faltou')) ligarFaltou(p);
     if (!previaVista) { previaVista = true; previaDesde = Date.now(); PL.evento('planner_previa_vista', {}, p.nicho); }
@@ -527,6 +536,12 @@
       precoNaPrevia = true;
       PL.evento('planner_preco_visto', document.body.classList.contains('aviso-sobre-barra') ? { onde: 'previa_fixa' } : {}, p.nicho);
     });
+    // o botão de cima também mostra o preço: registro separado, para "chegou ao botão do fim" continuar comparável com antes
+    if (!p.pago) PL.quandoVisivel($('quero-topo'), () => { precoNaPrevia = true; PL.evento('planner_preco_visto', { onde: 'previa_topo' }, p.nicho); });
+    if ($('contar')) $('contar').onclick = () => {
+      $('ajuste').focus({ preventScroll: true });                               // dentro do toque: é o que abre o teclado no iPhone
+      $('titulo-ajuste').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    };
     $('fontes').addEventListener('click', async (e) => {
       const b = e.target.closest('.fonte'); if (!b || b.getAttribute('aria-pressed') === 'true' || p.pago) return;
       est.fonte = b.dataset.f; salvar();
@@ -539,12 +554,15 @@
       try { await api(`/api/pedido/${est.pedido}/ajuste`, { texto }, { chave: chave() }); esperarRefazer('Refazendo a sua prévia…'); }
       catch (er) { avisarErro(er.message); }
     };
-    $('quero').onclick = () => {
+    const quero = (onde) => () => {
       if (p.pago) { location.href = `/prontinho?pedido=${est.pedido}`; return; }
-      PL.evento('planner_quero_clique', { onde: 'previa' }, p.nicho);
+      PL.evento('planner_quero_clique', { onde }, p.nicho);
       clicouQuero = true;
       ir('finalizar');
     };
+    // preso no rodapé pelo aviso de cookies, o toque não é de quem chegou ao fim da página
+    $('quero').onclick = () => quero(document.body.classList.contains('aviso-sobre-barra') ? 'previa_fixa' : 'previa')();
+    $('quero-topo').onclick = quero('previa_topo');
   }
 
   // exemplos vistos: só depois que a capa e o índice carregaram (antes disso os exemplos sobem sozinhos na tela) e com 1 s à vista

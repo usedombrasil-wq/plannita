@@ -77,6 +77,22 @@ class Exemplos(unittest.TestCase):
         self.assertTrue(all("properties" in c["params"] or c["params"].get("type") == "object" for c in cat))
 
 
+class CicloDeEstudos(unittest.TestCase):
+    def test_uma_bolinha_por_hora_deitado_e_em_pe(self):
+        from unittest import mock
+        from plannita.blocos import paginas
+        casos = {0.5: 1, 1: 1, 1.5: 2, 2: 2, 3: 3, 12: 12}
+        mats = [{"nome": f"Matéria {k}", "horas": h} for k, h in enumerate(casos)]
+        for formato in ("deitado", "em_pe"):
+            with self.subTest(formato=formato), mock.patch.object(paginas, "_bolinhas", wraps=paginas._bolinhas) as desenha:
+                gerar_planner(receita(formato=formato, paginas=[{"bloco": "ciclo_estudos", "params": {"materias": mats}}]))
+                self.assertEqual([c.args[3] for c in desenha.call_args_list], list(casos.values()))
+                for c in desenha.call_args_list:
+                    x, cx, _, n, r, passo = c.args[:6]; tw = x.f.largura - (0 if x.f.em_pe else 266)
+                    self.assertGreater(passo, 2 * r)                                      # não encostam uma na outra
+                    self.assertLess(cx + (n - 1) * passo + r, x.f.x0 + tw)                # cabem na coluna
+
+
 class Checagem(unittest.TestCase):
     def reprova(self, r, trecho):
         res = checar(r)

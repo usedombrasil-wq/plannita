@@ -173,6 +173,7 @@ app.get('/prontinho', pagina('prontinho.html'));
 app.get('/entrar', pagina('entrar.html'));
 app.get('/meus-planners', pagina('meus-planners.html'));
 app.get('/healthz', (req, res) => res.send('ok'));
+app.use(require('./lib/ponte-fe').router); // Plannita Fé: desligada sem FE_PONTE_TOKEN
 app.use(v2.router);
 // ---------------------------------------------------------------- admin: palavras pedidas sem enfeite
 // Desligada (404) enquanto ADMIN_SENHA não existir. Login: usuário qualquer, senha = ADMIN_SENHA (HTTP Basic).

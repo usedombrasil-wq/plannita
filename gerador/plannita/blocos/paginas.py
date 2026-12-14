@@ -64,7 +64,11 @@ def capa(x):
     r = x.receita
     sub = r.capa.subtitulo or ""
     nome = r.nome if r.nome and r.nome.split(" ")[0].lower() not in (sub + " " + r.capa.titulo).lower() else None
-    desenhar_capa(x.c, x.t, x.f, r.capa.titulo, sub, nome, ano=r.ano)
+    if r.modelo_capa:   # capas v3: só chega aqui com a flag CAPAS_V3 ligada (planner.gerar_planner)
+        from ..capas3 import desenhar
+        desenhar(x.c, x.t, x.f, r)
+    else:
+        desenhar_capa(x.c, x.t, x.f, r.capa.titulo, sub, nome, ano=r.ano)
     link(x.c, "indice", 0, 0, x.f.w, x.f.h)
 
 

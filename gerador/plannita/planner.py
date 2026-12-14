@@ -232,9 +232,11 @@ def nome_arquivo(rec, sufixo=""):
     return re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 _.-]", "", base)).strip() + ".pdf"
 
 
-def gerar_planner(receita, paginas_dela=False):
+def gerar_planner(receita, paginas_dela=False, capas_v3=None):
     """receita: dict ou Receita. Confere (checagem completa) e devolve (bytes do PDF, info).
-    paginas_dela: info["candidatas"] diz de onde podem sair as páginas de dentro da prévia (plannita/paginas_dela.py)."""
+    paginas_dela: info["candidatas"] diz de onde podem sair as páginas de dentro da prévia (plannita/paginas_dela.py).
+    A capa é decidida pela receita: com modelo_capa, sai a capa v3; sem ele, a de antes. A flag CAPAS_V3 só decide se
+    pedidos NOVOS ganham esses campos (/receita e /padrao); `capas_v3` fica só por compatibilidade e é ignorado."""
     from .checagem import checar
     inicio = time.time()
     res = checar(receita)
@@ -251,10 +253,31 @@ def gerar_planner(receita, paginas_dela=False):
             print("paginas_dela:", type(e).__name__)
     return buf.getvalue(), {
         **extra, "paginas": paginas, "arquivo": nome_arquivo(rec), "segundos": round(time.time() - inicio, 2),
-        "formato": rec.formato, "tema": P.t.resumo(), "ajustes": P.t.ajustes, "pedido_id": rec.pedido_id or "",
+        "formato": rec.formato, "tema": P.t.resumo(), "modelo_capa": rec.modelo_capa, "ajustes": P.t.ajustes, "pedido_id": rec.pedido_id or "",
         "secoes": [s[0] for s in P.secoes], "avisos": res.avisos, "previa": paginas_previa(P),
         "secoes_detalhe": [{"rotulo": s[0], "descricao": s[2] if len(s) > 2 else "", "paginas": s[3] if len(s) > 3 else 1}
                            for s in P.secoes]}
+
+
+def capas_v3_previa(receita, escala=1.0):
+    """capas v3 da prévia: {modelo: PNG} dos três modelos, para a cliente trocar com um toque sem chamar a IA.
+    Cada uma sai do mesmo caminho do PDF (bloco "capa" num Planner do mesmo tema e formato, mesmo rasterizador):
+    a do modelo escolhido é idêntica, pixel a pixel, à página 1 do PDF (testes/test_capas_v3.py)."""
+    from .capas3 import MODELOS
+    from .checagem import checar
+    from .verificar import png_paginas
+    res = checar(receita)
+    if not res.ok: raise ErroReceita(res.problemas)
+    saida = {}
+    for m in MODELOS:
+        rec = res.receita.model_copy(update={"modelo_capa": m})
+        t = tema_da_receita(rec.tema.model_dump(exclude_none=True)); f = formato_de(rec.formato)
+        P = Planner(t, f, rec.ano, rec.mes_inicio, rec.semana_comeca, rec.nome or "")
+        P.add("capa", lambda c, P=P, t=t, f=f, rec=rec: _desenhar(P, BLOCOS["capa"], Ctx(P=P, t=t, f=f, receita=rec, i=0, n=1, mes=None), c))
+        P.add("indice", lambda c: None)   # só para o toque da capa ter destino; não muda a página 1
+        buf = io.BytesIO(); P.montar(buf, f"{rec.capa.titulo} · Plannita")
+        saida[m] = png_paginas(buf.getvalue(), [0], escala)[0]
+    return saida
 
 
 COMUNS = {"Ano", "Mês", "Semana", "Notas"}

@@ -159,6 +159,21 @@ class CasosDificeis(unittest.TestCase):
         self.assertEqual(capas3.modelo_padrao(r), "ano")   # sem nome não tem inicial
 
 
+class Cores(unittest.TestCase):
+    def test_tinta_da_familia_do_fundo(self):
+        """tinta neutra na receita: a capa usa a marca escurecida (como nas referências); tinta colorida fica"""
+        import colorsys
+        from plannita.cores import H, contraste
+        rec = checar(receita(tema={"fundo": "#FFF3F6", "tinta": "#3B332E", "marca": "#E8A0B4"})).receita
+        fundo, tinta = capas3.cores(None, rec)
+        h_t, _, s_t = colorsys.rgb_to_hls(tinta.red, tinta.green, tinta.blue)
+        h_m, _, _ = colorsys.rgb_to_hls(*(v / 255 for v in (0xE8, 0xA0, 0xB4)))
+        self.assertGreater(s_t, 0.3); self.assertLess(abs(h_t - h_m), 0.04)
+        self.assertGreaterEqual(contraste(tinta, fundo), 4.5); self.assertGreaterEqual(contraste(tinta, capas3.PAPEL_ETIQUETA), 4.5)
+        rec = checar(receita(tema={"fundo": "#DCE8FA", "tinta": "#173378", "marca": "#173378"})).receita
+        self.assertEqual(capas3.cores(None, rec), (H("#DCE8FA"), H("#173378")))
+
+
 class Figurinhas(unittest.TestCase):
     def test_tema_sem_figurinha_usa_par_neutro(self):
         r = checar(receita(titulo="Surf e campeonatos", figs=[])).receita

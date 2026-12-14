@@ -106,10 +106,29 @@ def cores(t, rec):
         fundo = misturar(white, marca, 0.2)
         if luminancia(fundo) < 0.6: fundo = misturar(white, marca, 0.12)
     tinta = H(tm.tinta) if tm.tinta else None
+    # tinta neutra (cinza, quase preto): nas referências a tinta é sempre da mesma família do fundo, então sai da marca
+    if tinta is not None and _neutra(tinta) and not _neutra(marca, 0.12): tinta = None
     if tinta is None or contraste(tinta, fundo) < 4.5 or contraste(tinta, PAPEL_ETIQUETA) < 4.5:
-        base = marca if luminancia(marca) < 0.5 else misturar(marca, Color(0, 0, 0), 0.35)
-        tinta = ajustar(base, [fundo, PAPEL_ETIQUETA], 5.0)
+        tinta = _tinta_da_marca(marca, [fundo, PAPEL_ETIQUETA])
     return fundo, tinta
+
+
+def _tinta_da_marca(marca, contra, minimo=5.0):
+    """a cor da marca, funda e viva (como #941E3B, #173378): mesmo matiz, saturação de pelo menos 0,55, e a
+    luminosidade descendo até dar leitura sobre o fundo e a etiqueta"""
+    import colorsys
+    h, l, sat = colorsys.rgb_to_hls(marca.red, marca.green, marca.blue)
+    sat = max(sat, 0.55) if sat >= 0.08 else sat
+    for k in range(int(min(l, 0.42) * 100), 4, -1):
+        cor = Color(*colorsys.hls_to_rgb(h, k / 100, sat))
+        if all(contraste(cor, f) >= minimo for f in contra): return cor
+    return ajustar(marca, contra, minimo)
+
+
+def _neutra(cor, limite=0.3):
+    import colorsys
+    _, l, sat = colorsys.rgb_to_hls(cor.red, cor.green, cor.blue)
+    return sat < limite or l < 0.1 or l > 0.95
 
 
 # ===================================================================== desenho no espaço da referência

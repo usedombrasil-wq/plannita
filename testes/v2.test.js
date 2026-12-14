@@ -577,6 +577,22 @@ t2('webhook do Stripe: sessão ainda não paga (unpaid) não marca pago', async 
   assert.equal((await db.um('select status from pedidos')).status, 'previa');
 });
 
+t2('webhook do Stripe: compra da Plannita Fé (produto=fe, sem pedido_id) é ignorada pelo planner', async () => {
+  const p = await comPrevia('ana@exemplo.com');
+  const sessao = { id: 'cs_test_fe', payment_status: 'paid', amount_total: 3990, customer_email: 'ana@exemplo.com',
+    metadata: { produto: 'fe', biblia: 'ana-abcdefghijklmnop', purchase_event_id: 'pur_fe_teste_123' } };
+  for (const type of ['checkout.session.completed', 'checkout.session.async_payment_succeeded']) {
+    const ev = { id: `evt_fe_${type}`, type, data: { object: sessao } };
+    const cru = JSON.stringify(ev); const t = Math.floor(Date.now() / 1000);
+    const sig = crypto.createHmac('sha256', 'whsec_teste').update(`${t}.${cru}`).digest('hex');
+    assert.equal((await req('POST', '/api/stripe/webhook', cru, { cabecalhos: { 'Stripe-Signature': `t=${t},v1=${sig}` } })).status, 200);
+  }
+  assert.equal((await db.um('select status from pedidos where id = $1', [p.id])).status, 'previa');
+  assert.equal((await db.um("select count(*)::int as n from eventos where nome = 'planner_pagou'")).n, 0);
+  await espera(100);
+  assert.ok(!emails().some((e) => e.modelo === 'entrega'));
+});
+
 // ------------------------------------------------------------------ login por código
 async function entrar(email, ip = '10.1.1.1') {
   await req('POST', '/api/entrar', { email }, { ip });

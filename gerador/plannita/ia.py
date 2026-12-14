@@ -29,6 +29,7 @@ from .planner import AUTOMATICOS
 NICHOS_EXEMPLO = ("estudante", "concurso", "mae_casa", "empreendedora", "financas", "bemestar", "leitura")
 from .tema import BASES, CAPAS_LIVRE, DESCRICAO_CAPAS, PRESETS, SITE, TEXTURAS
 from .biblioteca import CONTEXTO
+from . import capas3
 
 log = logging.getLogger("plannita.ia")
 
@@ -116,8 +117,9 @@ def _enum(valores, desc=None):
 BLOCOS_IA = [n for n in BLOCOS if n not in AUTOMATICOS]   # capa e índice entram sozinhos
 
 
-@functools.lru_cache(maxsize=1)
-def schema_ia():
+@functools.lru_cache(maxsize=2)
+def schema_ia(capas_v3=False):
+    """capas_v3: flag CAPAS_V3 (ganha modelo_capa e figurinhas_capa); desligada, o schema é o de sempre"""
     cor = "cor #RRGGBB; vazio usa a da base"
     tema = _obj({
         "base": _enum(BASES, "base visual"),
@@ -144,7 +146,7 @@ def schema_ia():
         "quantidade": {"type": "integer", "description": "quantas páginas iguais (1 a 60); 1 quando repete"},
         "params_json": _s("parâmetros do bloco como objeto JSON em texto, seguindo o catálogo; '{}' se não tiver"),
     })
-    return _obj({
+    props = {
         "tema": tema,
         "capa": _obj({"titulo": _s("título da capa (até 40 letras)"), "subtitulo": _s("até 60 letras; vazio se não tiver")}),
         "materias_citadas": _lista({"type": "string"}, "matérias ou disciplinas que a cliente citou pelo nome, do jeito dela "
@@ -166,11 +168,13 @@ def schema_ia():
             "figurinhas": _obj({"palavras": _lista({"type": "string"}, "etiquetas curtas (até 24, até 18 letras cada)"),
                                 "frases": _lista({"type": "string"}, "frases de incentivo (até 8, até 32 letras cada)")}),
         }),
-    })
+    }
+    if capas_v3: props.update(capas3.schema_ia())
+    return _obj(props)
 
 
 # ===================================================================== receita <-> formato da IA
-def para_ia(rec):
+def para_ia(rec, capas_v3=False):
     """Receita (dict) -> formato da IA. Usado nos exemplos do prompt e no ajuste."""
     tm = rec.get("tema") or {}
     tema = {"base": tm.get("base", "livre"), **{k: tm.get(k) or "" for k in ("fundo", "papel", "tinta", "marca")},
@@ -184,7 +188,7 @@ def para_ia(rec):
                 "params_json": json.dumps(p.get("params") or {}, ensure_ascii=False)}
                for p in rec.get("paginas", []) if p.get("bloco") not in AUTOMATICOS]
     ex = rec.get("extras") or {}; cad = ex.get("caderno") or {}; fig = ex.get("figurinhas") or {}
-    return {"tema": tema, "capa": {"titulo": rec["capa"]["titulo"], "subtitulo": rec["capa"].get("subtitulo") or ""},
+    out = {"tema": tema, "capa": {"titulo": rec["capa"]["titulo"], "subtitulo": rec["capa"].get("subtitulo") or ""},
             "materias_citadas": list(rec.get("_materias_citadas") or []),
             "mes_inicio": rec.get("mes_inicio", 1) if rec.get("mes_inicio", 1) != 1 else 0,
             "figurinhas_kits": list(rec.get("figurinhas_kits") or []),
@@ -195,6 +199,8 @@ def para_ia(rec):
             "extras": {"caderno": {"materias": list(cad.get("materias") or []), "estilo": cad.get("estilo", "pautada"),
                                    "paginas_por_materia": cad.get("paginas_por_materia", 8)},
                        "figurinhas": {"palavras": list(fig.get("palavras") or []), "frases": list(fig.get("frases") or [])}}}
+    if capas_v3: out.update(capas3.para_ia(rec))
+    return out
 
 
 def _curto(s, n):
@@ -208,7 +214,7 @@ def _curto(s, n):
     return corte if len(corte) >= n * 0.5 else s[:n].rstrip()
 
 
-def da_ia(d, r, base_fixa=None):
+def da_ia(d, r, base_fixa=None, capas_v3=False):
     """Formato da IA -> receita (dict). Devolve (receita, problemas de leitura dos params)."""
     problemas = []; tm = d.get("tema") or {}
     tema = {"base": base_fixa or tm.get("base") or "livre"}
@@ -260,6 +266,7 @@ def da_ia(d, r, base_fixa=None):
                                   "paginas_por_materia": cad.get("paginas_por_materia") or 8},
                       "figurinhas": {"palavras": [_curto(w, 18) for w in fig.get("palavras") or [] if w.strip()],
                                      "frases": [_curto(w, 32) for w in fig.get("frases") or [] if w.strip()]}}}
+    if capas_v3: rec.update(capas3.da_ia(d))
     return rec, problemas
 
 
@@ -462,7 +469,7 @@ def _texto_catalogo():
     return "\n".join(linhas)
 
 
-def _receita_exemplo(arquivo, extra, resp=None):
+def _receita_exemplo(arquivo, extra, resp=None, capas_v3=False):
     resp = resp or {}
     with open(os.path.join(PASTA_EXEMPLOS, arquivo), encoding="utf-8") as f:
         rec = json.load(f)
@@ -476,12 +483,12 @@ def _receita_exemplo(arquivo, extra, resp=None):
     rec["_materias_citadas"] = extra.get("materias_citadas", [])
     rec["nichos_exemplo"] = extra.get("nichos_exemplo", ["estudante"])
     rec["figurinhas_kits"] = extra.get("figurinhas_kits", [])
-    return para_ia(rec)
+    return para_ia(rec, capas_v3)
 
 
-@functools.lru_cache(maxsize=1)
-def prompt_sistema():
-    """Texto fixo, igual byte a byte em toda chamada (é o que vai em cache)."""
+@functools.lru_cache(maxsize=2)
+def prompt_sistema(capas_v3=False):
+    """Texto fixo, igual byte a byte em toda chamada (é o que vai em cache). Um texto por estado da flag CAPAS_V3."""
     bases = "\n".join(f"- {b}: fundo {p['fundo']}, tinta {p['tinta']}, marca {p['marca']}, títulos {p['fonte_titulo']}, "
                       f"texto {p['fonte_texto']}" for b, p in PRESETS.items())
     estet = ", ".join(f"{k} -> {v}" for k, v in SITE.items())
@@ -489,7 +496,7 @@ def prompt_sistema():
     exemplos = []
     for arquivo, resp, extra in EXEMPLOS:
         exemplos.append("### Respostas\n" + mensagem_respostas(Respostas(**resp)) + "\n### Receita\n"
-                        + json.dumps(_receita_exemplo(arquivo, extra, resp), ensure_ascii=False, separators=(",", ":")))
+                        + json.dumps(_receita_exemplo(arquivo, extra, resp, capas_v3), ensure_ascii=False, separators=(",", ":")))
     return "\n\n".join([
         REGRAS, AJUSTE,
         "## Catálogo de blocos (o params_json de cada página segue o schema do bloco)\n" + _texto_catalogo(),
@@ -498,6 +505,7 @@ def prompt_sistema():
         "## Fontes\nTítulo: " + ", ".join(fontes.TITULO) + "\nTexto: " + ", ".join(fontes.TEXTO)
         + "\nCombinações prontas (campo fontes): " + "; ".join(f"{k} = {v[0]} + {v[1]}" for k, v in fontes.COMBINACOES.items()),
         "## Capas (campo capa, base livre)\n" + "\n".join(f"- {k}: {v}" for k, v in DESCRICAO_CAPAS.items()),
+        *([capas3.texto_prompt()] if capas_v3 else []),
         "## Exemplos\n" + "\n\n".join(exemplos),
     ])
 
@@ -542,16 +550,16 @@ def _cliente_padrao():
     return anthropic.Anthropic(max_retries=0)   # sem novas tentativas: o prazo de 30 s manda
 
 
-def _chamar(cliente, modelo, mensagens, etapa, restante, ao_texto=None):
+def _chamar(cliente, modelo, mensagens, etapa, restante, ao_texto=None, capas_v3=False):
     """Uma chamada. Devolve (dict da IA ou None, conteúdo da resposta para a conversa, Chamada).
     Com ao_texto, a resposta vem por streaming e ao_texto(texto_até_agora) é chamado a cada pedaço (para começar os
     enfeites antes de a receita terminar)."""
     import anthropic
     ch = Chamada(modelo, etapa); t0 = time.monotonic()
     kw = dict(model=modelo, max_tokens=MAX_TOKENS,
-              system=[{"type": "text", "text": prompt_sistema(), "cache_control": {"type": "ephemeral"}}],
+              system=[{"type": "text", "text": prompt_sistema(capas_v3), "cache_control": {"type": "ephemeral"}}],
               messages=mensagens, thinking={"type": "adaptive"},
-              output_config={"effort": ESFORCO, "format": {"type": "json_schema", "schema": schema_ia()}},
+              output_config={"effort": ESFORCO, "format": {"type": "json_schema", "schema": schema_ia(capas_v3)}},
               timeout=max(1.0, restante))
     try:
         if ao_texto is not None:
@@ -645,8 +653,8 @@ def _frase_saude(rec, texto):
     rec["observacoes_para_a_cliente"] = f"{obs} {FRASE_SAUDE}".strip()
 
 
-def _avaliar(d, r, base_fixa, anterior=None):
-    rec, problemas = da_ia(d, r, base_fixa)
+def _avaliar(d, r, base_fixa, anterior=None, capas_v3=False):
+    rec, problemas = da_ia(d, r, base_fixa, capas_v3)
     if anterior is not None:  # ajuste: se não couber, o código abre espaço no que ela não pediu
         try:
             from .espaco import abrir_espaco
@@ -664,8 +672,9 @@ def _avaliar(d, r, base_fixa, anterior=None):
 
 
 def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cliente=None, prazo=PRAZO,
-                  registrar_enfeites=True, desenhar_enfeites=True, cliente_enfeite=None):
-    """desenhar_enfeites=False desliga o enfeite desenhado neste pedido (teto diário de IA batido)."""
+                  registrar_enfeites=True, desenhar_enfeites=True, cliente_enfeite=None, capas_v3=False):
+    """desenhar_enfeites=False desliga o enfeite desenhado neste pedido (teto diário de IA batido).
+    capas_v3: flag CAPAS_V3 (a IA escolhe modelo_capa e figurinhas_capa; o código completa o que faltar, até no plano B)."""
     r = respostas if isinstance(respostas, Respostas) else Respostas.model_validate(respostas or {})
     modelo = modelo or MODELO_PADRAO; t0 = time.monotonic(); chamadas = []
     ajustando = receita_anterior is not None and bool((ajuste or "").strip())
@@ -676,7 +685,7 @@ def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cl
         # o que ela pede no ajuste também justifica seção nova (ex.: "põe leitura" -> bloco leitura)
         r_checagem = r.model_copy(update={"texto": ((r.texto or "") + "\n" + pedido).strip()})
         texto = (mensagem_respostas(r) + "\n\nReceita atual:\n"
-                 + json.dumps(para_ia(receita_anterior), ensure_ascii=False, separators=(",", ":"))
+                 + json.dumps(para_ia(receita_anterior, capas_v3), ensure_ascii=False, separators=(",", ":"))
                  + f"\n\nPedido de ajuste da cliente:\n<<<\n{pedido}\n>>>\nDevolva a receita inteira com só esse ajuste.")
     else:
         r_checagem = r
@@ -692,7 +701,9 @@ def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cl
                   if desenhar_enfeites and not ajustando and enfeite_ia.ativo() else None)
 
     def fim(rec, origem, de_primeira, problemas=(), avisos=()):
-        if origem != "ajuste_recusado": _frase_saude(rec, r_checagem.texto)
+        if origem != "ajuste_recusado":
+            _frase_saude(rec, r_checagem.texto)
+            if capas_v3: capas3.completar(rec)   # a capa nunca sai sem modelo nem sem figurinha
         if antecipado and not ajustando and origem in ("ia", "ia_corrigida"):
             # desenhos que começaram durante a receita (ou agora, se o streaming não deu para ler a tempo)
             feitos = enfeite_ia.completar_receita(rec, cliente_enfeite, antecipado)
@@ -718,10 +729,10 @@ def gerar_receita(respostas, receita_anterior=None, ajuste=None, modelo=None, cl
         etapa = ("ajuste" if ajustando else "primeira") + ("_correcao" if tentativa else "")
         etapa = etapa.replace("primeira_correcao", "correcao")
         d, conteudo, ch = _chamar(cliente, modelo, mensagens, etapa, restante,
-                                  ao_texto=antecipado.ver_texto if antecipado and tentativa == 0 else None)
+                                  ao_texto=antecipado.ver_texto if antecipado and tentativa == 0 else None, capas_v3=capas_v3)
         chamadas.append(ch); _registrar(ch, r.pedido_id)
         if d is None: problemas_todos.append(ch.erro); break
-        rec, problemas, avisos = _avaliar(d, r_checagem, base_fixa, receita_anterior if ajustando else None)
+        rec, problemas, avisos = _avaliar(d, r_checagem, base_fixa, receita_anterior if ajustando else None, capas_v3)
         if not problemas:
             origem = ("ajuste" if ajustando else "ia") + ("_corrigida" if tentativa else "")
             origem = origem.replace("ajuste_corrigida", "ajuste_corrigido")

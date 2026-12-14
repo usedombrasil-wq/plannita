@@ -1,0 +1,34 @@
+{
+  "_sobre": "Capas v3: as sete personas fictícias de design/capas-plannita-v3/modelos.json (só para comparar com as capas aprovadas) e os casos difíceis dos testes. Não vão para o produto.",
+  "personas": [
+    {"id": "01-julia-medicina", "nome": "Julia", "titulo": "Medicina", "modelo": "inicial", "formato": "em_pe",
+     "tinta": "#941e3b", "fundo": "#f9d9df", "marca": "#941e3b", "nichos_exemplo": ["estudante"],
+     "figurinhas": ["saude/05-estetoscopio.png", "plannita/02-coracao.png"]},
+    {"id": "02-ana-biomedicina-loja", "nome": "Ana", "titulo": "Minha loja", "modelo": "estampa", "formato": "deitado",
+     "tinta": "#ae271f", "fundo": "#ffe9e6", "marca": "#ae271f", "nichos_exemplo": ["empreendedora"],
+     "figurinhas": ["moda/02-sacola.png", "lacos/04-laco-vermelho.png"]},
+    {"id": "03-carol-concurso-inss", "nome": "Carol", "titulo": "Rumo ao INSS", "modelo": "ano", "formato": "deitado",
+     "tinta": "#173378", "fundo": "#dce8fa", "marca": "#173378", "nichos_exemplo": ["concurso"],
+     "figurinhas": ["concurso/03-livros.png", "plannita/04-estrelinhas.png"]},
+    {"id": "04-patricia-mae-casa-pet", "nome": "Patrícia", "titulo": "Casa e família", "modelo": "estampa", "formato": "em_pe",
+     "tinta": "#354d27", "fundo": "#e4edd9", "marca": "#354d27", "nichos_exemplo": ["mae_casa"],
+     "figurinhas": ["pet/02-patinha.png", "flores/01-margarida.png"]},
+    {"id": "05-julia-leitura", "nome": "Júlia", "titulo": "Minhas leituras", "modelo": "estampa", "formato": "em_pe",
+     "tinta": "#732237", "fundo": "#fff4e8", "marca": "#732237", "nichos_exemplo": ["leitura"],
+     "figurinhas": ["leitura/05-pilha-de-livros.png", "flores/02-tulipa.png"]},
+    {"id": "06-debora-dividas", "nome": "Débora", "titulo": "Minhas finanças", "modelo": "inicial", "formato": "em_pe",
+     "tinta": "#104633", "fundo": "#dbece0", "marca": "#104633", "nichos_exemplo": ["financas"],
+     "figurinhas": ["financas/04-plantinha.png", "plannita/04-estrelinhas.png"]},
+    {"id": "07-helena-rotina-calma", "nome": "Helena", "titulo": "Dias de calma", "modelo": "ano", "formato": "deitado",
+     "tinta": "#46366b", "fundo": "#eae2f5", "marca": "#46366b", "nichos_exemplo": ["bemestar"],
+     "figurinhas": ["zen/06-lotus.png", "zen/05-eucalipto.png"]}
+  ],
+  "dificeis": [
+    {"id": "nome-longo", "nome": "Maria Eduarda Albuquerque", "titulo": "Residência em Pediatria", "marca": "#7A3E9D",
+     "figurinhas_kits": ["saude"]},
+    {"id": "acentos", "nome": "Ágatha Conceição", "titulo": "Ciências Contábeis — ênfase em gestão", "marca": "#B5476B",
+     "figurinhas_kits": ["financas"]},
+    {"id": "nome-2-letras", "nome": "Lu", "titulo": "Rotina", "marca": "#2F6F8F"},
+    {"id": "tema-sem-figurinha", "nome": "Bia", "titulo": "Surf e campeonatos", "marca": "#C2703D"}
+  ]
+}

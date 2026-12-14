@@ -259,6 +259,15 @@
     bt.dataset.gravando = 'true';
   }
 
+  // capas v3 (flag CAPAS_V3 no servidor): os 3 modelos já vêm desenhados; trocar é na hora, sem IA e sem gastar ajuste
+  const NOME_CAPA = { inicial: 'Inicial', estampa: 'Estampa', ano: 'Ano' };
+  function blocoCapas(p) {
+    if (!p.capas_v3 || p.pago) return '';
+    return `<div class="capas-modelos" id="capas" role="group" aria-label="Modelo da capa">${p.capas_v3.map((m, k) => `<button type="button" class="capa-modelo" data-m="${esc(m)}" data-n="${20 + k}" aria-pressed="${p.capa_modelo === m}">
+        <img src="${img(20 + k, p.v)}" alt="" loading="lazy"><span>${esc(NOME_CAPA[m] || m)}</span></button>`).join('')}</div>
+      <p class="nota capas-nota">Trocar a capa é na hora e não gasta ajuste.</p>`;
+  }
+
   // ------------------------------------------------------------------ 4 de 6: visual (estética com prévia ao vivo, formato e letra)
   function blocoFontes(atual) {
     return `<div class="fontes" id="fontes">${FONTES.map((f) => `<button type="button" class="fonte ${f.cls}" data-f="${f.id}" aria-pressed="${(atual || '') === f.id}">
@@ -565,7 +574,7 @@
       ${blocoExplicacao(p, restam > 0 && !p.pago)}
       <div class="previa-dela">${Array.from({ length: Math.min(n, 2) }, (_, i) => `<figure class="pag-previa">
         <figcaption>${['A sua capa', 'O seu índice'][i] || 'Página ' + (i + 1)}</figcaption>
-        <a href="${img(i, p.v)}" target="_blank" rel="noopener"><img src="${img(i, p.v)}" alt="${['Capa', 'Índice'][i] || 'Página'} do seu planner" ${i ? 'loading="lazy"' : ''}></a></figure>${i ? '' : `<button class="pl-btn pl-btn--primary" id="quero-topo" type="button">${textoQuero(p)}</button>`}`).join('')}${paginasDela(p)}</div>
+        <a href="${img(i, p.v)}" target="_blank" rel="noopener"><img src="${img(i, p.v)}" alt="${['Capa', 'Índice'][i] || 'Página'} do seu planner" ${i ? 'loading="lazy"' : ''}></a></figure>${i ? '' : `${blocoCapas(p)}<button class="pl-btn pl-btn--primary" id="quero-topo" type="button">${textoQuero(p)}</button>`}`).join('')}${paginasDela(p)}</div>
       ${blocoExemplos(p)}
       <h2 class="t2">O que vem dentro</h2>
       <ul class="lista-secoes">${(p.secoes || []).map((s, i) => `<li><span><span class="bolinha" style="background:${COR_SECAO[i % COR_SECAO.length]}"></span>${esc(s.rotulo)}</span>
@@ -602,6 +611,18 @@
       est.fonte = b.dataset.f; salvar();
       try { await api(`/api/pedido/${est.pedido}/fonte`, { fonte: est.fonte || null }, { chave: chave() }); esperarRefazer('Trocando a letra…'); }
       catch (er) { avisarErro(er.message); }
+    });
+    if ($('capas')) $('capas').addEventListener('click', async (e) => {
+      const b = e.target.closest('.capa-modelo'); if (!b || b.getAttribute('aria-pressed') === 'true' || p.pago) return;
+      const capa = app.querySelector('.previa-dela .pag-previa'); const foto = capa.querySelector('img'); const link = capa.querySelector('a');
+      const antes = { m: p.capa_modelo, src: foto.src, href: link.href };
+      const marcar = (m) => $('capas').querySelectorAll('.capa-modelo').forEach((x) => x.setAttribute('aria-pressed', x.dataset.m === m));
+      marcar(b.dataset.m); foto.src = link.href = img(Number(b.dataset.n), p.v);   // a imagem já está pronta: troca na hora
+      try {
+        const x = await api(`/api/pedido/${est.pedido}/capa`, { modelo: b.dataset.m }, { chave: chave() });
+        p.capa_modelo = b.dataset.m;
+        if (x && x.refazendo) esperarRefazer('Trocando a capa…');
+      } catch (er) { marcar(antes.m); foto.src = antes.src; link.href = antes.href; avisarErro(er.message); }
     });
     if ($('ajustar')) $('ajustar').onclick = async () => {
       const texto = $('ajuste').value.trim();

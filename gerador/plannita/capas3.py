@@ -96,7 +96,7 @@ def completar(receita, rec=None):
 
 
 # ===================================================================== cores
-def cores(t, rec):
+def cores(t, rec, modelo=None):
     """(fundo, tinta) da capa a partir das cores da receita: fundo claro e tinta escura da mesma família, como
     nas referências. Cor pedida na receita vale se der leitura; senão, sai da cor de destaque (marca)."""
     tm = rec.tema
@@ -105,6 +105,10 @@ def cores(t, rec):
     if fundo is None or luminancia(fundo) < 0.6:
         fundo = misturar(white, marca, 0.2)
         if luminancia(fundo) < 0.6: fundo = misturar(white, marca, 0.12)
+    if modelo == "inicial":   # a inicial é clara: o fundo precisa de cor para ela aparecer (referência: #F9D9DF)
+        k = 0.0
+        while contraste(LETRA_CLARA, fundo) < 1.2 and k < 0.5:
+            k += 0.03; fundo = misturar(fundo, marca, 0.03 / (1 - k + 0.03))
     tinta = H(tm.tinta) if tm.tinta else None
     # tinta neutra (cinza, quase preto): nas referências a tinta é sempre da mesma família do fundo, então sai da marca
     if tinta is not None and _neutra(tinta) and not _neutra(marca, 0.12): tinta = None
@@ -365,7 +369,7 @@ def desenhar(c, t, f, rec, modelo=None):
     modelo = modelo if modelo in MODELOS else (rec.modelo_capa or modelo_padrao(rec))
     figs = par_de_figurinhas(rec, rec.figurinhas_capa)
     tela = Tela(c, f, *((1335, 1911) if f.em_pe else (1911, 1335)))
-    fundo, tinta = cores(t, rec)
+    fundo, tinta = cores(t, rec, modelo)
     DESENHO[modelo](tela, rec, [caminho(x) for x in figs], fundo, tinta)
     tela.modelo, tela.figurinhas = modelo, figs
     return tela

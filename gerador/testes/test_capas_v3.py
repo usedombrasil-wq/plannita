@@ -173,6 +173,16 @@ class Cores(unittest.TestCase):
         rec = checar(receita(tema={"fundo": "#DCE8FA", "tinta": "#173378", "marca": "#173378"})).receita
         self.assertEqual(capas3.cores(None, rec), (H("#DCE8FA"), H("#173378")))
 
+    def test_inicial_aparece_em_fundo_quase_branco(self):
+        from plannita.cores import H, contraste
+        rec = checar(receita(tema={"fundo": "#FFFFFF", "marca": "#2F6F8F"})).receita
+        fundo, tinta = capas3.cores(None, rec, "inicial")
+        self.assertGreaterEqual(contraste(capas3.LETRA_CLARA, fundo), 1.2)
+        self.assertGreaterEqual(contraste(tinta, fundo), 4.5)
+        for p in DADOS["personas"]:   # as referências aprovadas não mudam de cor
+            rec = checar(receita(tema={"fundo": p["fundo"], "tinta": p["tinta"], "marca": p["marca"]})).receita
+            self.assertEqual(capas3.cores(None, rec, p["modelo"]), (H(p["fundo"]), H(p["tinta"])), p["id"])
+
 
 class Figurinhas(unittest.TestCase):
     def test_tema_sem_figurinha_usa_par_neutro(self):

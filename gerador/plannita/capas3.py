@@ -12,7 +12,7 @@ Assim as proporções ficam iguais às capas aprovadas. Os exemplos de "inicial"
 as versões na outra orientação foram reposicionadas à mão e passam pelo teste de sobreposição.
 
 Só entra em ação com a flag CAPAS_V3 e com `modelo_capa` na receita (ver planner.gerar_planner)."""
-import functools, math, os, unicodedata
+import functools, io, math, os, unicodedata
 
 from reportlab.lib.colors import Color, white
 from reportlab.lib.utils import ImageReader
@@ -327,19 +327,29 @@ def _estampa(tela, rec, figs, fundo, tinta):
             tela.texto(ln, X, Y + 200 + (i - (len(ls) - 1) / 2) * t * 1.4, "Sans", t, tinta, sp=t * 8 / 34, tipo="tema")
 
 
-def _ano(tela, rec, figs, fundo, tinta):
+def _ano(tela, rec, figs, fundo, tinta, dy=None):
     W, Hh = tela.W, tela.H; X, Y = W / 2, Hh / 2
     em_pe = Hh > W
+    if em_pe and dy is None:
+        # em pé: o conjunto ano + nome + tema fica centrado na altura (abaixo de "PLANNITA"). Mede numa tela de
+        # rascunho, desloca tudo, e as figurinhas acompanham o conjunto (uma acima, outra abaixo).
+        from reportlab.pdfgen import canvas as _cv
+        rasc = Tela(_cv.Canvas(io.BytesIO(), pagesize=(tela.f.w, tela.f.h)), tela.f, W, Hh)
+        _ano(rasc, rec, figs, fundo, tinta, dy=0)
+        conjunto = [b for b in rasc.caixas if b[0] in ("ano", "nome", "tema", "figurinha")]
+        topo_c, fim_c = min(b[2] for b in conjunto), max(b[4] for b in conjunto)
+        dy = Hh * 0.5 - (topo_c + fim_c) / 2            # o conjunto inteiro, figurinhas incluídas, no meio da página
+        fim_marca = max(b[4] for b in rasc.caixas if b[0] == "marca")
+        dy = max(dy, fim_marca + 50 - topo_c)            # nunca encosta no "PLANNITA"
+    dy = dy or 0
     nome, titulo = _textos(rec)
     exib, tema = (nome, titulo) if nome else (titulo or "Meu planner", "")
     tela.retangulo(fundo)
     if not em_pe:
         topo, y_ano, t_ano, y_nome, t_nome, rodape = 166, Y - 133, 575, Y + 248, 191, Hh - 170
-        f1, f2 = (X - 625, Y + 130, 270, -.21), (X + 615, Y - 230, 190, .18)
         maxw = 1000
-    else:   # em pé: o ano um pouco menor, as figurinhas acima e abaixo do bloco de texto
-        topo, y_ano, t_ano, y_nome, t_nome, rodape = 190, Y - 180, 520, Y + 205, 180, Hh - 190
-        f1, f2 = (X - 330, Y + 520, 250, -.21), (X + 345, Y - 545, 185, .18)
+    else:   # em pé: o ano um pouco menor, o tema logo abaixo do nome (o conjunto é centrado acima)
+        topo, y_ano, t_ano, y_nome, t_nome, rodape = 190, Y - 180 + dy, 520, Y + 205 + dy, 180, 0
         maxw = W * 0.86
     tela.texto("P L A N N I T A", X, topo, "Sans", 36, tinta, sp=6, tipo="marca")
     tela.texto(str(rec.ano), X, y_ano, "Fina", t_ano, tinta, tipo="ano")
@@ -354,9 +364,15 @@ def _ano(tela, rec, figs, fundo, tinta):
     if tema:
         t, ls = caber_linhas(tela, tema.upper(), "Sans", 39, W * 0.86, sp=9, minimo=0.6)
         fim_nome = max(b[4] for b in tela.caixas if b[0] == "nome")
-        y0 = max(rodape - (len(ls) - 1) * t * 1.45, fim_nome + 40 + t * 0.5)
+        y0 = max(rodape - (len(ls) - 1) * t * 1.45, fim_nome + (90 if em_pe else 40) + t * 0.5)
         for i, ln in enumerate(ls):
             tela.texto(ln, X, y0 + i * t * 1.45, "Sans", t, tinta, sp=t * 9 / 39, tipo="tema")
+    if not em_pe:
+        f1, f2 = (X - 625, Y + 130, 270, -.21), (X + 615, Y - 230, 190, .18)
+    else:   # acompanham o conjunto: a 2a no alto à direita do ano, a 1a embaixo à esquerda do tema
+        bloco = [b for b in tela.caixas if b[0] in ("ano", "nome", "tema")]
+        topo_b, fim_b = min(b[2] for b in bloco), max(b[4] for b in bloco)
+        f1, f2 = (X - 330, fim_b + 150, 250, -.21), (X + 345, topo_b - 110, 185, .18)
     texto = ("nome", "ano", "tema", "marca")
     tela.figura(figs[0], *f1[:3], f1[3], evitar=texto); tela.figura(figs[1], *f2[:3], f2[3], evitar=texto + ("figurinha",))
 

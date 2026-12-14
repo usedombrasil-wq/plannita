@@ -27,7 +27,7 @@ def receita(p):
 
 
 def capa_png(rec, largura=640):
-    pdf, info = gerar_planner(rec, capas_v3=True)
+    pdf, info = gerar_planner(rec)
     im = Image.open(io.BytesIO(png_paginas(pdf, [0], 1.0)[0])).convert("RGB")
     return im.resize((largura, round(im.height * largura / im.width)), Image.LANCZOS), info
 

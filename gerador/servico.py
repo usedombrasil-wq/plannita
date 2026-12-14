@@ -1,9 +1,9 @@
 """Serviço do gerador (FastAPI). Só o Express fala com ele (rede privada do Railway); o navegador nunca.
 
 POST /gerar        {"receita": {...}, "produto": "planner"|"caderno"|"figurinhas", "previa": true, "registrar_enfeites": false,
-                    "capas_v3": false}
+                    "paginas_dela": false}
                    -> 200 {arquivo, paginas, arquivo_base64, previa_png_base64: [...], info,
-                           capas_v3?: {atual, modelos: {inicial, estampa, ano}}}   (prévia com a flag e modelo_capa)
+                           capas_v3?: {atual, modelos: {inicial, estampa, ano}}}   (prévia de receita com modelo_capa)
                    -> 422 {problemas: [...]}   (receita reprovada na checagem: frases em português)
 POST /receita      {"respostas": {...}, "receita_anterior": {...}?, "ajuste": "..."?, "desenhar_enfeites": true}
                    -> {receita, origem, segundos, modelo, custo_usd, enfeites_ia: [...], custo_enfeites_usd, versao}
@@ -50,7 +50,7 @@ class PedidoGerar(BaseModel):
     previa: bool = False
     paginas_dela: bool = False          # protótipo: com a prévia, 1 ou 2 páginas de dentro do PDF dela
     registrar_enfeites: bool = False
-    capas_v3: bool = False              # flag CAPAS_V3 do Express; desligada, a capa sai exatamente como antes
+    capas_v3: bool = False              # ignorado: a receita decide a capa (modelo_capa); a flag só vale em /receita e /padrao
 
 
 class PedidoPadrao(BaseModel):
@@ -102,7 +102,10 @@ def rota_padrao(p: PedidoPadrao):
     if p.capas_v3:   # a capa usa o que ela marcou em "Do que você gosta?"; o resto do planner padrão fica igual
         from plannita.biblioteca import GOSTOS
         from plannita.capas3 import completar
-        capa = completar({**rec, "gostos": [g for g in p.gostos if g in GOSTOS][:17]})
+        perfil = {"concurso": "concurso", "faculdade": "estudante", "financas": "financas", "bemestar": "bemestar",
+                  "pet": "mae_casa"}.get(p.nicho)       # nicho do site -> perfil que escolhe o modelo da capa
+        capa = completar({**rec, "gostos": [g for g in p.gostos if g in GOSTOS][:17],
+                          "nichos_exemplo": [perfil] if perfil else rec.get("nichos_exemplo") or []})
         rec.update(modelo_capa=capa["modelo_capa"], figurinhas_capa=capa["figurinhas_capa"])
     return {"receita": rec}
 
@@ -110,7 +113,7 @@ def rota_padrao(p: PedidoPadrao):
 @app.post("/gerar", dependencies=[Depends(_token)])
 def rota_gerar(p: PedidoGerar):
     try:
-        if p.produto == "planner": dado, info = gerar_planner(p.receita, paginas_dela=p.previa and p.paginas_dela, capas_v3=p.capas_v3)
+        if p.produto == "planner": dado, info = gerar_planner(p.receita, paginas_dela=p.previa and p.paginas_dela)
         elif p.produto == "caderno": dado, info = gerar_caderno(p.receita)
         else: dado, info = gerar_figurinhas(p.receita)
     except ErroReceita as e:
@@ -127,7 +130,7 @@ def rota_gerar(p: PedidoGerar):
         previas = [_b64(ipad(x)) for x in png_paginas(pdf, [0, 1], 1.0)]
     elif p.previa: previas = [_b64(x) for x in png_paginas(pdf, [0, 1, 2, 3], 0.8)]
     capas = None
-    if p.previa and p.produto == "planner" and p.capas_v3 and info.get("modelo_capa"):
+    if p.previa and p.produto == "planner" and info.get("modelo_capa"):
         # os três modelos, para ela trocar com um toque (sem IA); o escolhido é a própria capa do PDF
         try:
             capas = {"atual": info["modelo_capa"],

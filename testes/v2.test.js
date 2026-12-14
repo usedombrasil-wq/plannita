@@ -49,7 +49,7 @@ const gerador = http.createServer((req, res) => {
         previa_png_base64: b.previa ? [PNG.toString('base64'), PNG.toString('base64')] : [], info: { secoes_detalhe: [{ rotulo: 'Ano', descricao: '', paginas: 1 }] }, versao: 'teste',
         ...(b.paginas_dela ? { paginas_dela: [{ secao: 0, png_base64: PNG.toString('base64'), perto_base64: PNG.toString('base64') }] } : {}),
         // capas v3: o gerador de verdade desenha os 3 modelos; aqui cada um é um "PNG" com o nome do modelo
-        ...(b.capas_v3 && b.previa && b.receita.modelo_capa ? { capas_v3: { atual: b.receita.modelo_capa,
+        ...(b.previa && b.receita.modelo_capa ? { capas_v3: { atual: b.receita.modelo_capa,
           modelos: Object.fromEntries(['inicial', 'estampa', 'ano'].map((m) => [m, Buffer.from(`capa-${m}`).toString('base64')])) } } : {}) });
     }
     res.statusCode = 404; res.end('{}');
@@ -212,7 +212,7 @@ t2('capas v3 ligada: 3 modelos na prévia; trocar é na hora, sem IA, sem gerar 
   try {
     const p = await comPrevia('ana@exemplo.com');
     assert.equal(chamadas.find((c) => c.rota === '/receita').corpo.capas_v3, true);
-    assert.equal(chamadas.filter((c) => c.rota === '/gerar').pop().corpo.capas_v3, true);
+    assert.equal(chamadas.filter((c) => c.rota === '/gerar').pop().corpo.capas_v3, undefined);   // a receita decide
     let x = (await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave })).json;
     assert.deepEqual(x.capas_v3, ['inicial', 'estampa', 'ano']); assert.equal(x.capa_modelo, 'inicial');
     for (const [n, m] of [[20, 'inicial'], [21, 'estampa'], [22, 'ano']]) {
@@ -238,9 +238,30 @@ t2('capas v3 ligada: 3 modelos na prévia; trocar é na hora, sem IA, sem gerar 
     const pdf = await req('GET', `/api/pedido/${p.id}/baixar/planner`, undefined, { chave: p.chave });
     assert.equal(pdf.status, 200);
     const final = chamadas.filter((c) => c.rota === '/gerar').pop().corpo;
-    assert.equal(final.receita.modelo_capa, 'ano'); assert.equal(final.capas_v3, true); assert.equal(final.previa, false);
+    assert.equal(final.receita.modelo_capa, 'ano'); assert.equal(final.previa, false);
     assert.equal((await req('POST', `/api/pedido/${p.id}/capa`, { modelo: 'inicial' }, { chave: p.chave })).status, 409);
   } finally { delete process.env.CAPAS_V3; }
+});
+
+t2('capas v3: a receita decide; pedido feito com a flag segue com a capa nova depois que a flag desliga', async () => {
+  process.env.CAPAS_V3 = 'true';
+  let p;
+  try { p = await comPrevia('cora@exemplo.com'); } finally { delete process.env.CAPAS_V3; }
+  // flag desligada daqui em diante
+  let x = (await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave })).json;
+  assert.deepEqual(x.capas_v3, ['inicial', 'estampa', 'ano']); assert.equal(x.capa_modelo, 'inicial');
+  const t = await req('POST', `/api/pedido/${p.id}/capa`, { modelo: 'estampa' }, { chave: p.chave });
+  assert.equal(t.status, 200); assert.equal(t.json.modelo, 'estampa');
+  // trocar a letra redesenha da receita salva: a capa nova continua (os 3 modelos voltam com ela)
+  await req('POST', `/api/pedido/${p.id}/fonte`, { fonte: 'elegante' }, { chave: p.chave });
+  x = await ate(p.id, p.chave, (y) => y.status === 'previa' && y.fonte === 'elegante');
+  assert.equal(x.capa_modelo, 'estampa');
+  assert.equal((await req('GET', `/api/pedido/${p.id}/previa/21.png?v=${x.v}`, undefined, { chave: p.chave })).bytes.toString(), 'capa-estampa');
+  assert.equal(chamadas.filter((c) => c.rota === '/gerar').pop().corpo.receita.modelo_capa, 'estampa');
+  // pedido novo com a flag desligada não ganha os campos
+  const n = await comPrevia('dora@exemplo.com');
+  assert.equal(chamadas.filter((c) => c.rota === '/receita').pop().corpo.capas_v3, undefined);
+  assert.equal((await req('GET', `/api/pedido/${n.id}`, undefined, { chave: n.chave })).json.capas_v3, undefined);
 });
 
 t2('capas v3: receita antiga (sem modelo_capa) segue com a capa de antes, sem a troca', async () => {

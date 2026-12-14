@@ -232,23 +232,13 @@ def nome_arquivo(rec, sufixo=""):
     return re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 _.-]", "", base)).strip() + ".pdf"
 
 
-CAMPOS_CAPAS_V3 = ("modelo_capa", "figurinhas_capa")
-
-
-def sem_capas_v3(receita):
-    """flag CAPAS_V3 desligada: a receita volta a ser a de antes (a capa sai exatamente como hoje)"""
-    if isinstance(receita, Receita): return receita.model_copy(update={"modelo_capa": None, "figurinhas_capa": []})
-    if isinstance(receita, dict): return {k: v for k, v in receita.items() if k not in CAMPOS_CAPAS_V3}
-    return receita
-
-
-def gerar_planner(receita, paginas_dela=False, capas_v3=False):
+def gerar_planner(receita, paginas_dela=False, capas_v3=None):
     """receita: dict ou Receita. Confere (checagem completa) e devolve (bytes do PDF, info).
     paginas_dela: info["candidatas"] diz de onde podem sair as páginas de dentro da prévia (plannita/paginas_dela.py).
-    capas_v3: a flag CAPAS_V3 (o Express manda); desligada, modelo_capa e figurinhas_capa são ignorados."""
+    A capa é decidida pela receita: com modelo_capa, sai a capa v3; sem ele, a de antes. A flag CAPAS_V3 só decide se
+    pedidos NOVOS ganham esses campos (/receita e /padrao); `capas_v3` fica só por compatibilidade e é ignorado."""
     from .checagem import checar
     inicio = time.time()
-    if not capas_v3: receita = sem_capas_v3(receita)
     res = checar(receita)
     if not res.ok: raise ErroReceita(res.problemas)
     rec = res.receita

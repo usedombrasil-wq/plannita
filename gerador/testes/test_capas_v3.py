@@ -50,22 +50,39 @@ def cruza(a, b, folga=0):
     return not (a[2] + folga <= b[0] or a[0] - folga >= b[2] or a[3] + folga <= b[1] or a[1] - folga >= b[3])
 
 
-class FlagDesligada(unittest.TestCase):
-    def test_flag_desligada_ignora_os_campos(self):
-        """com a flag desligada, a receita com modelo_capa sai igual à receita sem o campo (a capa de hoje)"""
+class AReceitaDecide(unittest.TestCase):
+    """a capa é da receita: com modelo_capa sai a nova (com ou sem a flag); a flag só vale para pedidos novos"""
+
+    def test_receita_com_modelo_usa_capa_nova_sem_flag(self):
         com = receita()
         sem = {k: v for k, v in com.items() if k not in ("modelo_capa", "figurinhas_capa")}
-        a, ia_ = gerar_planner(com); b, ib = gerar_planner(sem)
-        self.assertTrue(iguais(png0(a), png0(b)))
-        self.assertEqual(ia_["paginas"], ib["paginas"]); self.assertIsNone(ia_["modelo_capa"])
+        a, ia_ = gerar_planner(com)                       # nenhuma flag em lugar nenhum
+        b, ib = gerar_planner(sem)
+        self.assertEqual(ia_["modelo_capa"], "inicial"); self.assertIsNone(ib["modelo_capa"])
+        self.assertTrue(iguais(png0(a), capas_v3_previa(com)["inicial"]), "a capa nova saiu sem a flag")
+        self.assertFalse(iguais(png0(a), png0(b)))
+        self.assertEqual(ia_["paginas"], ib["paginas"])
+        # o parâmetro antigo não muda nada
+        c, _ = gerar_planner(com, capas_v3=False)
+        self.assertTrue(iguais(png0(a), png0(c)))
 
-    def test_receitas_antigas_iguais_com_a_flag(self):
-        """receita antiga (sem modelo_capa) sai igual com a flag ligada ou desligada"""
+    def test_receitas_antigas_saem_como_antes(self):
+        """receita antiga (sem modelo_capa) sai com a capa de antes, igual em qualquer chamada"""
         for arq in EXEMPLOS[:4]:
             r = json.load(open(arq, encoding="utf-8"))
-            a, _ = gerar_planner(copy.deepcopy(r)); b, info = gerar_planner(copy.deepcopy(r), capas_v3=True)
+            a, info = gerar_planner(copy.deepcopy(r)); b, _ = gerar_planner(copy.deepcopy(r))
             self.assertTrue(iguais(png0(a, 0.5), png0(b, 0.5)), arq)
             self.assertIsNone(info["modelo_capa"])
+
+    def test_flag_so_decide_pedidos_novos(self):
+        """/padrao (e /receita) só escrevem modelo_capa com a flag; /gerar usa o que estiver na receita"""
+        from fastapi.testclient import TestClient
+        import servico
+        c = TestClient(servico.app)
+        self.assertNotIn("modelo_capa", c.post("/padrao", json={"nicho": "concurso", "nome": "Carol"}).json()["receita"])
+        self.assertEqual(c.post("/padrao", json={"nicho": "concurso", "nome": "Carol", "capas_v3": True}).json()["receita"]["modelo_capa"], "ano")
+        r = c.post("/gerar", json={"receita": receita(modelo="ano"), "previa": True}).json()
+        self.assertEqual(r["info"]["modelo_capa"], "ano"); self.assertEqual(r["capas_v3"]["atual"], "ano")
 
     def test_schema_e_prompt_sem_flag_nao_mudam(self):
         self.assertNotIn("modelo_capa", ia.schema_ia()["properties"])
@@ -82,13 +99,13 @@ class PreviaIgualAoPdf(unittest.TestCase):
             previa = capas_v3_previa(base)
             self.assertEqual(set(previa), set(MODELOS))
             for m in MODELOS:
-                pdf, info = gerar_planner({**base, "modelo_capa": m}, capas_v3=True)
+                pdf, info = gerar_planner({**base, "modelo_capa": m})
                 self.assertEqual(info["modelo_capa"], m)
                 self.assertTrue(iguais(previa[m], png0(pdf)), f"{m} {fmt}: prévia diferente do PDF")
                 self.assertEqual(links_quebrados(pdf)[1], [])
 
     def test_capa_continua_levando_ao_indice(self):
-        pdf, _ = gerar_planner(receita(), capas_v3=True)
+        pdf, _ = gerar_planner(receita())
         annots = PdfReader(io.BytesIO(pdf)).pages[0].get("/Annots") or []
         self.assertTrue(annots, "a capa perdeu o link para o índice")
 
@@ -96,7 +113,7 @@ class PreviaIgualAoPdf(unittest.TestCase):
         from fastapi.testclient import TestClient
         import base64, servico
         c = TestClient(servico.app)
-        r = c.post("/gerar", json={"receita": receita(modelo="estampa"), "previa": True, "capas_v3": True})
+        r = c.post("/gerar", json={"receita": receita(modelo="estampa"), "previa": True})
         self.assertEqual(r.status_code, 200); j = r.json()
         self.assertEqual(j["capas_v3"]["atual"], "estampa")
         self.assertEqual(set(j["capas_v3"]["modelos"]), set(MODELOS))
@@ -106,8 +123,9 @@ class PreviaIgualAoPdf(unittest.TestCase):
         pb = c.post("/padrao", json={"nicho": "faculdade", "nome": "Maria", "formato": "em_pe", "capas_v3": True, "gostos": ["bichinhos"]}).json()["receita"]
         self.assertEqual(pb["modelo_capa"], "inicial"); self.assertTrue(pb["figurinhas_capa"][0].startswith("bichinhos/")); self.assertNotIn("gostos", pb)
         self.assertNotIn("modelo_capa", c.post("/padrao", json={"nicho": "faculdade", "nome": "Maria"}).json()["receita"])
-        r = c.post("/gerar", json={"receita": receita(modelo="estampa"), "previa": True})
-        self.assertNotIn("capas_v3", r.json())
+        sem = {k: v for k, v in receita().items() if k not in ("modelo_capa", "figurinhas_capa")}
+        r = c.post("/gerar", json={"receita": sem, "previa": True})
+        self.assertNotIn("capas_v3", r.json())   # receita antiga: sem a troca
         self.assertTrue(base64.b64decode(r.json()["arquivo_base64"]).startswith(b"%PDF"))
 
 
@@ -146,7 +164,7 @@ class CasosDificeis(unittest.TestCase):
         for nome in ("Maria Eduarda Albuquerque", "Ágatha Conceição", "Lu"):
             for m in MODELOS:
                 for fmt in FORMATOS:
-                    pdf, _ = gerar_planner(receita(nome=nome, titulo="Ciências Contábeis", modelo=m, formato=fmt), capas_v3=True)
+                    pdf, _ = gerar_planner(receita(nome=nome, titulo="Ciências Contábeis", modelo=m, formato=fmt))
                     txt = " ".join(PdfReader(io.BytesIO(pdf)).pages[0].extract_text().split())
                     for parte in nome.split(): self.assertIn(parte, txt, f"{nome} {m} {fmt}")
                     self.assertNotIn("…", txt)
@@ -224,7 +242,7 @@ class Personas(unittest.TestCase):
         for p in DADOS["personas"]:
             r = receita(nome=p["nome"], titulo=p["titulo"], modelo=p["modelo"], formato=p["formato"], figs=p["figurinhas"],
                         tema={"fundo": p["fundo"], "tinta": p["tinta"], "marca": p["marca"]})
-            pdf, info = gerar_planner(r, capas_v3=True)
+            pdf, info = gerar_planner(r)
             self.assertEqual(info["modelo_capa"], p["modelo"])
             w, h = Image.open(io.BytesIO(png0(pdf, 0.2))).size
             self.assertEqual(w > h, p["formato"] == "deitado", p["id"])

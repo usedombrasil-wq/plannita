@@ -727,21 +727,24 @@ t2('registros de acesso: IP, data e hora de páginas e ações; rotina apaga ap�
   await req('GET', '/ds/tokens.css');                       // arquivo estático: não registra
   await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave }); // consulta de status: não registra
   await espera(150);
-  const rs = await db.q('select host(ip) as ip, acao, caminho, status, conta_id, pedido_id, momento from registros_acesso order by id');
+  const rs = await db.q('select ip, ip_hash, acao, caminho, status, conta_id, pedido_id, momento from registros_acesso order by id');
+  const seg = require('../lib/seguranca');
+  assert.ok(rs.length && rs.every((r) => r.ip === null && /^[0-9a-f]{32}$/.test(r.ip_hash)), 'IP só em hash');
   const acoes = rs.map((r) => r.acao);
   for (const a of ['acesso', 'pedido', 'previa', 'compra']) assert.ok(acoes.includes(a), `faltou ${a}: ${acoes}`);
   assert.ok(!acoes.includes(undefined) && rs.every((r) => r.momento instanceof Date));
-  assert.equal(rs.find((r) => r.acao === 'acesso').ip, '203.0.113.7');
+  assert.equal(rs.find((r) => r.acao === 'acesso').ip_hash, seg.hashDeIp('203.0.113.7'));   // ordem judicial: hash do IP informado
   const compra = rs.find((r) => r.acao === 'compra');
-  assert.equal(compra.ip, '203.0.113.9'); assert.equal(compra.pedido_id, p.id); assert.ok(compra.conta_id);
+  assert.equal(compra.ip_hash, seg.hashDeIp('203.0.113.9')); assert.equal(compra.pedido_id, p.id); assert.ok(compra.conta_id);
   assert.ok(rs.every((r) => !r.caminho.includes('?')));
   // tudo "envelhece" 7 meses: a rotina apaga os registros e o IP (hash) do pedido pago
   await db.q("update registros_acesso set momento = now() - interval '7 months'");
-  await db.q("insert into registros_acesso (ip, acao, metodo, caminho) values ('198.51.100.1', 'acesso', 'GET', '/')"); // recente: fica
+  await db.q("insert into registros_acesso (ip, acao, metodo, caminho) values ('::ffff:198.51.100.1', 'acesso', 'GET', '/')"); // recente e antigo (IP em claro, de antes da 005): fica, convertido
   await db.q("update pedidos set criado_em = now() - interval '7 months'");
   const r = await require('../lib/acessos').limpar();
   assert.equal(r.ips_pedidos, 1);
-  assert.equal((await db.um('select count(*)::int as n from registros_acesso')).n, 1);
+  assert.equal(r.ips_convertidos, 1);
+  assert.deepEqual(await db.q('select ip, ip_hash from registros_acesso'), [{ ip: null, ip_hash: seg.hashDeIp('198.51.100.1') }]);
   const ped = await db.um('select ip_hash, visitor_id, status from pedidos');
   assert.deepEqual(ped, { ip_hash: null, visitor_id: null, status: 'pago' });
   // a rotina diária chama a limpeza

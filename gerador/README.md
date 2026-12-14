@@ -127,6 +127,22 @@ A IA escreve uma **receita** (JSON, schema em `plannita/receita.py`); o código 
 | Links | `plannita/verificar.py` | `links_quebrados(pdf)` com pypdf; `png_paginas` para a prévia |
 | Serviço | `servico.py` | FastAPI: `POST /gerar`, `/checar`, `/padrao`, `GET /saude`, `/relatorio/enfeites` |
 
+### Capas v3 (flag `CAPAS_V3`, desligada por padrão)
+
+Três modelos de capa desenhados em `plannita/capas3.py` a partir de `design/capas-plannita-v3` (pasta `~/Documents/plannita-v2`):
+**inicial**, **estampa** e **ano**, com o nome, o ano, o título da capa (tema) e as cores da receita e duas figurinhas da biblioteca.
+
+- A flag mora só no Express (`CAPAS_V3=true`), que manda `capas_v3: true` em `/receita`, `/gerar` e `/padrao`. Desligada,
+  `gerar_planner` tira `modelo_capa` e `figurinhas_capa` da receita e o PDF sai exatamente como antes. Receita sem
+  `modelo_capa` (as antigas) sai com a capa de antes mesmo com a flag ligada.
+- Receita: `modelo_capa` (`inicial` | `estampa` | `ano`) e `figurinhas_capa` (2 caminhos `kit/arquivo.png` da biblioteca).
+  A IA escolhe pelo perfil; `capas3.completar` corrige o que vier inválido. Sem figurinha do tema na biblioteca: par
+  neutro (margarida e coração). A capa nunca sai sem figurinha.
+- Prévia: com a flag, `/gerar` devolve `capas_v3.modelos` (os 3 modelos, desenhados por `planner.capas_v3_previa`, o mesmo
+  caminho do PDF). O Express guarda em `previa_imagens` (ordem 20 a 22) e a troca (`POST /api/pedido/:id/capa`) só copia
+  a imagem e grava `modelo_capa`: sem IA, sem gerar de novo e sem gastar ajuste.
+- Comparar com as referências: `.venv/bin/python ferramentas/capas_v3_comparar.py` (folhas em `saida/capas_v3/`).
+
 Receitas de teste em `exemplos_v2/` (8, metade em pé). Conferir tudo:
 
 ```

@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test testes/*.test.js",
+    "test": "node scripts/testar.js",
     "migrar": "node scripts/migrar.js",
     "rotinas": "node lib/rotinas.js"
   },

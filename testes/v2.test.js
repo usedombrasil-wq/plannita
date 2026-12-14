@@ -39,14 +39,18 @@ const gerador = http.createServer((req, res) => {
     const json = (o) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(o)); };
     if (req.url === '/receita') {
       if (b.ajuste) return json({ receita: receitaAjuste || { ...b.receita_anterior, paginas: [...b.receita_anterior.paginas, { bloco: 'leitura' }] }, origem: 'ajuste', custo_usd: 0.05, custo_enfeites_usd: 0 });
-      return json({ receita: RECEITA, origem: 'ia', modelo: 'claude-sonnet-5-5', custo_usd: 0.07, custo_enfeites_usd: 0.02 });
+      const rec = b.capas_v3 ? { ...RECEITA, modelo_capa: 'inicial', figurinhas_capa: ['concurso/03-livros.png', 'plannita/04-estrelinhas.png'] } : RECEITA;
+      return json({ receita: rec, origem: 'ia', modelo: 'claude-sonnet-5-5', custo_usd: 0.07, custo_enfeites_usd: 0.02 });
     }
     if (req.url === '/padrao') return json({ receita: { ...RECEITA, capa: { titulo: 'Planner padrão' } } });
     if (req.url === '/gerar') {
       if (falhaDela && b.paginas_dela) { if (falhaDela === 'cai') return req.socket.destroy(); res.statusCode = 500; return json({ problemas: ['x'] }); }
       return json({ arquivo: `plannita-${b.produto}.${b.produto === 'figurinhas' ? 'zip' : 'pdf'}`, paginas: 12, arquivo_base64: Buffer.from(`%PDF ${b.produto}`).toString('base64'),
         previa_png_base64: b.previa ? [PNG.toString('base64'), PNG.toString('base64')] : [], info: { secoes_detalhe: [{ rotulo: 'Ano', descricao: '', paginas: 1 }] }, versao: 'teste',
-        ...(b.paginas_dela ? { paginas_dela: [{ secao: 0, png_base64: PNG.toString('base64'), perto_base64: PNG.toString('base64') }] } : {}) });
+        ...(b.paginas_dela ? { paginas_dela: [{ secao: 0, png_base64: PNG.toString('base64'), perto_base64: PNG.toString('base64') }] } : {}),
+        // capas v3: o gerador de verdade desenha os 3 modelos; aqui cada um é um "PNG" com o nome do modelo
+        ...(b.capas_v3 && b.previa && b.receita.modelo_capa ? { capas_v3: { atual: b.receita.modelo_capa,
+          modelos: Object.fromEntries(['inicial', 'estampa', 'ano'].map((m) => [m, Buffer.from(`capa-${m}`).toString('base64')])) } } : {}) });
     }
     res.statusCode = 404; res.end('{}');
   });
@@ -190,6 +194,63 @@ t2('limite: prévias por IP no ambiente de teste (staging) é 50 por dia; a 11ª
   const g = await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: '10.8.8.8' });
   assert.notEqual(g.status, 429); assert.ok(g.status < 300, `status ${g.status}`);
   await ate(p.id, p.chave, (x) => x.status === 'previa');   // termina antes do próximo teste
+});
+
+// ------------------------------------------------------------------ capas v3 (flag CAPAS_V3)
+t2('capas v3 desligada (padrão): nada muda, nem a chamada ao gerador, e a troca de capa não existe', async () => {
+  delete process.env.CAPAS_V3;
+  const p = await comPrevia('ana@exemplo.com');
+  for (const c of chamadas) assert.equal(c.corpo.capas_v3, undefined, c.rota);
+  const x = await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave });
+  assert.equal(x.json.capas_v3, undefined); assert.equal(x.json.capa_modelo, undefined);
+  assert.equal((await req('POST', `/api/pedido/${p.id}/capa`, { modelo: 'ano' }, { chave: p.chave })).status, 404);
+  assert.equal(await db.um('select count(*)::int as n from previa_imagens where ordem between 20 and 22').then((y) => y.n), 0);
+});
+
+t2('capas v3 ligada: 3 modelos na prévia; trocar é na hora, sem IA, sem gerar de novo e sem gastar ajuste; o PDF sai com a escolhida', async () => {
+  process.env.CAPAS_V3 = 'true';
+  try {
+    const p = await comPrevia('ana@exemplo.com');
+    assert.equal(chamadas.find((c) => c.rota === '/receita').corpo.capas_v3, true);
+    assert.equal(chamadas.filter((c) => c.rota === '/gerar').pop().corpo.capas_v3, true);
+    let x = (await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave })).json;
+    assert.deepEqual(x.capas_v3, ['inicial', 'estampa', 'ano']); assert.equal(x.capa_modelo, 'inicial');
+    for (const [n, m] of [[20, 'inicial'], [21, 'estampa'], [22, 'ano']]) {
+      const im = await req('GET', `/api/pedido/${p.id}/previa/${n}.png`, undefined, { chave: p.chave });
+      assert.equal(im.status, 200); assert.equal(im.bytes.toString(), `capa-${m}`);
+    }
+    const antes = chamadas.length;
+    const t = await req('POST', `/api/pedido/${p.id}/capa`, { modelo: 'ano' }, { chave: p.chave });
+    assert.equal(t.status, 200); assert.equal(t.json.modelo, 'ano'); assert.equal(t.json.refazendo, undefined);
+    assert.equal(chamadas.length, antes, 'trocar a capa não chama o gerador nem a IA');
+    x = (await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave })).json;
+    assert.equal(x.status, 'previa'); assert.equal(x.capa_modelo, 'ano'); assert.equal(x.ajustes_restantes, 3);
+    const capa = await req('GET', `/api/pedido/${p.id}/previa/0.png?v=${x.v}`, undefined, { chave: p.chave });
+    assert.equal(capa.bytes.toString(), 'capa-ano', 'a capa da prévia passa a ser a do modelo escolhido');
+    assert.equal((await req('POST', `/api/pedido/${p.id}/capa`, { modelo: 'outro' }, { chave: p.chave })).status, 400);
+    assert.equal((await req('POST', `/api/pedido/${p.id}/capa`, { modelo: 'estampa' })).status, 404);   // sem a chave do pedido
+    // ajuste depois da troca: a IA recebe a receita com o modelo escolhido
+    await req('POST', `/api/pedido/${p.id}/ajuste`, { texto: 'põe leitura' }, { chave: p.chave });
+    await ate(p.id, p.chave, (y) => y.status === 'previa' && y.ajustes_restantes === 2);
+    assert.equal(chamadas.filter((c) => c.rota === '/receita').pop().corpo.receita_anterior.modelo_capa, 'ano');
+    // comprado: o PDF final sai da receita salva, com a capa escolhida; depois de pago não troca mais
+    assert.equal((await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true }, { chave: p.chave })).status, 200);
+    const pdf = await req('GET', `/api/pedido/${p.id}/baixar/planner`, undefined, { chave: p.chave });
+    assert.equal(pdf.status, 200);
+    const final = chamadas.filter((c) => c.rota === '/gerar').pop().corpo;
+    assert.equal(final.receita.modelo_capa, 'ano'); assert.equal(final.capas_v3, true); assert.equal(final.previa, false);
+    assert.equal((await req('POST', `/api/pedido/${p.id}/capa`, { modelo: 'inicial' }, { chave: p.chave })).status, 409);
+  } finally { delete process.env.CAPAS_V3; }
+});
+
+t2('capas v3: receita antiga (sem modelo_capa) segue com a capa de antes, sem a troca', async () => {
+  process.env.CAPAS_V3 = 'true';
+  try {
+    delete process.env.CAPAS_V3; const p = await comPrevia('bia@exemplo.com'); process.env.CAPAS_V3 = 'true';
+    const x = (await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave })).json;
+    assert.equal(x.capas_v3, undefined);
+    assert.equal((await req('POST', `/api/pedido/${p.id}/capa`, { modelo: 'ano' }, { chave: p.chave })).status, 404);
+  } finally { delete process.env.CAPAS_V3; }
 });
 
 // ------------------------------------------------------------------ ajustes e fonte

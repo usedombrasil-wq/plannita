@@ -1,7 +1,9 @@
 """Serviço do gerador (FastAPI). Só o Express fala com ele (rede privada do Railway); o navegador nunca.
 
-POST /gerar        {"receita": {...}, "produto": "planner"|"caderno"|"figurinhas", "previa": true, "registrar_enfeites": false}
-                   -> 200 {arquivo, paginas, arquivo_base64, previa_png_base64: [...], info}
+POST /gerar        {"receita": {...}, "produto": "planner"|"caderno"|"figurinhas", "previa": true, "registrar_enfeites": false,
+                    "capas_v3": false}
+                   -> 200 {arquivo, paginas, arquivo_base64, previa_png_base64: [...], info,
+                           capas_v3?: {atual, modelos: {inicial, estampa, ano}}}   (prévia com a flag e modelo_capa)
                    -> 422 {problemas: [...]}   (receita reprovada na checagem: frases em português)
 POST /receita      {"respostas": {...}, "receita_anterior": {...}?, "ajuste": "..."?, "desenhar_enfeites": true}
                    -> {receita, origem, segundos, modelo, custo_usd, enfeites_ia: [...], custo_enfeites_usd, versao}
@@ -27,7 +29,7 @@ from plannita.conversor import receita_padrao
 from plannita.enfeites import registrar_pedido
 from plannita.extras import gerar_caderno, gerar_figurinhas
 from plannita.paginas_dela import escolher, imagens
-from plannita.planner import ErroReceita, gerar_planner
+from plannita.planner import ErroReceita, capas_v3_previa, gerar_planner
 from plannita.relatorio_enfeites import relatorio
 from plannita.mockup import ipad
 from plannita.verificar import links_quebrados, png_paginas
@@ -48,6 +50,7 @@ class PedidoGerar(BaseModel):
     previa: bool = False
     paginas_dela: bool = False          # protótipo: com a prévia, 1 ou 2 páginas de dentro do PDF dela
     registrar_enfeites: bool = False
+    capas_v3: bool = False              # flag CAPAS_V3 do Express; desligada, a capa sai exatamente como antes
 
 
 class PedidoPadrao(BaseModel):
@@ -56,6 +59,8 @@ class PedidoPadrao(BaseModel):
     nome: str = ""
     ano: Optional[int] = None
     formato: Literal["deitado", "em_pe"] = "deitado"
+    capas_v3: bool = False
+    gostos: list = []                   # só para as figurinhas da capa v3; a receita padrão não muda
 
 
 def _b64(b): return base64.b64encode(b).decode()
@@ -70,12 +75,13 @@ class PedidoReceita(BaseModel):
     receita_anterior: Optional[dict] = None
     ajuste: Optional[str] = None
     desenhar_enfeites: bool = True
+    capas_v3: bool = False
 
 
 @app.post("/receita", dependencies=[Depends(_token)])
 def rota_receita(p: PedidoReceita):
     from plannita.ia import gerar_receita
-    s = gerar_receita(p.respostas, p.receita_anterior, p.ajuste, desenhar_enfeites=p.desenhar_enfeites)
+    s = gerar_receita(p.respostas, p.receita_anterior, p.ajuste, desenhar_enfeites=p.desenhar_enfeites, capas_v3=p.capas_v3)
     enf = [{k: x.get(k) for k in ("palavra", "aceito", "nome", "custo_usd", "segundos", "motivo", "reaproveitado")}
            for x in s.enfeites_ia]
     return {"receita": s.receita, "origem": s.origem, "segundos": s.segundos,
@@ -92,13 +98,19 @@ def rota_checar(p: PedidoGerar):
 
 @app.post("/padrao", dependencies=[Depends(_token)])
 def rota_padrao(p: PedidoPadrao):
-    return {"receita": receita_padrao(p.nicho, p.estetica, p.nome, p.ano, p.formato)}
+    rec = receita_padrao(p.nicho, p.estetica, p.nome, p.ano, p.formato)
+    if p.capas_v3:   # a capa usa o que ela marcou em "Do que você gosta?"; o resto do planner padrão fica igual
+        from plannita.biblioteca import GOSTOS
+        from plannita.capas3 import completar
+        capa = completar({**rec, "gostos": [g for g in p.gostos if g in GOSTOS][:17]})
+        rec.update(modelo_capa=capa["modelo_capa"], figurinhas_capa=capa["figurinhas_capa"])
+    return {"receita": rec}
 
 
 @app.post("/gerar", dependencies=[Depends(_token)])
 def rota_gerar(p: PedidoGerar):
     try:
-        if p.produto == "planner": dado, info = gerar_planner(p.receita, paginas_dela=p.previa and p.paginas_dela)
+        if p.produto == "planner": dado, info = gerar_planner(p.receita, paginas_dela=p.previa and p.paginas_dela, capas_v3=p.capas_v3)
         elif p.produto == "caderno": dado, info = gerar_caderno(p.receita)
         else: dado, info = gerar_figurinhas(p.receita)
     except ErroReceita as e:
@@ -114,6 +126,14 @@ def rota_gerar(p: PedidoGerar):
     if p.previa and p.produto == "planner":   # qualidade 3: a capa e o índice DELA, cada um num iPad
         previas = [_b64(ipad(x)) for x in png_paginas(pdf, [0, 1], 1.0)]
     elif p.previa: previas = [_b64(x) for x in png_paginas(pdf, [0, 1, 2, 3], 0.8)]
+    capas = None
+    if p.previa and p.produto == "planner" and p.capas_v3 and info.get("modelo_capa"):
+        # os três modelos, para ela trocar com um toque (sem IA); o escolhido é a própria capa do PDF
+        try:
+            capas = {"atual": info["modelo_capa"],
+                     "modelos": {m: _b64(ipad(png)) for m, png in capas_v3_previa(p.receita).items()}}
+        except Exception as e:   # a prévia sai do mesmo jeito, só sem a troca
+            print("capas_v3:", type(e).__name__)
     dela, cand = [], info.pop("candidatas", None)
     if cand:
         try:
@@ -122,7 +142,7 @@ def rota_gerar(p: PedidoGerar):
                     for e, (a, b) in zip(escolhidas, imagens(pdf, escolhidas))]
         except Exception as e:   # a prévia nunca deixa de sair por causa destas páginas
             print("paginas_dela:", type(e).__name__)
-    return {**({"paginas_dela": dela} if cand else {}),
+    return {**({"paginas_dela": dela} if cand else {}), **({"capas_v3": capas} if capas else {}),
             "arquivo": info.get("arquivo"), "paginas": info.get("paginas") or info.get("folha_paginas"),
             "arquivo_base64": _b64(dado), "previa_png_base64": previas, "info": info, "versao": VERSAO}
 

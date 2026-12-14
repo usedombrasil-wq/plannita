@@ -100,3 +100,7 @@ class Receita(_M):
                                     description="frases curtas da semana, no tom dela (uma por semana, em rodízio)")
     extras: Extras = Field(default_factory=Extras, description="caderno e figurinhas (order bumps), no mesmo tema")
     imagens: List[dict] = Field(default_factory=list, description="reservado para depois (foto do pet): na fase 1 fica vazio")
+    # capas v3 (flag CAPAS_V3): sem estes campos a capa é a de antes; com a flag desligada eles são ignorados
+    modelo_capa: Optional[Literal["inicial", "estampa", "ano"]] = Field(None, description="modelo da capa v3")
+    figurinhas_capa: List[Texto(60)] = Field(default_factory=list, max_length=2,
+                                             description="duas figurinhas da biblioteca para a capa v3 (kit/arquivo.png)")

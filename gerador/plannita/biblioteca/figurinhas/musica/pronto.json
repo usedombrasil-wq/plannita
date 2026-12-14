@@ -1,0 +1,30 @@
+{
+ "kit": "musica",
+ "pecas_achadas": 6,
+ "itens": [
+  {
+   "nome": "fones",
+   "arquivo": "01-fones.png"
+  },
+  {
+   "nome": "notas musicais",
+   "arquivo": "02-notas-musicais.png"
+  },
+  {
+   "nome": "violão",
+   "arquivo": "03-violao.png"
+  },
+  {
+   "nome": "vinil",
+   "arquivo": "04-vinil.png"
+  },
+  {
+   "nome": "teclado",
+   "arquivo": "05-teclado.png"
+  },
+  {
+   "nome": "microfone",
+   "arquivo": "06-microfone.png"
+  }
+ ]
+}

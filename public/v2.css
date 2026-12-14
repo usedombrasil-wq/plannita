@@ -50,6 +50,7 @@ body.pl-root { min-height: 100vh; }
 
 /* campos */
 .campo { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.campo[hidden] { display: none; }
 .campo > label, .campo > .rot { font-size: 14px; font-weight: 700; }
 .entrada { height: 52px; box-sizing: border-box; padding: 0 16px; border-radius: 16px; border: 2px solid var(--border);
   background: var(--surface); font-family: var(--font-body); font-size: 16px; font-weight: 600; color: var(--ink); width: 100%; }
@@ -158,7 +159,10 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
 .lista-secoes li .pg { color: var(--ink-muted); font-weight: 600; white-space: nowrap; }
 .lista-secoes li .bolinha { display: inline-block; width: 10px; height: 10px; border-radius: 5px; margin-right: 8px; }
 .lista-secoes li.sempre { font-weight: 600; color: var(--ink-muted); border-top: 1px solid var(--border); padding-top: 10px; }
-.observacao { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--brand-tint); font-size: 14px; line-height: 20px; }
+.observacao { margin: 8px 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--brand-tint); font-size: 14px; line-height: 20px; }
+.observacao p { margin: 0; }
+.observacao p + p { margin-top: 8px; }
+.observacao .pl-btn { width: auto; min-height: 44px; margin-top: 10px; padding: 0 18px; font-size: 14px; }
 .ajuste { display: flex; gap: 8px; }
 .ajuste .entrada { height: 48px; font-size: 15px; }
 .ajuste .pl-btn { width: auto; padding: 0 16px; }
@@ -220,6 +224,10 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
   .exemplos { grid-template-columns: 1fr; }
   /* no celular cada exemplo é um zoom de meia página (o recorte já tem os cantos arredondados) */
   .exemplos .pag-previa img { box-shadow: 0 6px 22px rgba(60, 40, 50, .14); background: transparent; border-radius: 14px; }
+  /* o recorte começa no título da página; a direita esmaece para mostrar que a página continua */
+  .pag-dela picture { display: block; overflow: hidden; border-radius: 14px; position: relative; }
+  .pag-dela picture::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 28px; background: linear-gradient(to right, transparent, var(--bg, #fff)); }
+  .pag-dela img { box-shadow: 0 6px 22px rgba(60, 40, 50, .14); border-radius: 14px; }
 }
 .previa-dela > *, .exemplos > * { min-width: 0; }
 .previa-dela, .exemplos { max-width: 100%; }
@@ -230,3 +238,42 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
   font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; }
 .chip-gosto[aria-pressed="true"] { border-color: var(--brand-strong); background: var(--brand-tint); color: var(--brand-deep); }
 .campo .rot small { font-weight: 400; opacity: .75; }
+
+/* ano: rótulos claros + de qual mês a qual mês */
+.anos { display: flex; flex-direction: column; gap: 8px; }
+.opcao-ano { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 16px; border-radius: 16px; text-align: left;
+  border: 2px solid var(--border); background: var(--surface); color: var(--ink); font-family: var(--font-body); font-size: 15px; cursor: pointer; }
+.opcao-ano b { font-size: 16px; }
+.opcao-ano small { font-size: 13px; color: var(--ink-muted); }
+.opcao-ano[aria-pressed="true"] { border-color: var(--brand-strong); background: var(--brand-tint); }
+.ajuda-ano { margin: 2px 0 0; font-size: 13px; line-height: 19px; color: var(--ink-muted); }
+.ajuda-ano b { color: var(--ink); }
+.t1 .opcional { font-size: .6em; font-weight: 400; color: var(--ink-muted); white-space: nowrap; }
+
+/* estética: prévia ao vivo (capa + semana) */
+.previa-est { margin: 0 0 16px; padding: 12px; border-radius: 16px; background: var(--brand-tint); text-align: center; }
+.previa-est img { display: block; border-radius: 8px; box-shadow: var(--shadow-lift); }
+.previa-est .capa-est { height: 120px; width: auto; margin: 0 auto 10px; }
+.previa-est .semana-est { width: 100%; height: auto; border-radius: 6px; }
+.previa-est figcaption { margin-top: 8px; font-size: 12px; font-weight: 700; color: var(--ink-muted); }
+.mini-deixa { display: flex; gap: 6px; justify-content: center; align-items: flex-start; }
+.mini-deixa > div { border-radius: 4px; box-shadow: var(--shadow-lift); overflow: hidden; }
+.mini-deixa.deitado > div { width: calc(50% - 3px); aspect-ratio: 1.43; }
+.mini-deixa.em_pe > div { width: 134px; height: 186px; flex: none; }
+.mini-capa { box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; gap: 6px; padding-bottom: 14%; }
+.mini-capa span { width: 14%; aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); }
+.mini-semana { position: relative; background: #fff; }
+.mini-semana .faixa { height: 12%; }
+.mini-semana .dias { position: absolute; left: 6%; top: 20%; width: 58%; height: 72%; display: flex; flex-direction: column; justify-content: space-between; }
+.mini-semana .dias i { display: block; height: 1px; background: #d9d4cf; }
+.mini-semana .lado { position: absolute; right: 6%; top: 20%; width: 24%; display: flex; flex-direction: column; gap: 6px; }
+.mini-semana .lado b { display: block; height: 14px; border-radius: 4px; opacity: .8; }
+
+/* "O que faltou para você levar?" (PERGUNTA_PREVIA): embaixo do botão de comprar, com o lugar já reservado */
+.faltou { min-height: 118px; padding-top: 22px; text-align: center; visibility: hidden; opacity: 0; transition: opacity .4s; }
+.faltou.aparece { visibility: visible; opacity: 1; }
+body.aviso-sobre-barra .faltou { visibility: hidden; opacity: 0; }
+.faltou p { margin: 0 0 8px; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.faltou div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.faltou button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: none; font: inherit; font-size: 14px; color: var(--ink-muted); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .faltou { transition: none; } }

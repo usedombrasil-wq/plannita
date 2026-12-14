@@ -508,8 +508,11 @@ def mensagem_respostas(r):
     ap = {"ipad": "iPad", "android": "tablet Android", "nao_sei": "ainda não sabe"}[r.aparelho]
     ano = f"{r.ano}" if r.mes_inicio == 1 else f"{r.ano}, começando em {r.mes_inicio:02d}/{r.ano}"
     texto = sem_dados_pessoais(r.texto) if r.texto else "(vazio: ela pulou essa parte)"
+    from .biblioteca import ROTULO_GOSTO
+    gostos = ", ".join(ROTULO_GOSTO[g] for g in r.gostos) or "nenhum marcado"
     return (f"Nichos: {nichos}\nNome: {r.nome or '(não informou)'}\nAno: {ano}\nSemana começa: {r.semana_comeca}\n"
             f"Aparelho: {ap}\nFormato: {'em pé' if r.formato == 'em_pe' else 'deitado'}\nEstética: {estet}\n"
+            f"Gosta de (só para cores e enfeites, não muda as páginas): {gostos}\n"
             f"Texto livre:\n<<<\n{texto}\n>>>")
 
 

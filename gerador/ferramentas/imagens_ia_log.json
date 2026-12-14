@@ -1132,5 +1132,68 @@
    "total_tokens": 1431
   },
   "quando": "2026-12-11 04:38"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "minimalista",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0559,
+  "segundos": 22.8,
+  "usage": {
+   "input_tokens": 196,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 196
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1568
+  },
+  "quando": "2026-12-13 02:22"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "musica",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0558,
+  "segundos": 24.1,
+  "usage": {
+   "input_tokens": 175,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 175
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1547
+  },
+  "quando": "2026-12-13 02:22"
+ },
+ {
+  "tipo": "figurinhas",
+  "chave": "arte",
+  "modelo": "gpt-image-2",
+  "custo_usd_estimado": 0.0558,
+  "segundos": 25.4,
+  "usage": {
+   "input_tokens": 188,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 188
+   },
+   "output_tokens": 1372,
+   "output_tokens_details": {
+    "image_tokens": 1372,
+    "text_tokens": 0
+   },
+   "total_tokens": 1560
+  },
+  "quando": "2026-12-13 02:22"
  }
 ]

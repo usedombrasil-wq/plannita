@@ -32,6 +32,7 @@ class Planner:
         d = primeiro - datetime.timedelta(days=(primeiro.weekday() - (0 if self.inicio_semana == 0 else 6)) % 7)
         self.semanas = []
         while d <= ultimo: self.semanas.append(d); d += datetime.timedelta(days=7)
+        self.periodo = (primeiro, ultimo)   # dias fora dele (bordas da 1ª e da última semana) saem apagados e sem link
         self.tem_semanas = False   # o bloco "semana" liga; sem ele, os links de semana vão para o mês
         self.abas = [(MES_AB[m - 1], f"m{i}") for i, (a, m) in enumerate(self.meses)]  # abas laterais; None = sem abas
         self.abas_min = 12        # altura das abas = espaço / max(abas_min, nº de abas)
@@ -66,6 +67,14 @@ class Planner:
     def secao(self, rotulo, chave, descricao="", paginas=1, grupo=None, cor=None):
         self.secoes.append([rotulo, chave, descricao, paginas])
         if grupo: self.grupos.setdefault(grupo, []).append((rotulo, chave, cor))
+
+    def no_periodo(self, data):
+        return self.periodo[0] <= data <= self.periodo[1]
+
+    def semana_do_periodo(self, data):
+        """índice da semana que contém `data`, ou None se a semana não é do planner (nada de link para outro ano)"""
+        i = (data - self.semanas[0]).days // 7
+        return i if 0 <= i < len(self.semanas) else None
 
     def chave_semana(self, data):
         if not self.tem_semanas:

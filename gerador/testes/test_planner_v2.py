@@ -52,14 +52,14 @@ class Exemplos(unittest.TestCase):
     def test_capa_e_indice_entram_sozinhos_e_mes_garante_as_abas(self):
         pdf, info = gerar_planner(receita(paginas=[{"bloco": "notas"}]))
         self.assertEqual(info["secoes"], ["Mês", "Notas", "Figurinhas"])   # figurinhas: todo planner traz
-        self.assertEqual(info["paginas"], 2 + 1 + 12 + 1 + 6 + 1)  # + divisória do planejamento + 6 sessões livres + figurinhas
+        self.assertEqual(info["paginas"], 2 + 1 + 12 + 1 + 1)  # + divisória do planejamento + figurinhas (com notas, sem sessões extras)
         pdf, info = gerar_planner(receita(paginas=[{"bloco": "notas"}], abas_laterais="nenhuma"))
-        self.assertEqual(info["paginas"], 3 + 6 + 1)
+        self.assertEqual(info["paginas"], 3 + 1)
 
     def test_edital_uma_pagina_por_materia(self):
         mats = [{"nome": f"Matéria {i}"} for i in range(5)]
         _, info = gerar_planner(receita(abas_laterais="nenhuma", paginas=[{"bloco": "edital", "params": {"materias": mats}}]))
-        self.assertEqual(info["paginas"], 2 + 5 + 6 + 1)   # + figurinhas
+        self.assertEqual(info["paginas"], 2 + 10 + 6 + 1)   # cada matéria: tópicos + tópicos em branco; 6 anotações; figurinhas
 
     def test_pauta_das_anotacoes_aparece_em_todo_tema(self):
         from plannita.blocos.paginas import cor_pauta
@@ -78,6 +78,15 @@ class Exemplos(unittest.TestCase):
 
 
 class CicloDeEstudos(unittest.TestCase):
+    def test_horas_quebradas_do_ciclo_com_virgula(self):
+        import pypdfium2 as pdfium
+        mats = [{"nome": "Química", "horas": 1.5}, {"nome": "História", "horas": 3}]
+        pdf, _ = gerar_planner(receita(paginas=[{"bloco": "ciclo_estudos", "params": {"materias": mats}}]))
+        d = pdfium.PdfDocument(pdf)
+        texto = next(t for t in (d[i].get_textpage().get_text_range() for i in range(len(d))) if "Química" in t and "VOLTA" in t.upper())
+        self.assertIn("1,5 h", texto); self.assertIn("3 h", texto); self.assertIn("4,5 HORAS POR VOLTA", texto.upper())
+        self.assertNotIn("1.5", texto); self.assertNotIn("4.5", texto)
+
     def test_uma_bolinha_por_hora_deitado_e_em_pe(self):
         from unittest import mock
         from plannita.blocos import paginas
@@ -191,6 +200,58 @@ class Servico(unittest.TestCase):
         from PIL import Image
         self.assertEqual(Image.open(io.BytesIO(base64.b64decode(r["previa_png_base64"][0]))).mode, "RGBA")   # moldura com sombra
 
+    def test_paginas_dela_so_com_o_que_ela_contou(self):
+        def pedir(paginas, **k):
+            return self.c.post("/gerar", json={"receita": receita(paginas=paginas), "previa": True, **k}).json()
+        hab = {"bloco": "orcamento_mes", "params": {"categorias": ["Plantas", "Aula de violão", "Presente da vó"]}}
+        self.assertNotIn("paginas_dela", pedir([hab]))                                   # desligado: resposta igual à de hoje
+        r = pedir([{"bloco": "notas"}, hab], paginas_dela=True)
+        self.assertEqual(len(r["previa_png_base64"]), 2); self.assertNotIn("candidatas", r["info"])
+        self.assertEqual([r["info"]["secoes_detalhe"][d["secao"]]["rotulo"] for d in r["paginas_dela"]], ["Orçamento"])
+        self.assertTrue(r["paginas_dela"][0]["png_base64"] and r["paginas_dela"][0]["perto_base64"])
+        edital = {"bloco": "edital", "params": {"materias": [{"nome": "Português", "topicos": ["Crase", "Pontuação", "Regência", "Ortografia"]}]}}
+        self.assertEqual(pedir([edital, {"bloco": "notas"}], paginas_dela=True)["paginas_dela"], [])   # tópico do edital é sugestão nossa
+        self.assertEqual(pedir([{"bloco": "notas"}, {"bloco": "rotina"}, {"bloco": "orcamento_mes"}], paginas_dela=True)["paginas_dela"], [])   # nada dela
+
+    def test_recorte_dela_comeca_no_titulo_e_nao_corta_texto(self):
+        from plannita.paginas_dela import escolher, _achar, TITULO
+        import pypdfium2 as pdfium
+        notas, rot = {"bloco": "notas"}, lambda **p: {"bloco": "rotina", "params": p}
+        cardapio = {"bloco": "orcamento_mes", "params": {"categorias": ["Aluguel do ateliê", "Linhas e agulhas", "Correio", "Embalagens"]}}
+        for formato in ("deitado", "em_pe"):
+            pdf, info = gerar_planner(receita(paginas=[cardapio, rot(habitos=["Regar as plantas"]), notas], formato=formato), paginas_dela=True)
+            cand = info["candidatas"]; achou = escolher(pdf, cand); self.assertTrue(achou, formato)
+            doc = pdfium.PdfDocument(pdf)
+            for e in achou:
+                x0, y0, x1, y1 = e["corte"]; achados, caixas, larg, alt = _achar(doc[e["pagina"]], cand["palavras"])
+                self.assertTrue(x0 < 36 and y0 < 20 and any(c[0] >= x0 and c[1] >= y0 and c[3] <= TITULO and c[2] <= x1 for c in caixas), "título inteiro à vista")
+                self.assertFalse([c for c in caixas if c[1] < y1 and c[3] > y0 and c[0] < x1 < c[2]], "texto cortado do lado")
+                self.assertFalse([a for a in achados if a[4] <= y1 and a[3] > x1], "lista dela cortada do lado")
+                self.assertGreaterEqual(len(e["palavras"]), 3)
+            doc.close()
+        # rotina em pé ou deitada com o que é dela só nas anotações do rodapé: não mostra; "Viagem" e "Viagem de dezembro" contam como uma só
+        for pgs in ([rot(lembretes=["Estágio de manhã", "Estudar à tarde", "Separar o uniforme"]), notas],
+                    [{"bloco": "orcamento_mes", "params": {"categorias": ["Viagem de dezembro", "Cartão da loja"]}}, rot(habitos=["Viagem"]), notas]):
+            pdf, info = gerar_planner(receita(paginas=pgs), paginas_dela=True); self.assertEqual(escolher(pdf, info["candidatas"]), [])
+
+    def test_ciclo_mostra_a_ultima_coluna_inteira(self):
+        from plannita.paginas_dela import escolher, _achar, SOME
+        import pypdfium2 as pdfium
+        ciclo = {"bloco": "ciclo_estudos", "params": {"materias": [{"nome": n, "horas": 3} for n in ("Direito Civil", "Matemática", "Atualidades", "Informática")]}}
+        pdf, info = gerar_planner(receita(paginas=[ciclo, {"bloco": "notas"}], formato="em_pe"), paginas_dela=True)
+        e, = escolher(pdf, info["candidatas"]); doc = pdfium.PdfDocument(pdf)
+        _, caixas, _, _ = _achar(doc[e["pagina"]], []); doc.close()
+        coluna = [c for c in caixas if 80 < c[1] < 110 and c[0] > 350]                  # "Uma bolinha por hora"
+        self.assertTrue(coluna and all(c[2] + SOME <= e["corte"][2] for c in coluna))
+
+    def test_paginas_dela_com_erro_nao_derruba_a_previa(self):
+        from unittest import mock
+        hab = {"bloco": "rotina", "params": {"habitos": ["Regar as plantas", "Ligar para a vó", "Tocar violão"]}}
+        for alvo in ("plannita.paginas_dela.candidatas", "servico.escolher", "servico.imagens"):
+            with mock.patch(alvo, side_effect=RuntimeError("falhou")):
+                r = self.c.post("/gerar", json={"receita": receita(paginas=[{"bloco": "notas"}, hab]), "previa": True, "paginas_dela": True})
+            self.assertEqual(r.status_code, 200, alvo); self.assertEqual(len(r.json()["previa_png_base64"]), 2); self.assertFalse(r.json().get("paginas_dela"))
+
     def test_receita_reprovada_volta_422_com_problemas(self):
         r = self.c.post("/gerar", json={"receita": receita(paginas=[{"bloco": "horoscopo"}])})
         self.assertEqual(r.status_code, 422); self.assertIn("não existe", r.json()["problemas"][0])
@@ -206,6 +267,57 @@ class Servico(unittest.TestCase):
 
     def test_relatorio_desligado_sem_token(self):
         self.assertEqual(self.c.get("/relatorio/enfeites").status_code, 503)
+
+
+class FeedbackVestibular(unittest.TestCase):
+    """feedback do estudante (staging, 13/12/2026): semanas de borda, matérias, questões e anotações"""
+    def test_semanas_de_borda_sem_semana_inteira_de_outro_ano(self):
+        import datetime
+        from plannita.planner import montar
+        for ano, mes, sem in ((2027, 1, "segunda"), (2027, 1, "domingo"), (2026, 8, "segunda"), (2026, 8, "domingo")):
+            with self.subTest(ano=ano, mes=mes, sem=sem):
+                rec = checar(receita(ano=ano, mes_inicio=mes, semana_comeca=sem, paginas=[{"bloco": "semana", "repetir": "semanal"}])).receita
+                P = montar(rec); ini, fim = P.periodo
+                for s in P.semanas:   # toda semana tem pelo menos um dia do período
+                    self.assertTrue(any(P.no_periodo(s + datetime.timedelta(days=k)) for k in range(7)))
+                self.assertTrue(P.semanas[0] <= ini < P.semanas[0] + datetime.timedelta(days=7))
+                self.assertTrue(P.semanas[-1] <= fim < P.semanas[-1] + datetime.timedelta(days=7))
+                self.assertIsNone(P.semana_do_periodo(ini - datetime.timedelta(days=8)))   # nada de link pro ano anterior
+                self.assertIsNone(P.semana_do_periodo(fim + datetime.timedelta(days=8)))
+                pdf, _ = gerar_planner(receita(ano=ano, mes_inicio=mes, semana_comeca=sem, paginas=[{"bloco": "semana", "repetir": "semanal"}]))
+                self.assertEqual(links_quebrados(pdf)[1], [])
+
+    def test_todo_gosto_tem_kit_de_figurinhas(self):
+        from plannita.biblioteca import GOSTOS, catalogo, kits_do_planner
+        self.assertEqual([g for g in GOSTOS if g not in catalogo()["figurinhas"]], [])
+        rec = checar(receita(gostos=["minimalista", "musica", "arte"])).receita
+        self.assertTrue({"minimalista", "musica", "arte"} <= set(kits_do_planner(rec)))
+
+    def test_um_controle_de_questoes_so(self):
+        mats = ["Matemática", "Redação", "Biologia"]
+        r = receita(paginas=[{"bloco": "edital", "params": {"materias": [{"nome": m} for m in mats]}},
+                             {"bloco": "controle_questoes", "params": {"materias": mats}},
+                             {"bloco": "controle_questoes", "quantidade": 2}])
+        _, info = gerar_planner(r)
+        det = [s for s in info["secoes_detalhe"] if s["rotulo"] == "Questões"]
+        self.assertEqual(len(det), 1)
+        self.assertEqual(det[0]["paginas"], 1 + len(mats))     # resumo geral + uma por matéria
+        # sem matérias no pedido: pega as do planner
+        _, info = gerar_planner(receita(paginas=[{"bloco": "edital", "params": {"materias": [{"nome": m} for m in mats]}},
+                                                 {"bloco": "controle_questoes"}]))
+        self.assertEqual([s["paginas"] for s in info["secoes_detalhe"] if s["rotulo"] == "Questões"], [4])
+
+    def test_sem_sessoes_so_anotacoes_pautadas(self):
+        from plannita.planner import montar
+        for pags in ([{"bloco": "indice"}], [{"bloco": "indice"}, {"bloco": "notas", "params": {"estilo": "pontilhada"}, "quantidade": 3}]):
+            rec = checar(receita(paginas=pags)).receita
+            P = montar(rec)
+            self.assertFalse(any(k.startswith("s_") or "sessao" in k for k, _ in P.paginas))
+            self.assertNotIn("Sessão", [s[0] for s in P.secoes])
+            self.assertTrue(P.sessoes)                          # coluna "Anotações" do índice
+        from plannita.planner import _entradas
+        notas = [it for it in _entradas(checar(receita(paginas=pags)).receita) if it[1].bloco == "notas"]
+        self.assertEqual([it[3].estilo for it in notas], ["pautada"])
 
 
 if __name__ == "__main__":

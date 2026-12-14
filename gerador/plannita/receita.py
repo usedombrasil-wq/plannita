@@ -91,8 +91,9 @@ class Receita(_M):
     figurinhas_kits: List[Literal["saude", "moda", "concurso", "faculdade", "casa", "pet", "bebe", "financas", "leitura",
                                   "academia", "viagem", "cozinha"]] = Field(default_factory=list, max_length=4,
                                   description="kits de figurinha de contexto deduzidos do texto dela")
-    gostos: List[Literal["flores", "cafe", "lacos", "bichinhos", "estrelas_lua", "frutas", "livros", "plantas", "praia", "doces"]] = \
-        Field(default_factory=list, max_length=10, description="o que ela marcou em 'Do que você gosta?' (tela do visual)")
+    gostos: List[Literal["minimalista", "plantas", "cafe", "flores", "viagem", "livros", "musica", "academia", "moda", "estrelas_lua",
+                         "praia", "cozinha", "arte", "bichinhos", "lacos", "doces", "frutas"]] = \
+        Field(default_factory=list, max_length=17, description="o que ela marcou em 'Do que você gosta?' (tela 'Deixa com a sua cara')")
     nichos_exemplo: List[Literal["estudante", "concurso", "mae_casa", "empreendedora", "financas", "bemestar", "leitura"]] = \
         Field(default_factory=list, max_length=2)
     frases: List[Texto(60)] = Field(default_factory=list, max_length=12,

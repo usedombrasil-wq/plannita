@@ -839,6 +839,96 @@
      "arquivo": "06-bolo.png"
     }
    ]
+  },
+  "minimalista": {
+   "tipo": "gosto",
+   "rotulo": "Minimalista",
+   "itens": [
+    {
+     "nome": "vaso",
+     "arquivo": "01-vaso.png"
+    },
+    {
+     "nome": "arco",
+     "arquivo": "02-arco.png"
+    },
+    {
+     "nome": "folha",
+     "arquivo": "03-folha.png"
+    },
+    {
+     "nome": "caneca",
+     "arquivo": "04-caneca.png"
+    },
+    {
+     "nome": "vela",
+     "arquivo": "05-vela.png"
+    },
+    {
+     "nome": "formas",
+     "arquivo": "06-formas.png"
+    }
+   ]
+  },
+  "musica": {
+   "tipo": "gosto",
+   "rotulo": "Música",
+   "itens": [
+    {
+     "nome": "fones",
+     "arquivo": "01-fones.png"
+    },
+    {
+     "nome": "notas musicais",
+     "arquivo": "02-notas-musicais.png"
+    },
+    {
+     "nome": "violão",
+     "arquivo": "03-violao.png"
+    },
+    {
+     "nome": "vinil",
+     "arquivo": "04-vinil.png"
+    },
+    {
+     "nome": "teclado",
+     "arquivo": "05-teclado.png"
+    },
+    {
+     "nome": "microfone",
+     "arquivo": "06-microfone.png"
+    }
+   ]
+  },
+  "arte": {
+   "tipo": "gosto",
+   "rotulo": "Arte",
+   "itens": [
+    {
+     "nome": "paleta",
+     "arquivo": "01-paleta.png"
+    },
+    {
+     "nome": "pincéis",
+     "arquivo": "02-pinceis.png"
+    },
+    {
+     "nome": "tinta",
+     "arquivo": "03-tinta.png"
+    },
+    {
+     "nome": "cavalete",
+     "arquivo": "04-cavalete.png"
+    },
+    {
+     "nome": "lápis de cor",
+     "arquivo": "05-lapis-de-cor.png"
+    },
+    {
+     "nome": "aquarela",
+     "arquivo": "06-aquarela.png"
+    }
+   ]
   }
  },
  "capas": [

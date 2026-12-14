@@ -249,7 +249,7 @@ def home(x):
 
 
 class PNotas(Params):
-    estilo: Literal["pontilhada", "pautada", "quadriculada", "lisa"] = "pontilhada"
+    estilo: Literal["pontilhada", "pautada", "quadriculada", "lisa"] = "pautada"
 
 
 @bloco("notas", "Notas", "páginas livres para anotar (pontilhada, pautada, quadriculada ou lisa)", PNotas,
@@ -662,17 +662,24 @@ class PEdital(Params):
 
 def _sub_edital(x):
     """o nome da matéria sempre aparece: no título ({materia}) ou, se o título for outro, no subtítulo"""
-    m = x.p.materias[x.i]
+    m = x.p.materias[x.i // 2]
     nome = "" if m.nome in (getattr(x, "titulo", "") or "") else f"{m.nome} · "
-    return f"{nome}{'' if nome else 'matéria '}{x.i + 1} de {x.n}" + (" · tópicos sugeridos" if m.sugeridos and m.topicos else "")
+    if x.i % 2: return f"{nome}mais tópicos"
+    return f"{nome}{'' if nome else 'matéria '}{x.i // 2 + 1} de {x.n // 2}" + (" · tópicos sugeridos" if m.sugeridos and m.topicos else "")
 
 
-@bloco("edital", "Edital", "edital verticalizado: uma página por matéria, com os tópicos para marcar teoria, questões e revisão",
-       PEdital, titulo="{materia}", paginas=lambda p: len(p.materias),
+# cada matéria: a página dos tópicos e, logo depois, uma página de tópicos em branco (no GoodNotes dá pra duplicar)
+@bloco("edital", "Edital", "edital verticalizado: uma página por matéria, com os tópicos para marcar teoria, questões e revisão "
+       "(cada matéria ganha também uma página de tópicos em branco)",
+       PEdital, titulo="{materia}", paginas=lambda p: 2 * len(p.materias),
        sub=lambda x: _sub_edital(x))
 def edital(x):
-    mat = x.p.materias[x.i]; f = x.f; t = x.t
+    mat = x.p.materias[x.i // 2]; f = x.f; t = x.t
     cols = [("Tópico", 0.44), ("Teoria", 0.14), ("Questões", 0.14), ("Revisão 1", 0.14), ("Revisão 2", 0.14)]
+    if x.i % 2:   # página extra: a mesma tabela, só com linhas
+        x.P.tabela(x.c, f.x0, x.y, f.largura, cols, 14 if not f.em_pe else 22, checks=[1, 2, 3, 4], ybase=f.y0,
+                   cor_cab=x.P.cor_materia(mat.nome))
+        return
     sug = mat.sugeridos and mat.topicos
     n = max(len(mat.topicos) + (4 if sug else 0), 14 if not f.em_pe else 22)
     x.P.tabela(x.c, f.x0, x.y, f.largura, cols, n, checks=[1, 2, 3, 4], valores={k: [v] for k, v in enumerate(mat.topicos)},
@@ -680,6 +687,9 @@ def edital(x):
     if sug:  # deixa claro que é sugestão: a cliente confere no edital dela e risca ou troca
         txt(x.c, f.x0 + 4, f.y0 + 4, cortar(x.c, "Sugestão da Plannita com os tópicos mais cobrados. Confira no seu edital: risque, troque "
             "ou escreva os seus nas linhas livres.", t.f_texto, 9.5, f.largura - 8), t.f_texto, 9.5, t.suave)
+
+
+def _horas(v): return f"{v:g}".replace(".", ",")   # 1,5 e não 1.5
 
 
 class MateriaCiclo(Params):
@@ -692,7 +702,7 @@ class PCiclo(Params):
 
 
 @bloco("ciclo_estudos", "Ciclo", "ciclo de estudos: cada matéria com suas horas; pinte uma bolinha por hora estudada", PCiclo,
-       titulo="Ciclo de estudos", sub=lambda x: f"{sum(m.horas for m in x.p.materias):g} horas por volta")
+       titulo="Ciclo de estudos", sub=lambda x: f"{_horas(sum(m.horas for m in x.p.materias))} horas por volta")
 def ciclo_estudos(x):
     c, t, f, P = x.c, x.t, x.f, x.P; mats = x.p.materias; n = len(mats)
     tw = f.largura if f.em_pe else f.largura - 266; base = f.y0 + 226 if f.em_pe else f.y0
@@ -700,7 +710,7 @@ def ciclo_estudos(x):
     fim = x.y - 30 - n * rh
     if fim - base < 130: rh = (x.y - 30 - base) / n; fim = base   # sobra pouco: a tabela desce até o fim
     P.tabela(c, f.x0, x.y, tw, [("Matéria", 0.34), ("Horas", 0.12), ("Uma bolinha por hora", 0.54)], n, rh=rh,
-             valores={k: [m.nome, f"{m.horas:g} h"] for k, m in enumerate(mats)},
+             valores={k: [m.nome, f"{_horas(m.horas)} h"] for k, m in enumerate(mats)},
              cores_linhas={k: P.cor_materia(m.nome) for k, m in enumerate(mats)})
     for k, m in enumerate(mats):
         yy = x.y - 30 - (k + 1) * rh + rh / 2; nb = math.ceil(m.horas)   # uma por hora; meia hora arredonda para cima

@@ -29,7 +29,7 @@ const RECEITA = { versao: 1, nome: 'Ana', ano: 2027, formato: 'deitado', tema: {
 
 // ------------------------------------------------------------------ gerador falso
 const chamadas = [];
-let receitaAjuste = null;
+let receitaAjuste = null; let falhaDela = false;
 const gerador = http.createServer((req, res) => {
   let corpo = '';
   req.on('data', (c) => { corpo += c; });
@@ -43,8 +43,10 @@ const gerador = http.createServer((req, res) => {
     }
     if (req.url === '/padrao') return json({ receita: { ...RECEITA, capa: { titulo: 'Planner padrão' } } });
     if (req.url === '/gerar') {
+      if (falhaDela && b.paginas_dela) { if (falhaDela === 'cai') return req.socket.destroy(); res.statusCode = 500; return json({ problemas: ['x'] }); }
       return json({ arquivo: `plannita-${b.produto}.${b.produto === 'figurinhas' ? 'zip' : 'pdf'}`, paginas: 12, arquivo_base64: Buffer.from(`%PDF ${b.produto}`).toString('base64'),
-        previa_png_base64: b.previa ? [PNG.toString('base64'), PNG.toString('base64')] : [], info: { secoes_detalhe: [{ rotulo: 'Ano', descricao: '', paginas: 1 }] }, versao: 'teste' });
+        previa_png_base64: b.previa ? [PNG.toString('base64'), PNG.toString('base64')] : [], info: { secoes_detalhe: [{ rotulo: 'Ano', descricao: '', paginas: 1 }] }, versao: 'teste',
+        ...(b.paginas_dela ? { paginas_dela: [{ secao: 0, png_base64: PNG.toString('base64'), perto_base64: PNG.toString('base64') }] } : {}) });
     }
     res.statusCode = 404; res.end('{}');
   });
@@ -133,7 +135,7 @@ t2('prévia: IA no gerador, imagens só com a chave do aparelho, sem respostas n
   assert.equal(conta('/receita'), 1);
   const r = await req('GET', `/api/pedido/${p.id}`, undefined, { chave: p.chave });
   assert.equal(r.json.titulo, 'Rumo à posse'); assert.equal(r.json.n_imagens, 2); assert.equal(r.json.ajustes_restantes, 3);
-  assert.equal(r.json.formato, 'em_pe'); assert.deepEqual(r.json.secoes, [{ rotulo: 'Ano', paginas: 1 }]);
+  assert.equal(r.json.formato, 'em_pe'); assert.deepEqual(r.json.secoes, [{ rotulo: 'Ano', paginas: 1, ...(process.env.PREVIA_PAGINAS_DELA === 'true' ? { previa: 0 } : {}) }]);
   assert.ok(!JSON.stringify(r.json).includes('ana@exemplo.com')); assert.ok(!JSON.stringify(r.json).includes('INSS. Amo'));
   assert.equal((await req('GET', `/api/pedido/${p.id}`)).status, 404);
   assert.equal((await req('GET', `/api/pedido/${p.id}`, undefined, { chave: 'outra' })).status, 404);
@@ -155,6 +157,7 @@ t2('limite: até 3 prévias por e-mail por dia', async () => {
   const p = await novoPedido('bia@exemplo.com');
   const g = await req('POST', `/api/pedido/${p.id}/gerar`, {}, { chave: p.chave, ip: p.ip });
   assert.equal(g.status, 429); assert.match(g.json.erro, /3 prévias hoje/);
+  await espera(150); // o evento é gravado depois da resposta
   assert.equal((await db.um("select dados from eventos where nome = 'planner_limite_pessoa'")).dados.props.tipo, 'previas_email');
   await comPrevia('outra@exemplo.com'); // outro e-mail segue normal
 });
@@ -347,16 +350,30 @@ t2('funil da prévia: por pessoa, dia da primeira prévia, página de venda sepa
   await evt('planner_pagamento_erro', vidN(4), '2026-12-12T18:03:00-03:00', { path: '/montar', props: { motivo: 'stripe' } });
   await evt('planner_pagamento_erro', vidN(5), '2026-12-12T18:03:00-03:00', { path: '/montar', props: { motivo: 'sem_aceite' } });
   await evt('planner_preco_visto', vidN(6), '2026-12-12T18:02:00-03:00', { path: '/montar', props: { onde: 'previa_fixa' } });
+  // 5 clicou nos dois botões; 6 também viu o de cima (segue contando como "só na barra dos cookies")
+  await evt('planner_quero_clique', vidN(5), '2026-12-12T18:02:00-03:00', { path: '/montar', props: { onde: 'previa_topo' } });
+  await evt('planner_preco_visto', vidN(6), '2026-12-12T18:02:00-03:00', { path: '/montar', props: { onde: 'previa_topo' } });
   for (const n of [5, 6]) await evt('planner_previa_saiu', vidN(n), '2026-12-12T18:04:00-03:00', { path: '/montar', props: { tipo: 'viu_preco' } });   // 5 voltou e clicou: não conta
   for (const n of [5, 6]) await evt('planner_exemplos_vistos', vidN(n), '2026-12-12T18:03:00-03:00', { path: '/montar' });
   m = await resumo('tudo');
   const t = m.previa.total;
   assert.deepEqual([t.exemplos, t.exemplos_quero], [2, 1]);
   assert.deepEqual([t.saiu, t.saiu_viu_preco, t.preco_fixo], [1, 1, 1]);
+  assert.deepEqual([t.quero_topo, t.quero_fim, t.preco_so_topo], [1, 3, 0]);
+  assert.match(pagina(m), /Clicaram no de cima: 1\. Clicaram no do fim: 3\./);
   assert.deepEqual([t.previa, t.quero, t.medidos, t.quero_medido, t.finalizar, t.pagamento, t.pagou], [6, 3, 3, 2, 2, 2, 1]);
   assert.deepEqual([t.erro, t.erro_sem_pagar, t.sem_aceite, t.sem_aceite_parou], [1, 1, 1, 1]);
   assert.ok(t.previa >= t.preco && t.preco >= t.quero && t.quero >= t.pagamento && t.pagamento >= t.pagou);
   assert.match(pagina(m), /só desde 12\/12, 18:00[\s\S]{0,120}2 de 2/);
+  // 7 só viu o botão de cima, 8 clicou só nele: contam como viu o preço e como Quero
+  for (const n of [7, 8]) { await evt('planner_previa_vista', vidN(n), '2026-12-12T18:05:00-03:00', NA); await evt('planner_preco_visto', vidN(n), '2026-12-12T18:05:00-03:00', { path: '/montar', props: { onde: 'previa_topo' } }); }
+  await evt('planner_quero_clique', vidN(8), '2026-12-12T18:06:00-03:00', { path: '/montar', props: { onde: 'previa_topo' } });
+  const d = (await resumo('tudo')).previa.total;
+  assert.deepEqual([d.previa - t.previa, d.preco - t.preco, d.quero - t.quero, d.quero_topo, d.quero_fim, d.preco_so_topo], [2, 2, 1, 2, 3, 2]);
+  // 9 tocou no botão preso no rodapé (aviso de cookies aberto): é Quero, mas não é clique no do fim
+  await evt('planner_previa_vista', vidN(9), '2026-12-12T18:05:00-03:00', NA); await evt('planner_quero_clique', vidN(9), '2026-12-12T18:06:00-03:00', { path: '/montar', props: { onde: 'previa_fixa' } });
+  const b = (await resumo('tudo')).previa.total;
+  assert.deepEqual([b.quero - d.quero, b.quero_barra, b.quero_fim, b.quero_topo], [1, 1, 3, 2]);
 });
 
 t2('funil da prévia: testes do time saem da conta (botão do painel e METRICAS_TIME_EMAILS) e nenhum e-mail aparece', async () => {
@@ -581,7 +598,7 @@ t2('lembrete "falta pagar": 1 dia depois da prévia, uma vez, só para quem acei
 // ------------------------------------------------------------------ e-mails: modelos, link de acesso e descadastro
 test('e-mails: os 4 modelos do Theo preenchem tudo, escapam HTML e recusam variável faltando', () => {
   const email = require('../lib/email');
-  const casos = { codigo: { codigo: '123456' }, entrega: { nome: 'Ana <b>', titulo: 'Rumo à posse', link: 'https://x/acesso/abc' },
+  const casos = { codigo: { codigo: '123456' }, entrega: { nome: 'Ana <b>', titulo: 'Rumo à posse', link: 'https://x/acesso/abc', data: '13/12' },
     'falta-pagar': { nome: 'Ana', titulo: 'Meu ano', link: 'https://x/meus-planners', link_sair: 'https://x/sair/tok' },
     'alerta-teto': { nivel: 80, gasto: '8.00', teto: '10.00', dia: '2026-12-11' } };
   for (const [modelo, vars] of Object.entries(casos)) {
@@ -593,6 +610,23 @@ test('e-mails: os 4 modelos do Theo preenchem tudo, escapam HTML e recusam vari�
   assert.ok(e.html.includes('Ana &lt;b&gt;') && !e.html.includes('Ana <b>'));
   assert.ok(email.montar('falta-pagar', casos['falta-pagar']).html.includes('https://x/sair/tok'));
   assert.throws(() => email.montar('falta-pagar', { nome: 'Ana', titulo: 'x', link: 'y' }), /link_sair/);
+});
+
+test('e-mails de serviço (código e entrega): visual da marca sem imagem, assunto direto, reply-to', () => {
+  const email = require('../lib/email');
+  const c = email.montar('codigo', { codigo: '123456' });
+  const e = email.montar('entrega', { nome: 'Ana', titulo: 'Rumo à posse', link: 'https://x/acesso/abc', data: '13/12' });
+  assert.equal(c.assunto, 'Seu código Plannita: 123456');
+  assert.equal(e.assunto, 'Seu planner Plannita chegou (pedido de 13/12)');
+  for (const m of [c, e]) {
+    assert.ok(!/<img/i.test(m.html), 'sem imagem (logo em texto)');
+    assert.ok(m.html.includes('>plannita</span>'), 'logo em texto');
+    assert.ok(m.texto.length > 40, 'mantém o texto puro');
+  }
+  assert.ok(e.html.includes('Baixar meu planner') && !e.html.includes('href="https://plannita.com.br"'), 'só o link do planner');
+  assert.ok(e.texto.includes('https://x/acesso/abc'));
+  assert.equal(email.responderPara(false), process.env.EMAIL_RESPONDER_PARA || 'contato@plannita.com.br');
+  assert.equal(email.responderPara(true), null, 'alerta da equipe sem reply-to');
 });
 
 async function compraComLink(emailCliente = 'ana@exemplo.com') {
@@ -759,6 +793,28 @@ t2('gostos da tela do visual: vão nas respostas pra IA; o que não é da lista 
   assert.deepEqual(chamadas.find((c) => c.rota === '/receita').corpo.respostas.gostos, ['flores', 'cafe']);
 });
 
+t2('gostos novos (13 a 35+): minimalista, música, esportes... passam; o resto continua ignorado', async () => {
+  const p = await novoPedido('gostos2@exemplo.com');
+  chamadas.length = 0;
+  const g = await req('POST', `/api/pedido/${p.id}/gerar`, { gostos: ['minimalista', 'musica', 'academia', 'lacos', 'unicornio'] }, { chave: p.chave, ip: '10.9.9.8' });
+  assert.ok(g.status < 300, `status ${g.status}`);
+  await ate(p.id, p.chave, (x) => x.status === 'previa');
+  assert.deepEqual(chamadas.find((c) => c.rota === '/receita').corpo.respostas.gostos, ['minimalista', 'musica', 'academia', 'lacos']);
+});
+
+t2('caderno: o tipo de folha escolhido na compra vai pro gerador; folha estranha fica no padrão', async () => {
+  const pedidos = require('../lib/pedidos');
+  assert.equal(pedidos.comFolha({ extras: {} }, 'xadrez').extras.caderno, undefined);
+  assert.equal(pedidos.comFolha({ extras: { caderno: { materias: ['A'] } } }, 'pontilhada').extras.caderno.estilo, 'pontilhada');
+  const p = await comPrevia('caderno@exemplo.com');
+  const c = await req('POST', `/api/pedido/${p.id}/comprar`, { aceite: true, caderno: true, caderno_folha: 'quadriculada' }, { chave: p.chave });
+  assert.equal(c.status, 200);
+  chamadas.length = 0;
+  assert.equal((await req('GET', `/api/pedido/${p.id}/baixar/caderno`, undefined, { chave: p.chave })).status, 200);
+  const g = chamadas.filter((x) => x.rota === '/gerar' && x.corpo.produto === 'caderno').pop();
+  assert.equal(g.corpo.receita.extras.caderno.estilo, 'quadriculada');
+});
+
 // ------------------------------------------------------------------ recusa da medição de anúncios (Política, seção 6)
 t2('recusar medição: o pedido nasce com sem_medicao e o cookie é lido pelo servidor', async () => {
   const meta = require('../lib/meta');
@@ -770,6 +826,43 @@ t2('recusar medição: o pedido nasce com sem_medicao e o cookie é lido pelo se
   assert.equal((await db.um('select sem_medicao from pedidos where id = $1', [r.json.id])).sem_medicao, true);
   const s = await novoPedido('aceitou@exemplo.com');
   assert.equal((await db.um('select sem_medicao from pedidos where id = $1', [s.id])).sem_medicao, false);
+});
+
+// ------------------------------------------------------------------ protótipo: páginas de dentro do planner dela na prévia
+t2('páginas dela na prévia: desligadas nada muda; ligadas vêm com a imagem; no planner padrão não aparecem', async () => {
+  const pedidos = () => chamadas.filter((c) => c.rota === '/gerar' && c.corpo.produto === 'planner');
+  const ordens = async (id) => (await db.q('select ordem from previa_imagens where pedido_id = $1 and ordem < 100 order by ordem', [id])).map((x) => x.ordem);
+  const antes = process.env.PREVIA_PAGINAS_DELA; delete process.env.PREVIA_PAGINAS_DELA;
+  chamadas.length = 0;
+  const a = await comPrevia('semdela@exemplo.com');
+  assert.ok(!('paginas_dela' in pedidos()[0].corpo)); assert.deepEqual(await ordens(a.id), [0, 1]);
+  process.env.PREVIA_PAGINAS_DELA = 'true';
+  try {
+    const b = await comPrevia('comdela@exemplo.com');
+    assert.equal(pedidos()[1].corpo.paginas_dela, true); assert.deepEqual(await ordens(b.id), [0, 1, 10, 15]);
+    const r = (await req('GET', `/api/pedido/${b.id}`, undefined, { chave: b.chave })).json;
+    assert.equal(r.paginas_dela, true); assert.equal(r.n_imagens, 2); assert.deepEqual(r.secoes, [{ rotulo: 'Ano', paginas: 1, previa: 0 }]);
+    assert.equal((await req('GET', `/api/pedido/${b.id}/previa/15.png?chave=${encodeURIComponent(b.chave)}`)).status, 200);
+    assert.equal((await req('GET', `/api/pedido/${b.id}/previa/15.png?chave=outra`)).status, 404);
+    await db.q("update pedidos set origem = 'plano_b' where id = $1", [b.id]);
+    await req('POST', `/api/pedido/${b.id}/fonte`, { fonte: 'casinha' }, { chave: b.chave });
+    await ate(b.id, b.chave, (x) => x.status === 'previa');
+    assert.ok(!('paginas_dela' in pedidos()[2].corpo)); assert.deepEqual(await ordens(b.id), [0, 1]);
+    for (falhaDela of ['erro', 'cai']) {                                                            // as páginas falharam: o MESMO planner, com a prévia de hoje
+      const f = await comPrevia(`falha-${falhaDela}@exemplo.com`); const x = (await req('GET', `/api/pedido/${f.id}`, undefined, { chave: f.chave })).json;
+      assert.equal(x.status, 'previa'); assert.equal(x.titulo, 'Rumo à posse'); assert.equal(x.erro, null); assert.deepEqual(x.secoes, [{ rotulo: 'Ano', paginas: 1 }]);
+      assert.deepEqual(await ordens(f.id), [0, 1]); assert.equal((await db.um('select origem from pedidos where id = $1', [f.id])).origem, 'ia');
+    }
+    falhaDela = false;
+    const exs = async () => (await req('GET', `/api/pedido/${b.id}`, undefined, { chave: b.chave })).json.exemplos;      // dois temas: o principal primeiro
+    await db.q(`update pedidos set receita = jsonb_set(receita::jsonb, '{nichos_exemplo}', '["empreendedora","estudante"]'), respostas = jsonb_set(respostas::jsonb, '{nichos}', '["faculdade"]') where id = $1`, [b.id]);
+    assert.deepEqual(await exs(), ['estudante', 'empreendedora']);
+    process.env.PREVIA_PAGINAS_DELA = 'false'; assert.deepEqual(await exs(), ['empreendedora', 'estudante']); process.env.PREVIA_PAGINAS_DELA = 'true';
+    const c = await comPrevia('desliga@exemplo.com');
+    process.env.PREVIA_PAGINAS_DELA = 'false';                                  // desligou depois: some na hora, sem refazer a prévia
+    assert.ok(!('paginas_dela' in (await req('GET', `/api/pedido/${c.id}`, undefined, { chave: c.chave })).json));
+    assert.deepEqual((await req('GET', `/api/pedido/${c.id}`, undefined, { chave: c.chave })).json.secoes, [{ rotulo: 'Ano', paginas: 1 }]);
+  } finally { falhaDela = false; if (antes === undefined) delete process.env.PREVIA_PAGINAS_DELA; else process.env.PREVIA_PAGINAS_DELA = antes; }
 });
 
 test('IP do cliente: usa X-Real-IP da borda do Railway, não o IP do proxy', () => {

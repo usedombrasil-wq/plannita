@@ -203,6 +203,7 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
 .card-planner { background: var(--surface); border-radius: 20px; box-shadow: var(--shadow-card); padding: 14px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
 .card-planner .cab { display: flex; gap: 12px; align-items: center; }
 .card-planner .capa { flex: none; width: 92px; height: 66px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); background: var(--brand-tint); }
+.card-planner .capa-biblia { width: 52px; height: 78px; }
 .card-planner .nome { font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 22px; }
 .card-planner .det { font-size: 13px; color: var(--ink-muted); margin-top: 2px; }
 .card-planner .extras { display: flex; gap: 8px; }

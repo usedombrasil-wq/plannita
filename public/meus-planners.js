@@ -24,6 +24,13 @@
       <a class="link" href="/montar?pedido=${p.id}" style="display:inline-block;margin-top:6px">Ver prévia e comprar</a></div></div></div>`;
   }
 
+  // Plannita Fé (mesma conta): só aparece se a ponte estiver ligada e a pessoa tiver Bíblia
+  function cardBiblia(b) {
+    return `<div class="card-planner"><div class="cab"><img class="capa capa-biblia" src="${esc(b.capa)}" alt="" loading="lazy"><div>
+      <div class="nome">${esc(b.titulo)}</div><div class="det">${b.pago ? `Plannita Fé${b.criado_em ? ' · desde ' + data(b.criado_em) : ''}` : 'Prévia da Plannita Fé · ainda não comprada'}</div></div></div>
+      <a class="pl-btn pl-btn--primary" href="${esc(b.abrir)}">${b.pago ? 'Abrir minha Bíblia' : 'Ver prévia'}</a></div>`;
+  }
+
   async function carregar() {
     let eu;
     try { eu = await api('/api/eu'); } catch (e) { if (e.status === 401) { location.replace('/entrar'); return; } throw e; }
@@ -33,7 +40,7 @@
       <div class="marca-topo"><a href="/"><img src="/ds/logos/plannita-wordmark.svg" alt="Plannita"></a><button class="link" id="sair" type="button">Sair</button></div>
       <h1 class="t1">Oi${nome ? ', ' + esc(nome) : ''}!</h1>
       <p class="sub">Seus planners ficam salvos aqui. Baixa de novo quando quiser.</p>
-      ${eu.planners.map(card).join('') || '<p class="vazio">Você ainda não tem planners por aqui.</p>'}
+      ${eu.planners.map(card).join('') + (eu.biblias || []).map(cardBiblia).join('') || '<p class="vazio">Você ainda não tem planners por aqui.</p>'}
       <p class="erro" id="erro" role="alert"></p>
       <div class="rodape-botoes"><button class="pl-btn pl-btn--ghost" id="outro" type="button">Montar outro planner</button>
         <span class="nota">Precisa de ajuda? Responde o e-mail da compra que a gente te ajuda.</span></div></section>`;

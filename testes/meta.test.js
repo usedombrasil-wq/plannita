@@ -27,6 +27,7 @@ test('meta: PageView, IniciouPlanner, Lead, InitiateCheckout e Purchase (Políti
   assert.match(pub('comum.js'), /PERMITIDOS = \['PageView', 'IniciouPlanner', 'Lead', 'InitiateCheckout', 'Purchase'\]/);
   assert.match(pub('comum.js'), /fbq\('consent', 'revoke'\)/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'lib', 'pagina-venda.js'), 'utf8'), /data-meta="IniciouPlanner"/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'lib', 'home-v4.js'), 'utf8'), /data-meta="IniciouPlanner"/);
 });
 
 test('meta: e-mail só em SHA-256, mesmo event_id, sem IP nem navegador', () => {

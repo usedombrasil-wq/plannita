@@ -162,8 +162,9 @@ app.post('/api/checkout', async (req, res) => {
 const pagina = (arq) => (req, res) => res.sendFile(path.join(__dirname, 'public', arq));
 // v2: página de venda nova (textos em content/pagina-de-venda.json) e o fluxo em /montar.
 // As páginas da fase 1 (/comecar, /previa, /checkout) levam para o fluxo novo, mantendo nicho e utm.
-const paginaVenda = require('./lib/pagina-venda');
-app.get('/', (req, res) => res.type('html').send(paginaVenda.render()));
+// página inicial v4 (estudo Plannita.html, 14/12/2026). A anterior (lib/pagina-venda.js) fica no código para voltar rápido.
+const homeV4 = require('./lib/home-v4');
+app.get('/', (req, res) => res.type('html').send(homeV4.render()));
 const paraMontar = (req, res) => res.redirect(302, `/montar${req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : ''}`);
 app.get(['/comecar', '/previa', '/checkout', '/index.html'], paraMontar);
 app.get('/privacidade', pagina('privacidade.html'));

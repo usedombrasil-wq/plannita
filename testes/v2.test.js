@@ -848,9 +848,21 @@ t2('eventos v2: lista branca de propriedades; nunca e-mail, nome ou texto', asyn
   assert.ok(!tudo.includes('ana@exemplo.com')); assert.ok(!tudo.includes('Amo girassol'));
 });
 
-t2('página de venda: textos do arquivo, preço de lib/precos.js, sem colchetes; fluxo antigo leva ao novo', async () => {
+t2('página inicial v4: preço de lib/precos.js, links reais, medição de antes, sem colchetes; fluxo antigo leva ao novo', async () => {
   const h = (await req('GET', '/')).bytes.toString();
-  assert.match(h, /Um planner que só existe pra você/); assert.match(h, /R\$ 29,90/);
+  assert.match(h, /com a <em>sua cara<\/em>/); assert.match(h, /R\$ 29,90/);
+  assert.ok(!/prévia visual|desativad|<dialog/i.test(h), 'a faixa/diálogo do estudo saiu');
+  assert.match(h, /Exemplo ilustrativo com personagem fictícia/);
+  // os dois "Criar meu planner" levam ao fluxo de hoje, com o mesmo IniciouPlanner e o mesmo planner_quero_clique
+  assert.equal((h.match(/<a class="cta" href="\/montar" data-onde="(hero|preco)" data-meta="IniciouPlanner">/g) || []).length, 2);
+  for (const l of ['href="/meus-planners"', 'href="/termos"', 'href="/privacidade"', 'data-abrir-cookies', 'src="/comum.js"', 'src="/home/home.js?v=']) assert.ok(h.includes(l), l);
+  assert.match(h, /rel="preload" as="image" href="\/home\/semana-julia-440\.webp"/);
+  assert.ok(!/base64/.test(h), 'nada embutido em base64');
+  const js = (await req('GET', '/home/home.js')).bytes.toString();
+  assert.deepEqual([...new Set(js.match(/planner_[a-z_]+/g))].sort(), ['planner_preco_visto', 'planner_quero_clique', 'planner_visita']);
+  for (const im of ['/home/semana-julia-440.webp', '/home/capa-julia-560.webp', '/home/ex-julia-leitura-1.webp', '/home/nota-julia.webp']) {
+    assert.equal((await req('GET', im)).status, 200, im);
+  }
   assert.ok(!/\[[^\]]*\]/.test(h.replace(/<script[\s\S]*?<\/script>/g, '')));
   const r = await req('GET', '/comecar?nicho=pet&utm_source=meta');
   assert.equal(r.status, 302); assert.equal(r.h.get('location'), '/montar?nicho=pet&utm_source=meta');

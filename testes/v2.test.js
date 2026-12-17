@@ -458,6 +458,39 @@ t2('funil da prévia: por pessoa, dia da primeira prévia, página de venda sepa
   assert.deepEqual([b.quero - d.quero, b.quero_barra, b.quero_fim, b.quero_topo], [1, 1, 3, 2]);
 });
 
+t2('por origem: Prévias (prévia vista) e Pagaram (pedido pago ligado à última visita antes do pagamento)', async () => {
+  const { resumo, pagina } = require('../lib/metricas');
+  const agora = Date.now(); const h = (n) => new Date(agora - n * 3600e3).toISOString();
+  const utm = (source, campaign) => ({ path: '/', attr: { first: {}, last: { utm_source: source, utm_medium: 'organico', utm_campaign: campaign } } });
+  // 1: TikTok bio, viu a prévia e pagou. 2: Instagram post, viu a prévia e não pagou. 3: veio do Instagram, depois voltou pelo TikTok e pagou.
+  // 4: sem UTM, pagou. 5: pedido pago sem visitante. 6: pedido do TikTok ainda em prévia (não conta).
+  await evt('planner_visita', vidN(1), h(5), utm('tiktok', 'bio')); await evt('planner_previa_vista', vidN(1), h(4), { ...utm('tiktok', 'bio'), path: '/montar' });
+  await pedidoDe(vidN(1), 'um@exemplo.com', h(3));
+  await evt('planner_visita', vidN(2), h(5), utm('instagram', 'post-1612')); await evt('planner_previa_vista', vidN(2), h(4), { ...utm('instagram', 'post-1612'), path: '/montar' });
+  await evt('planner_visita', vidN(3), h(6), utm('instagram', 'post-1612')); await evt('planner_visita', vidN(3), h(2), utm('tiktok', 'bio'));
+  await pedidoDe(vidN(3), 'tres@exemplo.com', h(1));
+  await evt('planner_visita', vidN(3), h(0.5), utm('instagram', 'outra'));   // visita depois do pagamento: não muda a origem da venda
+  await evt('planner_visita', vidN(4), h(5), { path: '/' }); await pedidoDe(vidN(4), 'quatro@exemplo.com', h(4));
+  await pedidoDe(null, 'cinco@exemplo.com', h(2));
+  await evt('planner_visita', vidN(6), h(5), utm('tiktok', 'bio')); await pedidoDe(vidN(6), 'seis@exemplo.com', null);
+  const m = await resumo('7');
+  const linha = (tab, chave) => { const l = m[tab].find((x) => x.chave === chave); return l && [l.visitas, l.previas, l.pagaram]; };
+  assert.deepEqual(linha('porFonte', 'tiktok'), [3, 1, 2]);
+  assert.deepEqual(linha('porFonte', 'instagram'), [2, 1, 0]);
+  assert.deepEqual(linha('porFonte', '(direto)'), [1, 0, 2]);
+  assert.deepEqual(linha('porCampanha', 'bio'), [3, 1, 2]);
+  assert.deepEqual(linha('porCampanha', 'post-1612'), [2, 1, 0]);
+  assert.deepEqual(linha('porCampanha', '(sem campanha)'), [1, 0, 2]);
+  assert.equal(m.porNavegador.reduce((s, l) => s + l.pagaram, 0), 4);
+  // venda paga há 20 dias não entra nos 7 dias, mas entra em 30
+  await evt('planner_visita', vidN(7), h(24 * 20 + 1), utm('tiktok', 'bio')); await pedidoDe(vidN(7), 'sete@exemplo.com', h(24 * 20));
+  assert.deepEqual([(await resumo('7')).porFonte.find((x) => x.chave === 'tiktok').pagaram, (await resumo('30')).porFonte.find((x) => x.chave === 'tiktok').pagaram], [2, 3]);
+  const html = pagina(m);
+  assert.match(html, /<th>Origem<\/th><th class=n>Visitas<\/th><th class=n>Começaram<\/th><th class=n>E-mail<\/th><th class=n>Prévias<\/th><th class=n>Pagamento<\/th><th class=n>Pagaram<\/th>/);
+  assert.match(html, /<td>tiktok<\/td><td class=n>3<\/td><td class=n>0<\/td><td class=n>0<\/td><td class=n>1<\/td><td class=n>0<\/td><td class=n>2<\/td>/);
+  assert.doesNotMatch(html, /exemplo\.com/);
+});
+
 t2('funil da prévia: testes do time saem da conta (botão do painel e METRICAS_TIME_EMAILS) e nenhum e-mail aparece', async () => {
   const { resumo, pagina } = require('../lib/metricas');
   const agora = new Date().toISOString();
